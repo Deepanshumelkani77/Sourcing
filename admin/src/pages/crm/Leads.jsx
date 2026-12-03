@@ -392,16 +392,10 @@ const TABS = [
         ]
       },
       {
-        title: 'Follow-up plan',
+        title: 'First contact',
         fields: [
           F('firstResponseDate', 'First response date', 'date'),
           F('firstResponseMode', 'First response mode', 'select', { options: CONTACT_METHODS }),
-          F('nextAction', 'Next action', 'select', { options: NEXT_ACTIONS, req: afterContact, editOnly: true }),
-          F('nextActionOwner', 'Next action owner', 'employee', { req: afterContact, editOnly: true }),
-          F('followUpDate', 'Next follow-up date', 'date', { req: afterContact, editOnly: true, help: 'Schedule the next follow-up after creation' }),
-          F('followUpSequence', 'Follow-up sequence', 'select', { options: FOLLOWUP_SEQUENCE }),
-          F('nextReviewDate', 'Next review date', 'date', { editOnly: true }),
-          F('numberOfFollowUps', 'Number of follow-ups', 'number', { editOnly: true }),
           F('communicationStatus', 'Communication status', 'select', { options: COMM_STATUS })
         ]
       }
@@ -1753,13 +1747,96 @@ const Card = ({ title, children, className = '' }) => (
   </section>
 )
 
-const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify }) => {
+/* Schedule a follow-up for a lead (creates a FollowUp record) */
+const FOLLOWUP_TYPES = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other']
+
+const FollowUpModal = ({ lead, employees, onClose, onSaved, notify }) => {
+  const [form, setForm] = useState({ type: 'Call', scheduledDate: '', notes: '', assignedTo: '' })
+  const [saving, setSaving] = useState(false)
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+
+  const submit = async () => {
+    if (!form.scheduledDate) {
+      notify?.('error', 'Please choose a date & time for the follow-up.')
+      return
+    }
+    setSaving(true)
+    try {
+      await api.post('/api/crm/followups', {
+        leadId: lead._id,
+        type: form.type,
+        scheduledDate: new Date(form.scheduledDate).toISOString(),
+        notes: form.notes,
+        assignedTo: form.assignedTo || undefined
+      })
+      notify?.('success', 'Follow-up scheduled.')
+      onSaved?.()
+      onClose()
+    } catch (e) {
+      notify?.('error', e.response?.data?.message || 'Failed to schedule follow-up.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const inp = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15'
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+          <div>
+            <h3 className="text-base font-bold text-gray-900">Schedule Follow-up</h3>
+            <p className="text-xs text-gray-500">{nameOf(lead)} · {lead.leadNumber || ''}</p>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">✕</button>
+        </div>
+        <div className="space-y-4 p-5">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Type</label>
+              <select value={form.type} onChange={(e) => set('type', e.target.value)} className={inp}>
+                {FOLLOWUP_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Date & time *</label>
+              <input type="datetime-local" value={form.scheduledDate} onChange={(e) => set('scheduledDate', e.target.value)} className={inp} />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Assign to</label>
+            <select value={form.assignedTo} onChange={(e) => set('assignedTo', e.target.value)} className={inp}>
+              <option value="">Me (default)</option>
+              {employees.map((e) => (
+                <option key={e._id} value={e._id}>{e.firstName} {e.lastName}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Notes</label>
+            <textarea rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} className={inp} placeholder="What should happen in this follow-up?" />
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <button onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+            <button onClick={submit} disabled={saving} className="rounded-lg bg-[#F41703] px-5 py-2 text-sm font-bold text-white hover:bg-[#d31402] disabled:opacity-50">
+              {saving ? 'Scheduling...' : 'Schedule'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employees = [] }) => {
   const [tab, setTab] = useState('overview')
   const [activities, setActivities] = useState([])
   const [loadingActs, setLoadingActs] = useState(true)
   const [form, setForm] = useState({ type: 'Call Log', subject: '', description: '', outcome: '', activityDate: '' })
   const [adding, setAdding] = useState(false)
   const [qualifying, setQualifying] = useState(false)
+  const [showFollowUp, setShowFollowUp] = useState(false)
   const subjectRef = useRef(null)
 
   const loadActivities = useCallback(async () => {
@@ -1900,6 +1977,9 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify }) => {
                 <Icon name="mail" /> Email
               </a>
             )}
+            <button onClick={() => setShowFollowUp(true)} className={`${actionBtn} bg-orange-50 text-[#F41703] hover:bg-orange-100`}>
+              <Icon name="clock" /> Follow-up
+            </button>
             <button onClick={() => onEdit(lead)} className={`${actionBtn} bg-gray-100 text-gray-700 hover:bg-gray-200 ${ring}`}>
               <Icon name="pencil" /> Edit
             </button>
@@ -2265,6 +2345,16 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify }) => {
           )}
         </div>
       </aside>
+
+      {showFollowUp && (
+        <FollowUpModal
+          lead={lead}
+          employees={employees}
+          notify={notify}
+          onClose={() => setShowFollowUp(false)}
+          onSaved={onChanged}
+        />
+      )}
     </div>
   )
 }
@@ -2999,6 +3089,7 @@ const Leads = () => {
           onEdit={(l) => setFormState({ lead: l })}
           onDelete={askDelete}
           onChanged={fetchLeads}
+          employees={employees}
         />
       )}
 
