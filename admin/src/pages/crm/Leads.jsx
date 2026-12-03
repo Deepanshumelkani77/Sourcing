@@ -369,7 +369,7 @@ const TABS = [
   },
   {
     id: 'followup',
-    label: 'Follow-Up & Ownership',
+    label: 'Ownership',
     sections: [
       {
         title: 'Ownership & assignment',
