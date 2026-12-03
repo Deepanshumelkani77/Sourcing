@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import api from '../config/axios'
+import PinCodeInput from '../components/PinCodeInput'
 import { getAllOrders } from '../services/orderApi'
 import { uploadDocument } from '../services/uploadApi'
 import {
@@ -523,7 +524,12 @@ const AgreementForm = ({ editing, customers, orders, onClose, onSaved, notify })
                   <input type="email" value={form.customerEmail} onChange={(e) => set('customerEmail', e.target.value)} className={inp('customerEmail', errors.customerEmail)} />
                 </Field>
                 <Field label="PIN code">
-                  <input type="text" value={form.pinCode} onChange={(e) => set('pinCode', e.target.value)} className={inp()} placeholder="PIN code" />
+                  <PinCodeInput
+                    value={form.pinCode}
+                    onChange={(v) => set('pinCode', v)}
+                    onAutoFill={(loc) => setForm((f) => ({ ...f, city: loc.city || f.city, state: loc.state || f.state, country: loc.country || f.country }))}
+                    className={inp()}
+                  />
                 </Field>
                 <Field label="City">
                   <input type="text" value={form.city} onChange={(e) => set('city', e.target.value)} className={inp()} placeholder="City" />
