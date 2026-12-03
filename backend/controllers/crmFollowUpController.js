@@ -45,13 +45,15 @@ exports.createFollowUp = async (req, res) => {
 // @access  Private/Admin
 exports.getFollowUps = async (req, res) => {
   try {
-    const { status, type, assignedTo, dateFrom, dateTo } = req.query;
+    const { status, type, assignedTo, leadId, customerId, dateFrom, dateTo } = req.query;
 
     let query = {};
 
     if (status) query.status = status;
     if (type) query.type = type;
     if (assignedTo) query.assignedTo = assignedTo;
+    if (leadId) query.leadId = leadId;
+    if (customerId) query.customerId = customerId;
     
     if (dateFrom || dateTo) {
       query.scheduledDate = {};
@@ -62,7 +64,7 @@ exports.getFollowUps = async (req, res) => {
     const followUps = await FollowUp.find(query)
       .populate("leadId", "customerName companyName")
       .populate("customerId", "customerName companyName")
-      .populate("assignedTo", "name email")
+      .populate("assignedTo", "firstName lastName email")
       .sort({ scheduledDate: 1 });
 
     res.status(200).json({

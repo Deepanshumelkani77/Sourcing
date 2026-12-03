@@ -391,14 +391,6 @@ const TABS = [
           F('transferReason', 'Reason for transfer', 'text', { showIf: (f) => f.leadTransfer })
         ]
       },
-      {
-        title: 'First contact',
-        fields: [
-          F('firstResponseDate', 'First response date', 'date'),
-          F('firstResponseMode', 'First response mode', 'select', { options: CONTACT_METHODS }),
-          F('communicationStatus', 'Communication status', 'select', { options: COMM_STATUS })
-        ]
-      }
     ]
   },
   {
@@ -1747,6 +1739,157 @@ const Card = ({ title, children, className = '' }) => (
   </section>
 )
 
+/* Transfer lead ownership to another team member */
+const TransferLeadModal = ({ lead, employees, onClose, onSaved, notify }) => {
+  const currentOwner = lead.assignedTo && typeof lead.assignedTo === 'object' ? `${lead.assignedTo.firstName || ''} ${lead.assignedTo.lastName || ''}`.trim() : 'Unassigned'
+  const [form, setForm] = useState({ transferTo: '', transferDate: new Date().toISOString().split('T')[0], transferReason: '' })
+  const [saving, setSaving] = useState(false)
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+  const inp = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15'
+
+  const submit = async () => {
+    if (!form.transferTo) {
+      notify?.('error', 'Please select the new owner.')
+      return
+    }
+    setSaving(true)
+    try {
+      const fromId = lead.assignedTo?._id || lead.assignedTo || null
+      await api.put(`/api/crm/leads/${lead._id}`, {
+        assignedTo: form.transferTo,
+        transferFrom: fromId,
+        transferTo: form.transferTo,
+        transferDate: form.transferDate || null,
+        transferReason: form.transferReason
+      })
+      await api.post(`/api/crm/leads/${lead._id}/activities`, {
+        type: 'Note',
+        subject: 'Lead transferred',
+        description: `Ownership transferred${form.transferReason ? ` — ${form.transferReason}` : ''}.`,
+        activityDate: new Date().toISOString()
+      }).catch(() => {})
+      notify?.('success', 'Lead ownership transferred.')
+      onSaved?.()
+      onClose()
+    } catch (e) {
+      notify?.('error', e.response?.data?.message || 'Failed to transfer lead.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+          <div>
+            <h3 className="text-base font-bold text-gray-900">Transfer Lead</h3>
+            <p className="text-xs text-gray-500">{nameOf(lead)} · {lead.leadNumber || ''}</p>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">✕</button>
+        </div>
+        <div className="space-y-4 p-5">
+          <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-600">
+            Current owner: <b className="text-gray-900">{currentOwner}</b>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Transfer to *</label>
+            <select value={form.transferTo} onChange={(e) => set('transferTo', e.target.value)} className={inp}>
+              <option value="">Select new owner...</option>
+              {employees.filter((e) => (e._id || e.id) !== (lead.assignedTo?._id || lead.assignedTo)).map((e) => (
+                <option key={e._id || e.id} value={e._id || e.id}>{e.firstName} {e.lastName}</option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Transfer date</label>
+              <input type="date" value={form.transferDate} onChange={(e) => set('transferDate', e.target.value)} className={inp} />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Reason</label>
+              <input type="text" value={form.transferReason} onChange={(e) => set('transferReason', e.target.value)} className={inp} placeholder="e.g. Territory change" />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <button onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+            <button onClick={submit} disabled={saving} className="rounded-lg bg-purple-600 px-5 py-2 text-sm font-bold text-white hover:bg-purple-700 disabled:opacity-50">
+              {saving ? 'Transferring...' : 'Transfer'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* Complete a follow-up with outcome and optional next follow-up */
+const CompleteFollowUpModal = ({ followUp, onClose, onSaved, notify }) => {
+  const OUTCOMES = ['Interested', 'Not Interested', 'Follow-up Later', 'Quote Sent', 'No Response']
+  const [form, setForm] = useState({ outcome: '', nextFollowUpDate: '', notes: '' })
+  const [saving, setSaving] = useState(false)
+  const inp = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15'
+
+  const submit = async () => {
+    if (!form.outcome) {
+      notify?.('error', 'Please select an outcome.')
+      return
+    }
+    setSaving(true)
+    try {
+      await api.put(`/api/crm/followups/${followUp._id}/complete`, {
+        outcome: form.outcome,
+        notes: form.notes || undefined,
+        nextFollowUpDate: form.nextFollowUpDate ? new Date(form.nextFollowUpDate).toISOString() : undefined
+      })
+      notify?.('success', 'Follow-up completed.')
+      onSaved?.()
+      onClose()
+    } catch (e) {
+      notify?.('error', e.response?.data?.message || 'Failed to complete follow-up.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+          <div>
+            <h3 className="text-base font-bold text-gray-900">Complete Follow-up</h3>
+            <p className="text-xs text-gray-500">{followUp.type} · {fmtDateTime(followUp.scheduledDate)}</p>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">✕</button>
+        </div>
+        <div className="space-y-4 p-5">
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Outcome *</label>
+            <select value={form.outcome} onChange={(e) => setForm((f) => ({ ...f, outcome: e.target.value }))} className={inp}>
+              <option value="">Select outcome...</option>
+              {OUTCOMES.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Next follow-up date (optional)</label>
+            <input type="datetime-local" value={form.nextFollowUpDate} onChange={(e) => setForm((f) => ({ ...f, nextFollowUpDate: e.target.value }))} className={inp} />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Notes</label>
+            <textarea rows={2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} className={inp} placeholder="What happened?" />
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <button onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+            <button onClick={submit} disabled={saving} className="rounded-lg bg-green-600 px-5 py-2 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-50">
+              {saving ? 'Saving...' : 'Mark complete'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /* Schedule a follow-up for a lead (creates a FollowUp record) */
 const FOLLOWUP_TYPES = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other']
 
@@ -1837,6 +1980,9 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
   const [adding, setAdding] = useState(false)
   const [qualifying, setQualifying] = useState(false)
   const [showFollowUp, setShowFollowUp] = useState(false)
+  const [showTransfer, setShowTransfer] = useState(false)
+  const [followUps, setFollowUps] = useState([])
+  const [completing, setCompleting] = useState(null)
   const subjectRef = useRef(null)
 
   const loadActivities = useCallback(async () => {
@@ -1849,6 +1995,17 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
       setLoadingActs(false)
     }
   }, [lead._id])
+
+  const loadFollowUps = useCallback(async () => {
+    try {
+      const res = await api.get('/api/crm/followups', { params: { leadId: lead._id } })
+      setFollowUps(res.data.data || [])
+    } catch (err) {
+      console.error('Failed to fetch follow-ups:', err)
+    }
+  }, [lead._id])
+
+  useEffect(() => { loadFollowUps() }, [loadFollowUps])
 
   useEffect(() => {
     setTab('overview')
@@ -1980,6 +2137,9 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
             <button onClick={() => setShowFollowUp(true)} className={`${actionBtn} bg-orange-50 text-[#F41703] hover:bg-orange-100`}>
               <Icon name="clock" /> Follow-up
             </button>
+            <button onClick={() => setShowTransfer(true)} className={`${actionBtn} bg-purple-50 text-purple-700 hover:bg-purple-100`}>
+              <Icon name="userPlus" /> Transfer
+            </button>
             <button onClick={() => onEdit(lead)} className={`${actionBtn} bg-gray-100 text-gray-700 hover:bg-gray-200 ${ring}`}>
               <Icon name="pencil" /> Edit
             </button>
@@ -1996,6 +2156,7 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
           {[
             ['overview', 'Overview'],
             ['qualification', 'Qualification'],
+            ['followups', `Follow-ups${followUps.length ? ` (${followUps.length})` : ''}`],
             ['activity', `Activity${activities.length ? ` (${activities.length})` : ''}`]
           ].map(([id, label]) => (
             <button
@@ -2266,6 +2427,66 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
             </>
           )}
 
+          {tab === 'followups' && (
+            <Card title="Follow-up history">
+              <div className="mb-3 flex items-center justify-between">
+                <p className="text-xs text-gray-500">{followUps.length} follow-up{followUps.length === 1 ? '' : 's'} scheduled for this lead</p>
+                <button onClick={() => setShowFollowUp(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#F41703] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#d31402]">
+                  <Icon name="plus" className="h-3.5 w-3.5" /> Schedule follow-up
+                </button>
+              </div>
+              {followUps.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-gray-300 py-8 text-center text-sm text-gray-500">No follow-ups yet. Schedule the first one.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {[...followUps].sort((a, b) => new Date(b.scheduledDate) - new Date(a.scheduledDate)).map((fu) => {
+                    const statusCls = { Scheduled: 'bg-blue-50 text-blue-700 ring-blue-600/20', Completed: 'bg-green-50 text-green-700 ring-green-600/20', Missed: 'bg-red-50 text-red-700 ring-red-600/20', Cancelled: 'bg-gray-100 text-gray-500 ring-gray-500/20' }[fu.status] || 'bg-gray-100 text-gray-600 ring-gray-500/20'
+                    const assignee = fu.assignedTo && typeof fu.assignedTo === 'object' ? `${fu.assignedTo.firstName || ''} ${fu.assignedTo.lastName || ''}`.trim() : ''
+                    const overdue = fu.status === 'Scheduled' && new Date(fu.scheduledDate) < new Date()
+                    return (
+                      <li key={fu._id} className="flex items-start gap-3 rounded-xl border border-gray-200 px-4 py-3">
+                        <span className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[#F41703]">
+                          <Icon name="clock" className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-gray-900">{fu.type}</span>
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ring-1 ${statusCls}`}>{fu.status}</span>
+                            {overdue && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Overdue</span>}
+                          </div>
+                          <p className="mt-0.5 text-xs text-gray-500">
+                            {fmtDateTime(fu.scheduledDate)}
+                            {assignee && ` · ${assignee}`}
+                            {fu.completedDate && ` · done ${fmtDate(fu.completedDate)}`}
+                          </p>
+                          {fu.outcome && <p className="mt-0.5 text-xs font-medium text-gray-600">Outcome: {fu.outcome}</p>}
+                          {fu.notes && <p className="mt-0.5 truncate text-xs text-gray-500">{fu.notes}</p>}
+                        </div>
+                        {fu.status === 'Scheduled' && (
+                          <div className="flex flex-shrink-0 gap-1.5">
+                            <button onClick={() => setCompleting(fu)} className="rounded-lg bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700 hover:bg-green-100">Complete</button>
+                            <button
+                              onClick={async () => {
+                                if (!window.confirm('Delete this follow-up?')) return
+                                try {
+                                  await api.delete(`/api/crm/followups/${fu._id}`)
+                                  loadFollowUps(); onChanged?.()
+                                } catch (e) { notify?.('error', 'Failed to delete follow-up') }
+                              }}
+                              className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-100"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </Card>
+          )}
+
           {tab === 'activity' && (
             <>
               <Card title="Log an activity">
@@ -2352,7 +2573,24 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
           employees={employees}
           notify={notify}
           onClose={() => setShowFollowUp(false)}
+          onSaved={() => { loadFollowUps(); onChanged?.() }}
+        />
+      )}
+      {showTransfer && (
+        <TransferLeadModal
+          lead={lead}
+          employees={employees}
+          notify={notify}
+          onClose={() => setShowTransfer(false)}
           onSaved={onChanged}
+        />
+      )}
+      {completing && (
+        <CompleteFollowUpModal
+          followUp={completing}
+          notify={notify}
+          onClose={() => setCompleting(null)}
+          onSaved={() => { loadFollowUps(); onChanged?.() }}
         />
       )}
     </div>
