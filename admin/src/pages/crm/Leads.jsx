@@ -2089,7 +2089,7 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
   const actionBtn = 'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors'
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-gray-900/40 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex h-screen justify-end bg-gray-900/40 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <aside role="dialog" aria-modal="true" aria-label="Lead details" className="flex h-screen w-full max-w-2xl flex-col bg-gray-50 shadow-2xl">
         {/* Header */}
         <div className="border-b border-gray-200 bg-white px-6 py-5">
