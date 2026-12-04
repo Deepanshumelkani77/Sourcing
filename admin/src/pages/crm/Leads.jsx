@@ -2157,7 +2157,6 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
             ['overview', 'Overview'],
             ['qualification', 'Qualification'],
             ['followups', `Follow-ups${followUps.length ? ` (${followUps.length})` : ''}`],
-            ['activity', `Activity${activities.length ? ` (${activities.length})` : ''}`]
           ].map(([id, label]) => (
             <button
               key={id}
@@ -2485,84 +2484,6 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
                 </ul>
               )}
             </Card>
-          )}
-
-          {tab === 'activity' && (
-            <>
-              <Card title="Log an activity">
-                <div className="mb-3 flex flex-wrap gap-2">
-                  {QUICK_LOG.map(([type, label]) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => {
-                        setForm((f) => ({ ...f, type }))
-                        subjectRef.current?.focus()
-                      }}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${form.type === type ? 'border-[#F41703] bg-[#F41703] text-white' : 'border-gray-300 text-gray-600 hover:border-[#F41703] hover:text-[#F41703]'}`}
-                    >
-                      <Icon name={ACTIVITY_ICON[type]} className="h-3.5 w-3.5" /> {label}
-                    </button>
-                  ))}
-                </div>
-                <form onSubmit={addActivity} className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
-                    <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15">
-                      {ACTIVITY_TYPES.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                    <input type="datetime-local" value={form.activityDate} onChange={(e) => setForm({ ...form, activityDate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15" />
-                  </div>
-                  <input ref={subjectRef} type="text" placeholder="Subject" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15" />
-                  <textarea rows={2} placeholder="Description / notes" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15" />
-                  <input type="text" placeholder="Outcome (optional)" value={form.outcome} onChange={(e) => setForm({ ...form, outcome: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15" />
-                  <button type="submit" disabled={adding} className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${brandGrad} ${ring}`}>
-                    {adding ? 'Adding...' : 'Log activity'}
-                  </button>
-                </form>
-              </Card>
-
-              <Card title="Timeline">
-                {loadingActs ? (
-                  <p className="py-6 text-center text-sm text-gray-500">Loading activities...</p>
-                ) : activities.length === 0 ? (
-                  <div className="py-8 text-center">
-                    <span className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-gray-100 text-gray-400">
-                      <Icon name="inbox" className="h-5 w-5" />
-                    </span>
-                    <p className="text-sm font-semibold text-gray-600">No activities yet</p>
-                    <p className="text-xs text-gray-400">Log your first call, message or meeting above.</p>
-                  </div>
-                ) : (
-                  <ol className="relative ml-4 space-y-5 border-l-2 border-gray-200">
-                    {activities.map((a) => (
-                      <li key={a._id} className="ml-6">
-                        <span className="absolute -left-[17px] flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#F41703] to-[#F97316] text-white shadow">
-                          <Icon name={ACTIVITY_ICON[a.type] || 'note'} className="h-3.5 w-3.5" />
-                        </span>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-gray-900">{a.subject || a.type}</p>
-                            <p className="text-xs text-gray-400">
-                              {a.type} · {fmtDateTime(a.activityDate)}
-                              {a.createdBy ? ` · ${`${a.createdBy.firstName || ''} ${a.createdBy.lastName || ''}`.trim()}` : ''}
-                            </p>
-                            {a.description && <p className="mt-1 text-sm text-gray-600">{a.description}</p>}
-                            {a.outcome && <p className="mt-1 text-sm font-medium text-green-700">Outcome: {a.outcome}</p>}
-                          </div>
-                          <button onClick={() => deleteActivity(a._id)} className="flex-shrink-0 rounded p-1 text-gray-300 hover:text-red-500" title="Delete activity" aria-label="Delete activity">
-                            <Icon name="x" className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </Card>
-            </>
           )}
         </div>
       </aside>
