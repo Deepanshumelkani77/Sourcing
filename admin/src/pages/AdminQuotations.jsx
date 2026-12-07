@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { getQuotations, updateQuotationStatus } from '../services/quotationApi'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 
 const AdminQuotations = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [quotations, setQuotations] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
@@ -274,12 +278,14 @@ const AdminQuotations = () => {
                       />
                     </div>
                     <div className="flex gap-3">
+                      {perm('product_requests','edit') && (
                       <button
                         onClick={handleStatusUpdate}
                         className="flex-1 bg-[#F41703] text-white py-2 px-4 rounded-lg font-medium hover:bg-[#d10f02] transition-colors"
                       >
                         Update
                       </button>
+                      )}
                       <button
                         onClick={() => setEditMode(false)}
                         className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
@@ -291,12 +297,14 @@ const AdminQuotations = () => {
                 </div>
               ) : (
                 <div className="flex gap-3">
+                  {perm('product_requests','edit') && (
                   <button
                     onClick={() => setEditMode(true)}
                     className="flex-1 bg-[#F41703] text-white py-2 px-4 rounded-lg font-medium hover:bg-[#d10f02] transition-colors"
                   >
                     Update Status
                   </button>
+                  )}
                 </div>
               )}
 

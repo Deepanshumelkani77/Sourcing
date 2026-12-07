@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { getAllJobs, createJob, updateJob, deleteJob } from '../services/jobApi'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 
 const STATUS_COLORS = {
   Active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -14,6 +16,8 @@ const STATUS_BADGE = {
 }
 
 const AdminJobs = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -249,12 +253,14 @@ const AdminJobs = () => {
               >
                 Refresh
               </button>
+              {perm('careers','create') && (
               <button
                 onClick={handleAddJob}
                 className="px-4 py-2 text-sm font-medium text-white bg-[#F41703] rounded-lg hover:bg-[#d01503] transition-colors"
               >
                 Add Job
               </button>
+              )}
             </div>
           </div>
 
@@ -308,18 +314,22 @@ const AdminJobs = () => {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex gap-2">
-                          <button
+                          {perm('careers','edit') && (
+<button
                             onClick={() => handleEditJob(job)}
                             className="text-sm font-medium text-[#F41703] hover:text-[#d01503] transition-colors"
                           >
                             Edit
                           </button>
-                          <button
+)}
+                          {perm('careers','delete') && (
+<button
                             onClick={() => handleDeleteJob(job._id)}
                             className="text-sm font-medium text-red-600 hover:text-red-700 transition-colors"
                           >
                             Delete
                           </button>
+)}
                         </div>
                       </td>
                     </tr>

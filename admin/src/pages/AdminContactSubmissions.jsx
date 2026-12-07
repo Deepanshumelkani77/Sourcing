@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { getContacts, updateContactStatus } from '../services/contactApi'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 
 const AdminContactSubmissions = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [contacts, setContacts] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
@@ -153,6 +157,7 @@ const AdminContactSubmissions = () => {
                     <td className="px-6 py-4">
                       <select
                         value={contact.status}
+                        disabled={!perm('contact_submissions','edit')}
                         onChange={(e) => handleStatusChange(contact._id, e.target.value)}
                         className="px-3 py-1 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-[#F41703] focus:border-transparent outline-none"
                       >

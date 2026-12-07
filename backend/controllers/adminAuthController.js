@@ -82,6 +82,7 @@ const login = async (req, res) => {
         phone: admin.phone,
         role: admin.role || "admin",
         department: admin.department,
+        permissions: admin.permissions || [],
       },
     });
   } catch (error) {
@@ -128,6 +129,7 @@ const getMe = async (req, res) => {
         phone: admin.phone,
         role: admin.role || "admin",
         department: admin.department,
+        permissions: admin.permissions || [],
       },
     });
   } catch (error) {

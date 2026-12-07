@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getIssues, updateIssueStatus } from '../services/issueApi'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 
 const ISSUE_TYPES = {
   wrong_item: 'Wrong item received',
@@ -26,6 +28,8 @@ const STATUS_BADGE = {
 }
 
 const AdminIssues = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [issues, setIssues] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -370,6 +374,7 @@ const AdminIssues = () => {
                       defaultValue={selectedIssue.adminNotes || ''}
                     />
                   </div>
+                  {perm('complaints','edit') && (
                   <button
                     onClick={() => {
                       const status = document.getElementById('status-select').value
@@ -381,6 +386,7 @@ const AdminIssues = () => {
                   >
                     {updating ? 'Updating...' : 'Update Status'}
                   </button>
+                  )}
                 </div>
               </div>
             </div>

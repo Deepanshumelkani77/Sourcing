@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { getAllServices, deleteService, createService, updateService, updateServiceStatus } from '../services/serviceApi'
 import ServiceForm from '../components/ServiceForm'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 
 const AdminServices = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [services, setServices] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
@@ -151,12 +155,14 @@ const AdminServices = () => {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-800">Services</h1>
+        {perm('services','create') && (
         <button
           onClick={handleAddNew}
           className="px-4 py-2 bg-gradient-to-r from-[#F41703] to-[#F97316] text-white rounded-lg hover:opacity-90 transition-opacity font-medium"
         >
           Add New Service
         </button>
+        )}
       </div>
 
       {/* Filters */}
@@ -243,12 +249,14 @@ const AdminServices = () => {
 
                 {/* Actions */}
                 <div className="flex gap-2">
-                  <button
+                  {perm('services','edit') && (
+<button
                     onClick={() => handleEdit(service)}
                     className="flex-1 px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
                   >
                     Edit
                   </button>
+)}
                   <button
                     onClick={() => handleStatusToggle(service)}
                     className={`flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
@@ -259,12 +267,14 @@ const AdminServices = () => {
                   >
                     {service.status === 'active' ? 'Deactivate' : 'Activate'}
                   </button>
-                  <button
+                  {perm('services','delete') && (
+<button
                     onClick={() => handleDelete(service)}
                     className="flex-1 px-3 py-2 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
                   >
                     Delete
                   </button>
+)}
                 </div>
               </div>
             </div>

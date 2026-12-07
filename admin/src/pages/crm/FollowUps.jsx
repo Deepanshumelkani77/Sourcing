@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../config/axios'
+import { useAuth } from '../../context/AuthProvider'
+import { can } from '../../utils/permissions'
 
 const FollowUps = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [followUps, setFollowUps] = useState([])
   const [todayFollowUps, setTodayFollowUps] = useState([])
   const [overdueFollowUps, setOverdueFollowUps] = useState([])
@@ -200,6 +204,7 @@ const FollowUps = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold text-gray-900">Follow-up Management</h2>
+        {perm('followups','create') && (
         <button
           onClick={() => {
             resetForm()
@@ -210,6 +215,7 @@ const FollowUps = () => {
         >
           Schedule Follow-up
         </button>
+        )}
       </div>
 
       {/* Stats Cards */}
@@ -311,7 +317,7 @@ const FollowUps = () => {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {followUp.status === 'Scheduled' && (
+                  {followUp.status === 'Scheduled' && perm('followups','edit') && (
                     <button
                       onClick={() => handleComplete(followUp._id)}
                       className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
@@ -319,18 +325,22 @@ const FollowUps = () => {
                       Complete
                     </button>
                   )}
+                  {perm('followups','edit') && (
                   <button
                     onClick={() => handleEdit(followUp)}
                     className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
                   >
                     Edit
                   </button>
+                  )}
+                  {perm('followups','delete') && (
                   <button
                     onClick={() => handleDelete(followUp._id)}
                     className="px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
                   >
                     Delete
                   </button>
+                  )}
                 </div>
               </div>
             </div>

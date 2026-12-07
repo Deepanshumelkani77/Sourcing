@@ -1,5 +1,7 @@
 const express = require("express");
 const Product = require("../models/Product");
+const { protectAdmin } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/permissionMiddleware");
 
 const router = express.Router();
 
@@ -81,7 +83,7 @@ router.get("/:slug", async (req, res) => {
 });
 
 // Create new product
-router.post("/", async (req, res) => {
+router.post("/", protectAdmin, requirePermission("products","create"), async (req, res) => {
   try {
     const productData = req.body;
 
@@ -101,7 +103,7 @@ router.post("/", async (req, res) => {
 });
 
 // Update product by slug
-router.put("/:slug", async (req, res) => {
+router.put("/:slug", protectAdmin, requirePermission("products","edit"), async (req, res) => {
   try {
     const { slug } = req.params;
     const productData = req.body;
@@ -133,7 +135,7 @@ router.put("/:slug", async (req, res) => {
 });
 
 // Delete product by slug
-router.delete("/:slug", async (req, res) => {
+router.delete("/:slug", protectAdmin, requirePermission("products","delete"), async (req, res) => {
   try {
     const { slug } = req.params;
 

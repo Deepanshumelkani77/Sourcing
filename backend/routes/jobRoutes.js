@@ -14,9 +14,9 @@ router.get('/active', getActiveJobs);
 router.get('/:id', getJobById);
 
 // Admin routes (to be protected with admin middleware)
-router.post('/', createJob);
+router.post('/', protectAdmin, requirePermission('careers','create'), createJob);
 router.get('/', getAllJobs);
-router.put('/:id', updateJob);
-router.delete('/:id', deleteJob);
+router.put('/:id', protectAdmin, requirePermission('careers','edit'), updateJob);
+router.delete('/:id', protectAdmin, requirePermission('careers','delete'), deleteJob);
 
 module.exports = router;

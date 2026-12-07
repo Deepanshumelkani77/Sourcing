@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { getAllProducts, deleteProduct, createProduct, updateProduct } from '../services/productApi'
 import ProductForm from '../components/ProductForm'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 
 const AdminProducts = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [products, setProducts] = useState([])
   const [allProducts, setAllProducts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -161,12 +165,14 @@ const AdminProducts = () => {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-800">Products</h1>
+        {perm('products','create') && (
         <button
           onClick={handleAddNew}
           className="px-4 py-2 bg-gradient-to-r from-[#F41703] to-[#F97316] text-white rounded-lg hover:opacity-90 transition-opacity font-medium"
         >
           Add New Product
         </button>
+        )}
       </div>
 
       {/* Search and Filter */}
@@ -306,13 +312,16 @@ const AdminProducts = () => {
 
                 {/* Actions */}
                 <div className="flex gap-2">
-                  <button
+                  {perm('products','edit') && (
+<button
                     onClick={() => handleEdit(product)}
                     className="flex-1 px-3 py-2 text-sm font-medium text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors"
                   >
                     Edit
                   </button>
-                  <button
+)}
+                  {perm('products','edit') && (
+<button
                     onClick={() => handleToggleStatus(product)}
                     className={`flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
                       product.status === 'active'
@@ -322,12 +331,15 @@ const AdminProducts = () => {
                   >
                     {product.status === 'active' ? 'Deactivate' : 'Activate'}
                   </button>
-                  <button
+)}
+                  {perm('products','delete') && (
+<button
                     onClick={() => handleDelete(product)}
                     className="flex-1 px-3 py-2 text-sm font-medium text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
                   >
                     Delete
                   </button>
+)}
                 </div>
               </div>
             </div>

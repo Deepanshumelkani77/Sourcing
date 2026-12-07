@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../config/axios'
+import { MODULES, ACTION_LABELS, buildPermissions, permissionsToMatrix } from '../utils/permissions'
 
 const Employees = () => {
   const [employees, setEmployees] = useState([])
@@ -18,6 +19,33 @@ const Employees = () => {
     isActive: true
   })
   const [stats, setStats] = useState(null)
+  const [permMatrix, setPermMatrix] = useState({})
+
+  const togglePerm = (mod, action) => {
+    setPermMatrix((prev) => {
+      const cur = new Set(prev[mod] || [])
+      if (cur.has(action)) cur.delete(action)
+      else cur.add(action)
+      const next = { ...prev }
+      if (cur.size) next[mod] = [...cur]
+      else delete next[mod]
+      return next
+    })
+  }
+
+  const setAllPerms = (mode) => {
+    if (mode === 'full') {
+      const m = {}
+      MODULES.forEach((mod) => { m[mod.key] = [...mod.actions] })
+      setPermMatrix(m)
+    } else if (mode === 'view') {
+      const m = {}
+      MODULES.forEach((mod) => { m[mod.key] = ['view'] })
+      setPermMatrix(m)
+    } else {
+      setPermMatrix({})
+    }
+  }
 
   useEffect(() => {
     fetchEmployees()
@@ -55,15 +83,16 @@ const Employees = () => {
     e.preventDefault()
     try {
       const token = localStorage.getItem('auth_token') || localStorage.getItem('token')
+      const payload = { ...formData, permissions: buildPermissions(permMatrix) }
       if (editingEmployee) {
         // Don't send password if not changed
-        const dataToSend = { ...formData }
+        const dataToSend = { ...payload }
         if (!dataToSend.password) delete dataToSend.password
         await api.put(`/api/admin/employees/${editingEmployee._id}`, dataToSend, {
           headers: { Authorization: `Bearer ${token}` },
         })
       } else {
-        await api.post('/api/admin/employees', formData, {
+        await api.post('/api/admin/employees', payload, {
           headers: { Authorization: `Bearer ${token}` },
         })
       }
@@ -90,6 +119,7 @@ const Employees = () => {
       permissions: employee.permissions || [],
       isActive: employee.isActive
     })
+    setPermMatrix(permissionsToMatrix(employee.permissions || []))
     setShowModal(true)
   }
 
@@ -133,6 +163,7 @@ const Employees = () => {
       permissions: [],
       isActive: true
     })
+    setPermMatrix({})
   }
 
   const getRoleBadge = (role) => {
@@ -224,6 +255,9 @@ const Employees = () => {
                   Status
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Access
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Created
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -253,6 +287,15 @@ const Employees = () => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     {getStatusBadge(employee.isActive)}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                    {employee.role === 'main_admin' ? (
+                      <span className="text-purple-600 font-medium">Full access</span>
+                    ) : (employee.permissions || []).length ? (
+                      <span>{Object.keys(permissionsToMatrix(employee.permissions || [])).length} modules</span>
+                    ) : (
+                      <span className="text-gray-400">No access</span>
+                    )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     {new Date(employee.createdAt).toLocaleDateString()}
@@ -290,7 +333,7 @@ const Employees = () => {
       {/* Add/Edit Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b border-gray-200">
               <div className="flex items-center justify-between">
                 <h3 className="text-2xl font-bold text-gray-900">
@@ -383,6 +426,52 @@ const Employees = () => {
                   <option value="Support">Support</option>
                   <option value="Other">Other</option>
                 </select>
+              </div>
+
+              {/* Permissions matrix */}
+              <div className="rounded-xl border border-gray-200">
+                <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-4 py-2.5">
+                  <label className="text-sm font-semibold text-gray-800">Panel access &amp; permissions</label>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setAllPerms('full')} className="rounded-md bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-100">Full access</button>
+                    <button type="button" onClick={() => setAllPerms('view')} className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100">View only</button>
+                    <button type="button" onClick={() => setAllPerms('clear')} className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-200">Clear</button>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-gray-100 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                        <th className="px-4 py-2">Module</th>
+                        {['view', 'create', 'edit', 'delete'].map((a) => (
+                          <th key={a} className="px-3 py-2 text-center">{ACTION_LABELS[a]}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {MODULES.map((mod) => (
+                        <tr key={mod.key} className="border-b border-gray-50 last:border-0">
+                          <td className="px-4 py-1.5 text-sm font-medium text-gray-700">{mod.label}</td>
+                          {['view', 'create', 'edit', 'delete'].map((a) => {
+                            const supported = mod.actions.includes(a)
+                            const checked = supported && (permMatrix[mod.key] || []).includes(a)
+                            return (
+                              <td key={a} className="px-3 py-1.5 text-center">
+                                <input
+                                  type="checkbox"
+                                  disabled={!supported}
+                                  checked={!!checked}
+                                  onChange={() => togglePerm(mod.key, a)}
+                                  className="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500 disabled:opacity-30"
+                                />
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               <div className="flex items-center gap-2">

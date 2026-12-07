@@ -5,6 +5,7 @@ import { getAllOrders, createOrder, updateOrderStatus, deleteOrder } from '../se
 import { getAllUsers } from '../services/userApi'
 import { getAllProducts } from '../services/productApi'
 import { uploadDocument } from '../services/uploadApi'
+import { can } from '../utils/permissions'
 
 const STAGES = [
   { id: 'all', label: 'All Orders', statuses: null },
@@ -16,8 +17,9 @@ const STAGES = [
 ]
 
 const AdminOrders = () => {
-  const navigate = useNavigate()
   const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
+  const navigate = useNavigate()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
@@ -383,12 +385,14 @@ const AdminOrders = () => {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-800">Orders</h1>
         <div className="flex items-center gap-3">
+          {perm('orders','create') && (
           <button
             onClick={() => setShowCreateModal(true)}
             className="bg-[#F41703] text-white px-4 py-2 rounded-lg font-medium hover:bg-[#D41503] transition"
           >
             Create Order
           </button>
+          )}
         </div>
       </div>
 
@@ -546,7 +550,7 @@ const AdminOrders = () => {
                     <td className="px-6 py-4 text-sm text-gray-600">{formatDate(order.createdAt)}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
-                        {order.status !== 'Delivered' && (
+                        {order.status !== 'Delivered' && perm('orders','edit') && (
                           <button
                             onClick={() => {
                               setSelectedOrder(order)
@@ -558,12 +562,14 @@ const AdminOrders = () => {
                             Update Status
                           </button>
                         )}
-                        <button
+                        {perm('orders','delete') && (
+<button
                           onClick={() => handleDeleteOrder(order._id)}
                           className="text-red-600 hover:text-red-800 text-sm font-medium"
                         >
                           Delete
                         </button>
+)}
                       </div>
                     </td>
                   </tr>

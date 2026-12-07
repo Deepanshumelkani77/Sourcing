@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../config/axios'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 
 const SourcingRequests = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [filterStatus, setFilterStatus] = useState('all')
@@ -238,12 +242,14 @@ const SourcingRequests = () => {
                     >
                       View
                     </button>
+                    {perm('service_requests','edit') && (
                     <button
                       onClick={() => handleAssign(request._id)}
                       className="text-green-600 hover:text-green-900"
                     >
                       Assign
                     </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -372,6 +378,7 @@ const SourcingRequests = () => {
               )}
 
               {/* Status Update */}
+              {perm('service_requests','edit') && (
               <div>
                 <h4 className="font-bold text-gray-900 mb-3">Update Status</h4>
                 <div className="flex gap-2 flex-wrap">
@@ -390,6 +397,7 @@ const SourcingRequests = () => {
                   ))}
                 </div>
               </div>
+              )}
             </div>
           </div>
         </div>

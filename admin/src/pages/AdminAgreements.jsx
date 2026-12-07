@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import api from '../config/axios'
 import PinCodeInput from '../components/PinCodeInput'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 import { getAllOrders } from '../services/orderApi'
 import { uploadDocument } from '../services/uploadApi'
 import {
@@ -837,7 +839,7 @@ const KV = ({ items }) => (
   </dl>
 )
 
-const AgreementView = ({ agreement: a, onClose, onEdit, onPdf, onSend, onSign, onStatus }) => {
+const AgreementView = ({ agreement: a, onClose, onEdit, onPdf, onSend, onSign, onStatus, canEdit }) => {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
@@ -922,21 +924,22 @@ const AgreementView = ({ agreement: a, onClose, onEdit, onPdf, onSend, onSign, o
             <button onClick={() => onPdf(a)} className={`${btn} bg-gray-100 text-gray-700 hover:bg-gray-200 ${ring}`}>
               <Icon name="pdf" /> Download PDF
             </button>
-            {EDITABLE.includes(a.status) && (
+            {canEdit && EDITABLE.includes(a.status) && (
               <button onClick={() => onEdit(a)} className={`${btn} bg-gray-100 text-gray-700 hover:bg-gray-200 ${ring}`}>
                 <Icon name="pencil" /> Edit
               </button>
             )}
-            {!NOT_SENDABLE.includes(a.status) && (
+            {canEdit && !NOT_SENDABLE.includes(a.status) && (
               <button onClick={() => onSend(a)} className={`${btn} bg-blue-600 text-white hover:bg-blue-700 ${ring}`}>
                 <Icon name="send" /> Send to customer
               </button>
             )}
-            {!NOT_SIGNABLE.includes(a.status) && (
+            {canEdit && !NOT_SIGNABLE.includes(a.status) && (
               <button onClick={() => onSign(a)} className={`${btn} bg-green-600 text-white hover:bg-green-700 ${ring}`}>
                 <Icon name="sign" /> Mark as signed
               </button>
             )}
+            {canEdit && (
             <div className="relative ml-auto" ref={menuRef}>
               <button onClick={() => setMenuOpen((o) => !o)} aria-haspopup="menu" aria-expanded={menuOpen} className={`${btn} border border-gray-300 text-gray-700 hover:bg-gray-50 ${ring}`}>
                 Change status <Icon name="chevronDown" />
@@ -959,6 +962,7 @@ const AgreementView = ({ agreement: a, onClose, onEdit, onPdf, onSend, onSign, o
                 </div>
               )}
             </div>
+            )}
           </div>
         </div>
 
@@ -1183,6 +1187,8 @@ const SignDialog = ({ agreement, onClose, onDone, notify }) => {
 /* Page                                                               */
 /* ================================================================== */
 const AdminAgreements = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [agreements, setAgreements] = useState([])
   const [stats, setStats] = useState({ total: 0, draft: 0, pendingReview: 0, sent: 0, signed: 0, rejected: 0 })
   const [loading, setLoading] = useState(true)
@@ -1430,9 +1436,11 @@ const AdminAgreements = () => {
           <button onClick={refreshAll} aria-label="Refresh" title="Refresh" className={`rounded-xl border border-gray-200 bg-white p-2.5 text-gray-600 shadow-sm hover:text-[#F41703] ${ring}`}>
             <Icon name="refresh" className={`h-5 w-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
+          {perm('agreements','create') && (
           <button onClick={openCreate} className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#F41703]/25 transition-shadow hover:shadow-lg ${brandGrad} ${ring}`}>
             <Icon name="plus" /> Create Agreement
           </button>
+          )}
         </div>
       </div>
 
@@ -1559,11 +1567,11 @@ const AdminAgreements = () => {
                         <td className="whitespace-nowrap px-4 py-3" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-0.5">
                             <IconBtn icon="eye" label="View" onClick={() => openView(a)} tone="hover:bg-blue-50 hover:text-blue-600" />
-                            {EDITABLE.includes(a.status) && <IconBtn icon="pencil" label="Edit" onClick={() => openEdit(a)} tone="hover:bg-amber-50 hover:text-amber-600" />}
+                            {perm('agreements','edit') && EDITABLE.includes(a.status) && <IconBtn icon="pencil" label="Edit" onClick={() => openEdit(a)} tone="hover:bg-amber-50 hover:text-amber-600" />}
                             <IconBtn icon="pdf" label="Download PDF" onClick={() => handlePdf(a)} tone="hover:bg-red-50 hover:text-red-600" />
-                            {!NOT_SENDABLE.includes(a.status) && <IconBtn icon="send" label="Send to customer" onClick={() => askSend(a)} tone="hover:bg-green-50 hover:text-green-600" />}
-                            {!NOT_SIGNABLE.includes(a.status) && <IconBtn icon="sign" label="Mark as signed" onClick={() => setSigning(a)} tone="hover:bg-emerald-50 hover:text-emerald-600" />}
-                            {DELETABLE.includes(a.status) && <IconBtn icon="trash" label="Delete" onClick={() => askDelete(a)} tone="hover:bg-red-50 hover:text-red-600" />}
+                            {perm('agreements','edit') && !NOT_SENDABLE.includes(a.status) && <IconBtn icon="send" label="Send to customer" onClick={() => askSend(a)} tone="hover:bg-green-50 hover:text-green-600" />}
+                            {perm('agreements','edit') && !NOT_SIGNABLE.includes(a.status) && <IconBtn icon="sign" label="Mark as signed" onClick={() => setSigning(a)} tone="hover:bg-emerald-50 hover:text-emerald-600" />}
+                            {perm('agreements','delete') && DELETABLE.includes(a.status) && <IconBtn icon="trash" label="Delete" onClick={() => askDelete(a)} tone="hover:bg-red-50 hover:text-red-600" />}
                           </div>
                         </td>
                       </tr>
@@ -1578,9 +1586,7 @@ const AdminAgreements = () => {
                 <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400"><Icon name="inbox" className="h-7 w-7" /></span>
                 <p className="font-semibold text-gray-800">{filtersActive ? 'No agreements match these filters' : 'No agreements yet'}</p>
                 <p className="mt-1 text-sm text-gray-500">{filtersActive ? 'Try a different status or search.' : 'Create your first agreement to start tracking it here.'}</p>
-                {!filtersActive && (
-                  <button onClick={openCreate} className={`mt-5 rounded-xl px-5 py-2.5 text-sm font-semibold text-white ${brandGrad} ${ring}`}>Create Agreement</button>
-                )}
+                {!filtersActive && perm('agreements','create') && <button onClick={openCreate} className={`mt-5 rounded-xl px-5 py-2.5 text-sm font-semibold text-white ${brandGrad} ${ring}`}>Create Agreement</button>}
               </div>
             )}
 
@@ -1624,6 +1630,7 @@ const AdminAgreements = () => {
           onSend={askSend}
           onSign={(a) => setSigning(a)}
           onStatus={askStatus}
+          canEdit={perm('agreements','edit')}
         />
       )}
 

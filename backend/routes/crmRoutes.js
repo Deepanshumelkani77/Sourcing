@@ -43,6 +43,7 @@ const {
 } = require("../controllers/crmDashboardController");
 
 const { protectAdmin } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/permissionMiddleware");
 
 // Dashboard Routes
 router.route("/dashboard").get(protectAdmin, getDashboardStats);
@@ -53,43 +54,43 @@ router.route("/employees").get(protectAdmin, getEmployeesForAssignment);
 // Lead Routes
 router
   .route("/leads")
-  .post(protectAdmin, createLead)
-  .get(protectAdmin, getLeads);
+  .post(protectAdmin, requirePermission("leads","create"), createLead)
+  .get(protectAdmin, requirePermission("leads","view"), getLeads);
 
-router.route("/leads/bulk").post(protectAdmin, bulkCreateLeads);
-router.route("/leads/stats").get(protectAdmin, getLeadStats);
-router.route("/leads/:id").get(protectAdmin, getLead);
-router.route("/leads/:id").put(protectAdmin, updateLead);
-router.route("/leads/:id").delete(protectAdmin, deleteLead);
-router.route("/leads/:id/convert").post(protectAdmin, convertLeadToCustomer);
-router.route("/leads/:id/status").put(protectAdmin, updateLeadStatus);
-router.route("/leads/:id/activities").get(protectAdmin, getLeadActivities).post(protectAdmin, createLeadActivity);
-router.route("/leads/:id/activities/:activityId").delete(protectAdmin, deleteLeadActivity);
+router.route("/leads/bulk").post(protectAdmin, requirePermission("leads","create"), bulkCreateLeads);
+router.route("/leads/stats").get(protectAdmin, requirePermission("leads","view"), getLeadStats);
+router.route("/leads/:id").get(protectAdmin, requirePermission("leads","view"), getLead);
+router.route("/leads/:id").put(protectAdmin, requirePermission("leads","edit"), updateLead);
+router.route("/leads/:id").delete(protectAdmin, requirePermission("leads","delete"), deleteLead);
+router.route("/leads/:id/convert").post(protectAdmin, requirePermission("leads","edit"), convertLeadToCustomer);
+router.route("/leads/:id/status").put(protectAdmin, requirePermission("leads","edit"), updateLeadStatus);
+router.route("/leads/:id/activities").get(protectAdmin, requirePermission("leads","view"), getLeadActivities).post(protectAdmin, requirePermission("leads","edit"), createLeadActivity);
+router.route("/leads/:id/activities/:activityId").delete(protectAdmin, requirePermission("leads","delete"), deleteLeadActivity);
 
 // Customer Routes
 router
   .route("/customers")
-  .post(protectAdmin, createCustomer)
-  .get(protectAdmin, getCustomers);
+  .post(protectAdmin, requirePermission("customers","create"), createCustomer)
+  .get(protectAdmin, requirePermission("customers","view"), getCustomers);
 
-router.route("/customers/stats").get(protectAdmin, getCustomerStats);
-router.route("/customers/:id").get(protectAdmin, getCustomer);
-router.route("/customers/:id").put(protectAdmin, updateCustomer);
-router.route("/customers/:id").delete(protectAdmin, deleteCustomer);
+router.route("/customers/stats").get(protectAdmin, requirePermission("customers","view"), getCustomerStats);
+router.route("/customers/:id").get(protectAdmin, requirePermission("customers","view"), getCustomer);
+router.route("/customers/:id").put(protectAdmin, requirePermission("customers","edit"), updateCustomer);
+router.route("/customers/:id").delete(protectAdmin, requirePermission("customers","delete"), deleteCustomer);
 
 // Follow-up Routes
 router
   .route("/followups")
-  .post(protectAdmin, createFollowUp)
-  .get(protectAdmin, getFollowUps);
+  .post(protectAdmin, requirePermission("followups","create"), createFollowUp)
+  .get(protectAdmin, requirePermission("followups","view"), getFollowUps);
 
-router.route("/followups/stats").get(protectAdmin, getFollowUpStats);
-router.route("/followups/today").get(protectAdmin, getTodayFollowUps);
-router.route("/followups/overdue").get(protectAdmin, getOverdueFollowUps);
-router.route("/followups/:id").get(protectAdmin, getFollowUp);
-router.route("/followups/:id").put(protectAdmin, updateFollowUp);
-router.route("/followups/:id/complete").put(protectAdmin, completeFollowUp);
-router.route("/followups/:id").delete(protectAdmin, deleteFollowUp);
+router.route("/followups/stats").get(protectAdmin, requirePermission("followups","view"), getFollowUpStats);
+router.route("/followups/today").get(protectAdmin, requirePermission("followups","view"), getTodayFollowUps);
+router.route("/followups/overdue").get(protectAdmin, requirePermission("followups","view"), getOverdueFollowUps);
+router.route("/followups/:id").get(protectAdmin, requirePermission("followups","view"), getFollowUp);
+router.route("/followups/:id").put(protectAdmin, requirePermission("followups","edit"), updateFollowUp);
+router.route("/followups/:id/complete").put(protectAdmin, requirePermission("followups","edit"), completeFollowUp);
+router.route("/followups/:id").delete(protectAdmin, requirePermission("followups","delete"), deleteFollowUp);
 
 // Reports Routes
 router.route("/reports/sources").get(protectAdmin, getSourceReport);

@@ -23,10 +23,10 @@ router.get("/slug/:slug", (req, res, next) => {
 });
 
 // Admin routes (protected by authentication)
-router.get("/", protect, getAllBlogs);
-router.get("/:id", protect, getBlogById);
-router.post("/", protect, createBlog);
-router.put("/:id", protect, updateBlog);
-router.delete("/:id", protect, deleteBlog);
+router.get("/", protect, requirePermission("blogs","view"), getAllBlogs);
+router.get("/:id", protect, requirePermission("blogs","view"), getBlogById);
+router.post("/", protect, requirePermission("blogs","create"), createBlog);
+router.put("/:id", protect, requirePermission("blogs","edit"), updateBlog);
+router.delete("/:id", protect, requirePermission("blogs","delete"), deleteBlog);
 
 module.exports = router;

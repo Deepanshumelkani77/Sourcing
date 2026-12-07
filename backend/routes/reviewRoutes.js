@@ -11,9 +11,9 @@ router.get("/approved", getApprovedReviews);
 router.post("/submit", protectUser, submitReview);
 
 // Admin routes
-router.get("/", protectAdmin, getReviews);
-router.get("/:id", protectAdmin, getReviewById);
-router.patch("/:id/status", protectAdmin, updateReviewStatus);
-router.delete("/:id", protectAdmin, deleteReview);
+router.get("/", protectAdmin, requirePermission("reviews","view"), getReviews);
+router.get("/:id", protectAdmin, requirePermission("reviews","view"), getReviewById);
+router.patch("/:id/status", protectAdmin, requirePermission("reviews","edit"), updateReviewStatus);
+router.delete("/:id", protectAdmin, requirePermission("reviews","delete"), deleteReview);
 
 module.exports = router;

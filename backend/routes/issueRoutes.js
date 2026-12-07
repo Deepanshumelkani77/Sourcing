@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { createIssue, getIssues, getIssueById, updateIssueStatus } = require('../controllers/issueController');
-const { protectUser } = require('../middleware/authMiddleware');
+const { protectUser, protectAdmin } = require('../middleware/authMiddleware');
+const { requirePermission } = require('../middleware/permissionMiddleware');
 const multer = require('multer');
 
 // Configure multer for file uploads
@@ -25,8 +26,8 @@ const upload = multer({
 router.post('/', protectUser, upload.array('files', 3), createIssue);
 
 // Admin routes (to be protected with admin middleware)
-router.get('/', getIssues);
-router.get('/:id', getIssueById);
-router.put('/:id/status', updateIssueStatus);
+router.get('/', protectAdmin, requirePermission('complaints','view'), getIssues);
+router.get('/:id', protectAdmin, requirePermission('complaints','view'), getIssueById);
+router.put('/:id/status', protectAdmin, requirePermission('complaints','edit'), updateIssueStatus);
 
 module.exports = router;

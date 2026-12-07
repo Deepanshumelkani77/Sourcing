@@ -2,8 +2,12 @@ import React, { useEffect, useState } from 'react'
 import { getAllBlogs, createBlog, updateBlog, deleteBlog } from '../services/blogApi'
 import { uploadImage } from '../services/uploadApi'
 import RichTextEditor from '../components/RichTextEditor'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 
 const AdminBlogs = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [blogs, setBlogs] = useState([])
   const [loading, setLoading] = useState(true)
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -203,6 +207,7 @@ const AdminBlogs = () => {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-800">Blogs</h1>
+        {perm('blogs','create') && (
         <button
           onClick={() => {
             resetForm()
@@ -212,6 +217,7 @@ const AdminBlogs = () => {
         >
           Create New Blog
         </button>
+        )}
       </div>
 
       {/* Filters */}
@@ -316,18 +322,22 @@ const AdminBlogs = () => {
                     <td className="px-6 py-4 text-sm text-gray-600">{formatDate(blog.createdAt)}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
-                        <button
+                        {perm('blogs','edit') && (
+<button
                           onClick={() => handleEdit(blog)}
                           className="text-blue-600 hover:text-blue-800 text-sm font-medium"
                         >
                           Edit
                         </button>
-                        <button
+)}
+                        {perm('blogs','delete') && (
+<button
                           onClick={() => handleDelete(blog._id)}
                           className="text-red-600 hover:text-red-800 text-sm font-medium"
                         >
                           Delete
                         </button>
+)}
                       </div>
                     </td>
                   </tr>

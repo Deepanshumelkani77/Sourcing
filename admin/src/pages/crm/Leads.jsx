@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../../config/axios'
 import PinCodeInput from '../../components/PinCodeInput'
+import { useAuth } from '../../context/AuthProvider'
+import { can } from '../../utils/permissions'
 import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet'
@@ -1973,6 +1975,8 @@ const FollowUpModal = ({ lead, employees, onClose, onSaved, notify }) => {
 }
 
 const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employees = [] }) => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [tab, setTab] = useState('overview')
   const [activities, setActivities] = useState([])
   const [loadingActs, setLoadingActs] = useState(true)
@@ -2134,15 +2138,21 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
                 <Icon name="mail" /> Email
               </a>
             )}
+            {perm('followups','create') && (
             <button onClick={() => setShowFollowUp(true)} className={`${actionBtn} bg-orange-50 text-[#F41703] hover:bg-orange-100`}>
               <Icon name="clock" /> Follow-up
             </button>
+            )}
+            {perm('leads','edit') && (
             <button onClick={() => setShowTransfer(true)} className={`${actionBtn} bg-purple-50 text-purple-700 hover:bg-purple-100`}>
               <Icon name="userPlus" /> Transfer
             </button>
+            )}
+            {perm('leads','edit') && (
             <button onClick={() => onEdit(lead)} className={`${actionBtn} bg-gray-100 text-gray-700 hover:bg-gray-200 ${ring}`}>
               <Icon name="pencil" /> Edit
             </button>
+            )}
           </div>
           {(lead.doNotCall || lead.doNotWhatsApp) && (
             <p className="mt-3 text-xs font-semibold text-red-600">
@@ -2329,9 +2339,11 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
                 </Card>
               )}
 
+              {perm('leads','delete') && (
               <button onClick={() => onDelete(lead)} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 ${ring}`}>
                 <Icon name="trash" /> Delete this lead
               </button>
+              )}
             </>
           )}
 
@@ -2430,9 +2442,11 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
             <Card title="Follow-up history">
               <div className="mb-3 flex items-center justify-between">
                 <p className="text-xs text-gray-500">{followUps.length} follow-up{followUps.length === 1 ? '' : 's'} scheduled for this lead</p>
+                {perm('followups','create') && (
                 <button onClick={() => setShowFollowUp(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#F41703] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#d31402]">
                   <Icon name="plus" className="h-3.5 w-3.5" /> Schedule follow-up
                 </button>
+                )}
               </div>
               {followUps.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-gray-300 py-8 text-center text-sm text-gray-500">No follow-ups yet. Schedule the first one.</p>
@@ -2463,7 +2477,10 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
                         </div>
                         {fu.status === 'Scheduled' && (
                           <div className="flex flex-shrink-0 gap-1.5">
+                            {perm('followups','edit') && (
                             <button onClick={() => setCompleting(fu)} className="rounded-lg bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700 hover:bg-green-100">Complete</button>
+                            )}
+                            {perm('followups','delete') && (
                             <button
                               onClick={async () => {
                                 if (!window.confirm('Delete this follow-up?')) return
@@ -2476,6 +2493,7 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
                             >
                               Delete
                             </button>
+                            )}
                           </div>
                         )}
                       </li>
@@ -2785,6 +2803,8 @@ const BulkUploadModal = ({ onClose, onDone, notify }) => {
 }
 
 const Leads = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const navigate = useNavigate()
   const [leads, setLeads] = useState([])
   const [employees, setEmployees] = useState([])
@@ -2942,12 +2962,16 @@ const Leads = () => {
           <button onClick={exportCsv} disabled={!filtered.length} className={`inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm hover:border-[#F41703] hover:text-[#F41703] disabled:opacity-50 ${ring}`}>
             <Icon name="download" /> Export CSV
           </button>
+          {perm('leads','create') && (
+          <>
           <button onClick={() => setShowBulk(true)} className={`inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm hover:border-[#F41703] hover:text-[#F41703] ${ring}`}>
             <Icon name="download" /> Bulk Upload
           </button>
           <button onClick={() => setFormState({ lead: null })} className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#F41703]/25 transition-shadow hover:shadow-lg ${brandGrad} ${ring}`}>
             <Icon name="plus" /> Add New Lead
           </button>
+          </>
+          )}
         </div>
       </div>
 
@@ -3142,12 +3166,16 @@ const Leads = () => {
                             <button onClick={() => setViewId(lead._id)} title="View" aria-label="View lead" className={`rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 ${ring}`}>
                               <Icon name="eye" />
                             </button>
+                            {perm('leads','edit') && (
                             <button onClick={() => setFormState({ lead })} title="Edit" aria-label="Edit lead" className={`rounded-lg p-2 text-blue-600 hover:bg-blue-50 ${ring}`}>
                               <Icon name="pencil" />
                             </button>
+                            )}
+                            {perm('leads','delete') && (
                             <button onClick={() => askDelete(lead)} title="Delete" aria-label="Delete lead" className={`rounded-lg p-2 text-red-500 hover:bg-red-50 ${ring}`}>
                               <Icon name="trash" />
                             </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -3165,9 +3193,11 @@ const Leads = () => {
                 <p className="font-semibold text-gray-800">{leads.length === 0 ? 'No leads yet' : 'No leads match these filters'}</p>
                 <p className="mt-1 text-sm text-gray-500">{leads.length === 0 ? 'Add your first lead to start tracking your pipeline.' : 'Try a different filter or clear the search.'}</p>
                 {leads.length === 0 ? (
+                  perm('leads','create') && (
                   <button onClick={() => setFormState({ lead: null })} className={`mt-5 rounded-xl px-5 py-2.5 text-sm font-semibold text-white ${brandGrad} ${ring}`}>
                     Add New Lead
                   </button>
+                  )
                 ) : (
                   anyFilter && (
                     <button onClick={clearFilters} className={`mt-5 rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 ${ring}`}>

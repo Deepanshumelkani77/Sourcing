@@ -9,16 +9,17 @@ const {
   getSourcingRequestStats,
 } = require("../controllers/sourcingRequestController");
 
-const { protect, authorize, protectUser, requireApproved } = require("../middleware/authMiddleware");
+const { protect, protectUser, requireApproved } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/permissionMiddleware");
 
 // Requires an approved customer account
 router.post("/", protectUser, requireApproved, createSourcingRequest);
 
 // Admin routes
-router.get("/", protect, authorize("admin"), getSourcingRequests);
-router.get("/stats", protect, authorize("admin"), getSourcingRequestStats);
-router.get("/:id", protect, authorize("admin"), getSourcingRequest);
-router.put("/:id", protect, authorize("admin"), updateSourcingRequest);
-router.delete("/:id", protect, authorize("admin"), deleteSourcingRequest);
+router.get("/", protect, requirePermission("service_requests","view"), getSourcingRequests);
+router.get("/stats", protect, requirePermission("service_requests","view"), getSourcingRequestStats);
+router.get("/:id", protect, requirePermission("service_requests","view"), getSourcingRequest);
+router.put("/:id", protect, requirePermission("service_requests","edit"), updateSourcingRequest);
+router.delete("/:id", protect, requirePermission("service_requests","delete"), deleteSourcingRequest);
 
 module.exports = router;

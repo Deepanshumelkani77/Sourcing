@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { getAllContainers, deleteContainer, updateContainerStatus } from '../services/containerApi'
 import CreateContainerModal from '../components/CreateContainerModal'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 
 const STAGES = [
   { id: 'all', label: 'Total Containers', statuses: null },
@@ -14,6 +16,8 @@ const STAGES = [
 ]
 
 const AdminContainers = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const location = useLocation()
   const [containers, setContainers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -185,12 +189,14 @@ const AdminContainers = () => {
             </div>
           )}
         </div>
+        {perm('containers','create') && (
         <button
           onClick={() => setShowModal(true)}
           className="bg-gradient-to-r from-[#F41703] to-[#F97316] text-white px-6 py-2.5 rounded-lg font-semibold hover:from-[#d10f02] hover:to-[#ea580c] transition-all shadow-lg"
         >
           + Create Container
         </button>
+        )}
       </div>
 
       {/* Stage Filter Cards */}
@@ -383,7 +389,7 @@ const AdminContainers = () => {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        {container.currentStatus !== 'Completed' && (
+                        {container.currentStatus !== 'Completed' && perm('containers','edit') && (
                           <button
                             onClick={() => {
                               setSelectedContainer(container)
@@ -395,12 +401,14 @@ const AdminContainers = () => {
                             Update Status
                           </button>
                         )}
+                        {perm('containers','delete') && (
                         <button
                           onClick={() => handleDelete(container._id)}
                           className="text-red-600 hover:text-red-800 text-sm font-medium"
                         >
                           Delete
                         </button>
+                        )}
                       </div>
                     </td>
                   </tr>

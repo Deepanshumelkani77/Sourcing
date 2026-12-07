@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getReviews, updateReviewStatus, deleteReview } from '../services/reviewApi'
+import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
 
 const AdminReviews = () => {
+  const { user } = useAuth()
+  const perm = (m, a = 'view') => can(user, m, a)
   const [reviews, setReviews] = useState([])
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('')
@@ -300,18 +304,22 @@ const AdminReviews = () => {
                 </div>
               ) : (
                 <div className="flex gap-3">
-                  <button
+                  {perm('reviews','edit') && (
+<button
                     onClick={() => setEditMode(true)}
                     className="flex-1 bg-[#F41703] text-white py-2 px-4 rounded-lg font-medium hover:bg-[#d10f02] transition-colors"
                   >
                     Update Status
                   </button>
-                  <button
+)}
+                  {perm('reviews','delete') && (
+<button
                     onClick={handleDelete}
                     className="px-4 py-2 border border-red-300 rounded-lg text-red-700 hover:bg-red-50 transition-colors"
                   >
                     Delete
                   </button>
+)}
                 </div>
               )}
 
