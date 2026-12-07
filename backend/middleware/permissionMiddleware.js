@@ -7,7 +7,12 @@ const FULL_ACCESS_ROLES = ['main_admin', 'admin'];
 const hasPermission = (user, perm) => {
   if (!user) return false;
   if (FULL_ACCESS_ROLES.includes(user.role)) return true;
+  // Only admin-panel employee accounts can hold granular permissions
+  if (user.role !== 'employee') return false;
   const perms = user.permissions || [];
+  // Employees with no permissions configured keep full access (legacy default).
+  // Once the admin selects any permission, only those are granted.
+  if (perms.length === 0) return true;
   if (perms.includes('*')) return true;
   const [mod] = perm.split(':');
   return perms.includes(perm) || perms.includes(`${mod}:*`);

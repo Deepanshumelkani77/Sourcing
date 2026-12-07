@@ -435,9 +435,10 @@ const Employees = () => {
                   <div className="flex gap-2">
                     <button type="button" onClick={() => setAllPerms('full')} className="rounded-md bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-100">Full access</button>
                     <button type="button" onClick={() => setAllPerms('view')} className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100">View only</button>
-                    <button type="button" onClick={() => setAllPerms('clear')} className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-200">Clear</button>
+                    <button type="button" onClick={() => setAllPerms('clear')} className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-200">Unrestricted</button>
                   </div>
                 </div>
+                <p className="border-b border-gray-100 bg-amber-50/60 px-4 py-1.5 text-[11px] text-amber-700">Nothing selected = unrestricted full access. Select specific permissions to limit what this employee can do.</p>
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead>

@@ -30,7 +30,10 @@ export const ACTION_LABELS = { view: 'View', create: 'Add', edit: 'Edit', delete
 export const hasPermission = (user, perm) => {
   if (!user) return false
   if (FULL_ACCESS_ROLES.includes(user.role)) return true
+  if (user.role !== 'employee') return false
   const perms = user.permissions || []
+  // Employees with no permissions configured keep full access (legacy default).
+  if (perms.length === 0) return true
   if (perms.includes('*')) return true
   const [mod] = perm.split(':')
   return perms.includes(perm) || perms.includes(`${mod}:*`)
