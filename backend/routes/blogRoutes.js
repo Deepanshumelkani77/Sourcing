@@ -10,6 +10,7 @@ const {
   deleteBlog,
 } = require("../controllers/blogController");
 const { protect } = require("../middleware/adminAuthMiddleware");
+const { requirePermission } = require("../middleware/permissionMiddleware");
 
 // Public routes (no authentication required) - Allow CORS for all origins
 router.get("/published", (req, res, next) => {

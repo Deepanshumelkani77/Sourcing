@@ -37,7 +37,7 @@ const uploadDocument = multer({
 });
 
 // Upload single image
-router.post('/single', protect, authorize('admin'), upload.single('image'), (req, res) => {
+router.post('/single', protect, authorize('admin','main_admin','employee'), upload.single('image'), (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -63,7 +63,7 @@ router.post('/single', protect, authorize('admin'), upload.single('image'), (req
 });
 
 // Upload multiple images
-router.post('/multiple', protect, authorize('admin'), upload.array('images', 10), (req, res) => {
+router.post('/multiple', protect, authorize('admin','main_admin','employee'), upload.array('images', 10), (req, res) => {
   try {
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({
@@ -93,7 +93,7 @@ router.post('/multiple', protect, authorize('admin'), upload.array('images', 10)
 });
 
 // Delete image from Cloudinary
-router.delete('/delete', protect, authorize('admin'), async (req, res) => {
+router.delete('/delete', protect, authorize('admin','main_admin','employee'), async (req, res) => {
   try {
     const { publicId } = req.body;
 
@@ -121,7 +121,7 @@ router.delete('/delete', protect, authorize('admin'), async (req, res) => {
 });
 
 // Upload document (BL, Invoice, Packing List)
-router.post('/document', protect, authorize('admin'), uploadDocument.single('document'), (req, res) => {
+router.post('/document', protect, authorize('admin','main_admin','employee'), uploadDocument.single('document'), (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({

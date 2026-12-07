@@ -8,6 +8,8 @@ const {
   updateJob,
   deleteJob
 } = require('../controllers/jobController');
+const { protectAdmin } = require('../middleware/authMiddleware');
+const { requirePermission } = require('../middleware/permissionMiddleware');
 
 // Public routes
 router.get('/active', getActiveJobs);

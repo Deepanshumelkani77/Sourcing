@@ -30,7 +30,7 @@ const protect = async (req, res, next) => {
       });
     }
 
-    admin.role = "admin";
+    req.admin = admin;
     req.user = admin;
 
     next();

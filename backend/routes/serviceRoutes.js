@@ -10,6 +10,7 @@ const {
   getServicesByPhase
 } = require('../controllers/serviceController');
 const { protect } = require('../middleware/adminAuthMiddleware');
+const { requirePermission } = require('../middleware/permissionMiddleware');
 
 // Public routes (for frontend)
 router.get('/phase/:phaseId', getServicesByPhase);

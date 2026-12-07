@@ -1,6 +1,7 @@
 const express = require("express");
 const { submitReview, getReviews, getApprovedReviews, getReviewById, updateReviewStatus, deleteReview } = require("../controllers/reviewController");
 const { protectUser, protectAdmin } = require("../middleware/authMiddleware");
+const { requirePermission } = require("../middleware/permissionMiddleware");
 
 const router = express.Router();
 
