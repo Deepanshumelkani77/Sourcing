@@ -1,11 +1,16 @@
 import React, { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../context/AuthProvider'
 
 const LEADS_SUBITEMS = [
   { path: '/crm/leads', label: 'Leads' },
   { path: '/service-requests', label: 'Service Requests' },
   { path: '/product-requests', label: 'Product Requests' },
   { path: '/contact-submissions', label: 'Contact Submissions' }
+]
+
+const EMPLOYEE_LEADS_SUBITEMS = [
+  { path: '/crm/leads', label: 'Leads' }
 ]
 
 const CRM_ITEMS = [
@@ -95,9 +100,13 @@ const NavGroup = ({ label, icon, items, open, onToggle, pathname, setIsOpen }) =
 const AdminSidebar = ({ isOpen, setIsOpen }) => {
   const location = useLocation()
   const pathname = location.pathname
+  const { user } = useAuth()
+  const isEmployee = user?.role === 'employee'
   const [crmOpen, setCrmOpen] = useState(false)
 
-  const menuItems = [
+  const menuItems = isEmployee ? [
+    { path: '/', label: 'Dashboard', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' }
+  ] : [
     { path: '/', label: 'Dashboard', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
     { path: '/products', label: 'Products', icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4' },
     { path: '/services', label: 'Services', icon: 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10' },
@@ -108,6 +117,10 @@ const AdminSidebar = ({ isOpen, setIsOpen }) => {
     { path: '/blogs', label: 'Blogs', icon: 'M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1h2a2 2 0 012 2v8a2 2 0 01-2 2h-2zM9 7h6M9 11h6M9 15h6' },
     { path: '/employees', label: 'Employees', icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z' }
   ]
+
+  const crmItems = isEmployee
+    ? CRM_ITEMS.map((i) => (i.children ? { ...i, children: EMPLOYEE_LEADS_SUBITEMS } : i))
+    : CRM_ITEMS
 
   return (
     <>
@@ -168,7 +181,7 @@ const AdminSidebar = ({ isOpen, setIsOpen }) => {
           <NavGroup
             label="CRM"
             icon={GROUP_ICONS.crm}
-            items={CRM_ITEMS}
+            items={crmItems}
             open={crmOpen}
             onToggle={() => setCrmOpen((o) => !o)}
             pathname={pathname}
@@ -180,11 +193,11 @@ const AdminSidebar = ({ isOpen, setIsOpen }) => {
         <div className="flex-shrink-0 p-4 border-t border-gray-800">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-gradient-to-br from-[#F41703] to-[#F97316] rounded-full flex items-center justify-center">
-              <span className="text-white font-semibold">A</span>
+              <span className="text-white font-semibold">{(user?.firstName || 'A').charAt(0).toUpperCase()}</span>
             </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium">Admin User</p>
-              <p className="text-xs text-gray-400">admin@indochinabridge.com</p>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">{user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : 'Admin User'}</p>
+              <p className="text-xs text-gray-400 truncate">{user?.email || ''}</p>
             </div>
           </div>
         </div>

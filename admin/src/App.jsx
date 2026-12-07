@@ -20,6 +20,7 @@ import Login from './pages/Login'
 import CRMDashboard from './pages/crm/CRMDashboard'
 import CRMLeads from './pages/crm/Leads'
 import CRMFollowUps from './pages/crm/FollowUps'
+import EmployeeDashboard from './pages/EmployeeDashboard'
 
 import SourcingRequests from './pages/SourcingRequests'
 import Employees from './pages/Employees'
@@ -43,6 +44,21 @@ const ProtectedRoute = ({ children }) => {
   return <AdminLayout>{children}</AdminLayout>
 }
 
+// Dashboard route - shows different dashboard based on user role
+const DashboardRoute = () => {
+  const { user } = useAuth()
+  return user?.role === 'employee' ? <EmployeeDashboard /> : <AdminDashboard />
+}
+
+// Admin-only route - redirects employees to their dashboard
+const AdminOnlyRoute = ({ children }) => {
+  const { user } = useAuth()
+  if (user?.role === 'employee') {
+    return <Navigate to="/" replace />
+  }
+  return children
+}
+
 const App = () => {
   return (
     <AuthProvider>
@@ -53,29 +69,29 @@ const App = () => {
           element={
             <ProtectedRoute>
               <Routes>
-                <Route path="/" element={<AdminDashboard/>} />
-                <Route path="/products" element={<AdminProducts />} />
-                <Route path="/services" element={<AdminServices />} />
-                <Route path="/containers" element={<AdminContainers />} />
-                <Route path="/orders" element={<AdminOrders />} />
+                <Route path="/" element={<DashboardRoute />} />
+                <Route path="/products" element={<AdminOnlyRoute><AdminProducts /></AdminOnlyRoute>} />
+                <Route path="/services" element={<AdminOnlyRoute><AdminServices /></AdminOnlyRoute>} />
+                <Route path="/containers" element={<AdminOnlyRoute><AdminContainers /></AdminOnlyRoute>} />
+                <Route path="/orders" element={<AdminOnlyRoute><AdminOrders /></AdminOnlyRoute>} />
                 <Route path="/crm/customers" element={<AdminCustomers />} />
                 <Route path="/customers" element={<Navigate to="/crm/customers" replace />} />
-                <Route path="/jobs" element={<AdminJobs />} />
-                <Route path="/tracking" element={<AdminTracking />} />
-                <Route path="/contact-submissions" element={<AdminContactSubmissions />} />
-                <Route path="/product-requests" element={<AdminQuotations />} />
+                <Route path="/jobs" element={<AdminOnlyRoute><AdminJobs /></AdminOnlyRoute>} />
+                <Route path="/tracking" element={<AdminOnlyRoute><AdminTracking /></AdminOnlyRoute>} />
+                <Route path="/contact-submissions" element={<AdminOnlyRoute><AdminContactSubmissions /></AdminOnlyRoute>} />
+                <Route path="/product-requests" element={<AdminOnlyRoute><AdminQuotations /></AdminOnlyRoute>} />
                 <Route path="/quotations" element={<Navigate to="/product-requests" replace />} />
-                <Route path="/agreements" element={<AdminAgreements />} />
-                <Route path="/blogs" element={<AdminBlogs />} />
+                <Route path="/agreements" element={<AdminOnlyRoute><AdminAgreements /></AdminOnlyRoute>} />
+                <Route path="/blogs" element={<AdminOnlyRoute><AdminBlogs /></AdminOnlyRoute>} />
                 {/* CRM Routes */}
                 <Route path="/crm" element={<CRMDashboard />} />
                 <Route path="/crm/leads" element={<CRMLeads />} />
                 <Route path="/crm/followups" element={<CRMFollowUps />} />
                 <Route path="/crm/complaints" element={<AdminIssues />} />
                 <Route path="/crm/reviews" element={<AdminReviews />} />
-                <Route path="/service-requests" element={<SourcingRequests />} />
+                <Route path="/service-requests" element={<AdminOnlyRoute><SourcingRequests /></AdminOnlyRoute>} />
                 <Route path="/sourcing-requests" element={<Navigate to="/service-requests" replace />} />
-                <Route path="/employees" element={<Employees />} />
+                <Route path="/employees" element={<AdminOnlyRoute><Employees /></AdminOnlyRoute>} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </ProtectedRoute>
