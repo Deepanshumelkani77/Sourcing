@@ -2,8 +2,11 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../config/axios'
 import { MODULES, ACTION_LABELS, buildPermissions, permissionsToMatrix } from '../utils/permissions'
+import { useAuth } from '../context/AuthProvider'
 
 const Employees = () => {
+  const { user } = useAuth()
+  const isMainAdmin = user?.role === 'main_admin'
   const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -48,9 +51,10 @@ const Employees = () => {
   }
 
   useEffect(() => {
+    if (!isMainAdmin) return
     fetchEmployees()
     fetchStats()
-  }, [])
+  }, [isMainAdmin])
 
   const fetchEmployees = async () => {
     try {
@@ -180,6 +184,18 @@ const Employees = () => {
       }`}>
         {isActive ? 'Active' : 'Inactive'}
       </span>
+    )
+  }
+
+  if (!isMainAdmin) {
+    return (
+      <div className="flex flex-col items-center justify-center h-64 text-center">
+        <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+          <svg className="w-7 h-7 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+        </div>
+        <h2 className="text-lg font-bold text-gray-900">Main admin only</h2>
+        <p className="text-sm text-gray-500 mt-1">Employee management is restricted to the main administrator.</p>
+      </div>
     )
   }
 

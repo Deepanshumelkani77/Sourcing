@@ -17,7 +17,25 @@ export const AuthProvider = ({ children }) => {
   const navigate = useNavigate()
   const location = useLocation()
 
-  // Load user from localStorage on mount
+  // Refresh user profile (role, permissions, department) from the server
+  // so permission changes apply without requiring a fresh login.
+  const refreshUser = async () => {
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || 'https://sourcing-x379.onrender.com'
+      const response = await fetch(`${API_URL}/api/admin/auth/me`, {
+        credentials: 'include',
+      })
+      const data = await response.json()
+      if (data.success && data.user) {
+        setUser(data.user)
+        localStorage.setItem('admin_user', JSON.stringify(data.user))
+      }
+    } catch (error) {
+      console.error('Failed to refresh user:', error)
+    }
+  }
+
+  // Load user from localStorage on mount, then sync fresh permissions from server
   useEffect(() => {
     const loadUser = () => {
       try {
@@ -25,6 +43,7 @@ export const AuthProvider = ({ children }) => {
         if (storedUser) {
           const parsedUser = JSON.parse(storedUser)
           setUser(parsedUser)
+          refreshUser()
         }
       } catch (error) {
         console.error('Error loading user:', error)
@@ -106,6 +125,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated,
     login,
     logout,
+    refreshUser,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
