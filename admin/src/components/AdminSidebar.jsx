@@ -19,17 +19,33 @@ const CRM_ITEMS = [
   { path: '/crm/reviews', label: 'Reviews', perm: 'reviews' }
 ]
 
+const SUPPLIER_ITEMS = [
+  { path: '/suppliers', label: 'Dashboard', perm: 'suppliers' },
+  {
+    path: '/suppliers/directory',
+    label: 'Supplier Directory',
+    perm: 'suppliers',
+    // Profile and form pages live under the directory
+    match: (p) => p === '/suppliers/directory' || p === '/suppliers/new' || /^\/suppliers\/[a-f0-9]{24}(\/edit)?$/i.test(p)
+  },
+  { path: '/suppliers/quotations', label: 'Quotations & Compare', perm: 'suppliers' },
+  { path: '/suppliers/samples-orders', label: 'Samples & Orders', perm: 'suppliers' }
+]
+
+const isItemActive = (item, pathname) => (item.match ? item.match(pathname) : pathname === item.path)
+
 const GROUP_ICONS = {
+  suppliers: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4',
   crm: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'
 }
 
 const NavGroup = ({ label, icon, items, open, onToggle, pathname, setIsOpen, filterItems }) => {
   const [openChild, setOpenChild] = useState(null)
   const visibleItems = filterItems ? items.map((i) => i.children ? { ...i, children: filterItems(i.children) } : i).filter((i) => i.children ? i.children.length : true) : items
-  const groupActive = visibleItems.length > 0 && visibleItems.some((i) => i.path ? pathname === i.path : (i.children || []).some((c) => pathname === c.path))
+  const groupActive = visibleItems.length > 0 && visibleItems.some((i) => i.path ? isItemActive(i, pathname) : (i.children || []).some((c) => isItemActive(c, pathname)))
 
   const childLink = (child, extraCls = '') => {
-    const childActive = pathname === child.path
+    const childActive = isItemActive(child, pathname)
     return (
       <Link
         key={child.path}
@@ -100,6 +116,7 @@ const AdminSidebar = ({ isOpen, setIsOpen }) => {
   const pathname = location.pathname
   const { user } = useAuth()
   const [crmOpen, setCrmOpen] = useState(false)
+  const [suppliersOpen, setSuppliersOpen] = useState(() => pathname.startsWith('/suppliers'))
 
   const allMenuItems = [
     { path: '/', label: 'Dashboard', perm: null, icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
@@ -124,6 +141,7 @@ const AdminSidebar = ({ isOpen, setIsOpen }) => {
     return kids.length ? { ...i, children: kids } : null
   }).filter(Boolean)
   const showCrm = crmItems.some((i) => i.path === '/crm') || crmItems.some((i) => i.children)
+  const supplierItems = SUPPLIER_ITEMS.filter(hasAccess)
 
   return (
     <>
@@ -180,6 +198,18 @@ const AdminSidebar = ({ isOpen, setIsOpen }) => {
               </Link>
             )
           })}
+
+          {supplierItems.length > 0 && (
+            <NavGroup
+              label="Suppliers"
+              icon={GROUP_ICONS.suppliers}
+              items={supplierItems}
+              open={suppliersOpen}
+              onToggle={() => setSuppliersOpen((o) => !o)}
+              pathname={pathname}
+              setIsOpen={setIsOpen}
+            />
+          )}
 
           {showCrm && (
             <NavGroup

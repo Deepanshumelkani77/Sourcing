@@ -25,6 +25,7 @@ const uploadRoutes = require("./routes/uploadRoutes");
 const blogRoutes = require("./routes/blogRoutes");
 const agreementRoutes = require("./routes/agreementRoutes");
 const announcementRoutes = require("./routes/announcementRoutes");
+const supplierRoutes = require("./routes/supplierRoutes");
 const passport = require("./config/passport");
 const { googleCallback, facebookCallback } = require("./controllers/userAuthController");
 
@@ -208,6 +209,11 @@ app.use(
 app.use(
   "/api/announcements",
   announcementRoutes
+);
+
+app.use(
+  "/api/suppliers",
+  supplierRoutes
 );
 
 app.use(

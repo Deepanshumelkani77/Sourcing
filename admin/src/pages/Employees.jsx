@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../config/axios'
-import { MODULES, ACTION_LABELS, buildPermissions, permissionsToMatrix } from '../utils/permissions'
+import { MODULES, ACTION_LABELS, ALL_ACTIONS, buildPermissions, permissionsToMatrix } from '../utils/permissions'
 import { useAuth } from '../context/AuthProvider'
 
 const Employees = () => {
@@ -460,7 +460,7 @@ const Employees = () => {
                     <thead>
                       <tr className="border-b border-gray-100 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
                         <th className="px-4 py-2">Module</th>
-                        {['view', 'create', 'edit', 'delete'].map((a) => (
+                        {ALL_ACTIONS.map((a) => (
                           <th key={a} className="px-3 py-2 text-center">{ACTION_LABELS[a]}</th>
                         ))}
                       </tr>
@@ -469,7 +469,7 @@ const Employees = () => {
                       {MODULES.map((mod) => (
                         <tr key={mod.key} className="border-b border-gray-50 last:border-0">
                           <td className="px-4 py-1.5 text-sm font-medium text-gray-700">{mod.label}</td>
-                          {['view', 'create', 'edit', 'delete'].map((a) => {
+                          {ALL_ACTIONS.map((a) => {
                             const supported = mod.actions.includes(a)
                             const checked = supported && (permMatrix[mod.key] || []).includes(a)
                             return (

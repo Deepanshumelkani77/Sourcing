@@ -22,10 +22,15 @@ export const MODULES = [
   { key: 'complaints', label: 'Complaints', actions: ['view', 'edit', 'delete'] },
   { key: 'reviews', label: 'Reviews', actions: ['view', 'edit', 'delete'] },
   { key: 'employees', label: 'Employees', actions: ['view', 'create', 'edit', 'delete'] },
-  { key: 'announcements', label: 'Announcements', actions: ['view', 'create', 'edit', 'delete'] }
+  { key: 'announcements', label: 'Announcements', actions: ['view', 'create', 'edit', 'delete'] },
+  // approve = verify/reject suppliers, review documents, record evaluations; export = CSV download
+  { key: 'suppliers', label: 'Suppliers', actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'] }
 ]
 
-export const ACTION_LABELS = { view: 'View', create: 'Add', edit: 'Edit', delete: 'Delete' }
+export const ACTION_LABELS = { view: 'View', create: 'Add', edit: 'Edit', delete: 'Delete', approve: 'Approve', export: 'Export' }
+
+// Every action column shown in the employee permission matrix
+export const ALL_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export']
 
 export const hasPermission = (user, perm) => {
   if (!user) return false

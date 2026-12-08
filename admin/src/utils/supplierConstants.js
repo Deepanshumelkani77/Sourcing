@@ -1,0 +1,212 @@
+// Labels, colours and option lists for the Supplier Management System.
+// Values mirror backend/utils/supplierConstants.js
+
+const toOptions = (map) => Object.entries(map).map(([value, label]) => ({ value, label }))
+
+export const SUPPLIER_STATUS = {
+  new: { label: 'New', badge: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500', hint: 'Record created; not yet reviewed' },
+  under_review: { label: 'Under Review', badge: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500', hint: 'Team is checking company information and documents' },
+  verified: { label: 'Verified', badge: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500', hint: 'Required checks completed and recorded by an authorized reviewer' },
+  rejected: { label: 'Rejected', badge: 'bg-red-100 text-red-700', dot: 'bg-red-500', hint: 'Did not pass review; reason recorded' },
+  inactive: { label: 'Inactive', badge: 'bg-gray-200 text-gray-600', dot: 'bg-gray-400', hint: 'Not currently used; kept for history' }
+}
+export const SUPPLIER_STATUS_ORDER = ['new', 'under_review', 'verified', 'rejected', 'inactive']
+
+export const SUPPLIER_TYPES = {
+  manufacturer: 'Manufacturer',
+  trading_company: 'Trading Company',
+  wholesaler: 'Wholesaler',
+  agent: 'Agent',
+  other: 'Other'
+}
+
+export const LEAD_SOURCES = {
+  alibaba: 'Alibaba',
+  1688: '1688',
+  made_in_china: 'Made-in-China',
+  global_sources: 'Global Sources',
+  canton_fair: 'Canton Fair',
+  trade_show: 'Trade Show',
+  referral: 'Referral',
+  existing_network: 'Existing Network',
+  website: 'Website / Inbound',
+  cold_outreach: 'Cold Outreach',
+  other: 'Other'
+}
+
+export const FACILITY_TYPES = {
+  own_factory: 'Own factory',
+  leased_factory: 'Leased factory',
+  office_only: 'Office only',
+  warehouse: 'Warehouse',
+  other: 'Other'
+}
+
+export const ADDRESS_TYPES = {
+  registered_office: 'Registered office',
+  factory: 'Factory',
+  warehouse: 'Warehouse',
+  showroom: 'Showroom',
+  other: 'Other'
+}
+
+export const CHECK_STATUS = {
+  pending: { label: 'Pending', badge: 'bg-gray-100 text-gray-600' },
+  passed: { label: 'Passed', badge: 'bg-emerald-100 text-emerald-700' },
+  failed: { label: 'Failed', badge: 'bg-red-100 text-red-700' },
+  not_applicable: { label: 'N/A', badge: 'bg-slate-100 text-slate-500' }
+}
+
+export const DOCUMENT_TYPES = {
+  business_licence: 'Business Licence',
+  product_certificate: 'Product Certificate',
+  test_report: 'Test Report',
+  factory_audit: 'Factory Audit',
+  inspection_report: 'Inspection Report',
+  iso_certificate: 'ISO Certificate',
+  export_licence: 'Export Licence',
+  agreement: 'Agreement / Contract',
+  catalogue: 'Catalogue',
+  price_list: 'Price List',
+  other: 'Other'
+}
+
+export const DOCUMENT_REVIEW = {
+  pending: { label: 'Pending review', badge: 'bg-amber-100 text-amber-700' },
+  approved: { label: 'Approved', badge: 'bg-emerald-100 text-emerald-700' },
+  rejected: { label: 'Rejected', badge: 'bg-red-100 text-red-700' }
+}
+
+export const CURRENCIES = ['USD', 'CNY', 'INR', 'EUR', 'GBP', 'AED', 'HKD']
+
+// Indicative defaults only – staff should confirm the rate used for each quotation.
+export const DEFAULT_USD_RATES = { USD: 1, CNY: 0.14, INR: 0.012, EUR: 1.08, GBP: 1.27, AED: 0.272, HKD: 0.128 }
+
+export const INCOTERMS = ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP']
+
+export const QUOTATION_STATUS = {
+  received: { label: 'Received', badge: 'bg-blue-100 text-blue-700' },
+  under_review: { label: 'Under Review', badge: 'bg-amber-100 text-amber-700' },
+  shortlisted: { label: 'Shortlisted', badge: 'bg-purple-100 text-purple-700' },
+  accepted: { label: 'Accepted', badge: 'bg-emerald-100 text-emerald-700' },
+  rejected: { label: 'Rejected', badge: 'bg-red-100 text-red-700' },
+  expired: { label: 'Expired', badge: 'bg-gray-200 text-gray-600' }
+}
+
+export const SAMPLE_STATUS = {
+  requested: { label: 'Requested', badge: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' },
+  in_transit: { label: 'In Transit', badge: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
+  received: { label: 'Received', badge: 'bg-purple-100 text-purple-700', dot: 'bg-purple-500' },
+  approved: { label: 'Approved', badge: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500' },
+  rejected: { label: 'Rejected', badge: 'bg-red-100 text-red-700', dot: 'bg-red-500' },
+  cancelled: { label: 'Cancelled', badge: 'bg-gray-200 text-gray-600', dot: 'bg-gray-400' }
+}
+
+export const INSPECTION_RESULT = {
+  pending: { label: 'Pending', badge: 'bg-gray-100 text-gray-600' },
+  pass: { label: 'Pass', badge: 'bg-emerald-100 text-emerald-700' },
+  conditional: { label: 'Conditional', badge: 'bg-amber-100 text-amber-700' },
+  fail: { label: 'Fail', badge: 'bg-red-100 text-red-700' }
+}
+
+export const ORDER_STATUS = {
+  draft: { label: 'Draft', badge: 'bg-gray-100 text-gray-600' },
+  confirmed: { label: 'Confirmed', badge: 'bg-blue-100 text-blue-700' },
+  in_production: { label: 'In Production', badge: 'bg-indigo-100 text-indigo-700' },
+  quality_check: { label: 'Quality Check', badge: 'bg-amber-100 text-amber-700' },
+  ready_to_ship: { label: 'Ready to Ship', badge: 'bg-purple-100 text-purple-700' },
+  shipped: { label: 'Shipped', badge: 'bg-cyan-100 text-cyan-700' },
+  delivered: { label: 'Delivered', badge: 'bg-emerald-100 text-emerald-700' },
+  cancelled: { label: 'Cancelled', badge: 'bg-red-100 text-red-700' }
+}
+
+export const ACTIVITY_TYPES = {
+  call: { label: 'Call', icon: '📞' },
+  email: { label: 'Email', icon: '✉️' },
+  meeting: { label: 'Meeting', icon: '👥' },
+  wechat: { label: 'WeChat', icon: '💬' },
+  whatsapp: { label: 'WhatsApp', icon: '📱' },
+  visit: { label: 'Factory Visit', icon: '🏭' },
+  note: { label: 'Note', icon: '📝' },
+  follow_up: { label: 'Follow-up Task', icon: '⏰' }
+}
+
+export const EVALUATION_MEASURES = {
+  quality: { label: 'Product quality', hint: 'Sample and inspection results, defect rate, resolution of quality issues' },
+  pricing: { label: 'Pricing', hint: 'Competitiveness, price consistency, transparency of additional charges' },
+  delivery: { label: 'Delivery', hint: 'On-time delivery against agreed milestones and lead times' },
+  communication: { label: 'Communication', hint: 'Response time, clarity and willingness to resolve issues' },
+  documentation: { label: 'Documentation', hint: 'Completeness, accuracy and validity of required documents' }
+}
+
+export const AUDIT_ACTIONS = {
+  created: { label: 'Created', color: 'bg-emerald-500' },
+  updated: { label: 'Updated', color: 'bg-blue-500' },
+  status_changed: { label: 'Status changed', color: 'bg-amber-500' },
+  verified: { label: 'Verified', color: 'bg-emerald-600' },
+  rejected: { label: 'Rejected', color: 'bg-red-500' },
+  verification_updated: { label: 'Verification', color: 'bg-teal-500' },
+  archived: { label: 'Archived', color: 'bg-gray-500' },
+  restored: { label: 'Restored', color: 'bg-emerald-500' },
+  deleted: { label: 'Deleted', color: 'bg-red-600' },
+  exported: { label: 'Exported', color: 'bg-slate-500' }
+}
+
+export const SUPPLIER_TYPE_OPTIONS = toOptions(SUPPLIER_TYPES)
+export const LEAD_SOURCE_OPTIONS = toOptions(LEAD_SOURCES)
+export const FACILITY_TYPE_OPTIONS = toOptions(FACILITY_TYPES)
+export const ADDRESS_TYPE_OPTIONS = toOptions(ADDRESS_TYPES)
+export const DOCUMENT_TYPE_OPTIONS = toOptions(DOCUMENT_TYPES)
+
+export const CHINA_PROVINCES = [
+  'Anhui', 'Beijing', 'Chongqing', 'Fujian', 'Gansu', 'Guangdong', 'Guangxi', 'Guizhou', 'Hainan', 'Hebei',
+  'Heilongjiang', 'Henan', 'Hong Kong', 'Hubei', 'Hunan', 'Inner Mongolia', 'Jiangsu', 'Jiangxi', 'Jilin',
+  'Liaoning', 'Macau', 'Ningxia', 'Qinghai', 'Shaanxi', 'Shandong', 'Shanghai', 'Shanxi', 'Sichuan', 'Taiwan',
+  'Tianjin', 'Tibet', 'Xinjiang', 'Yunnan', 'Zhejiang'
+]
+
+/* ---------------- formatting helpers ---------------- */
+
+export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
+
+export const fmtDateTime = (d) =>
+  d ? new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
+
+export const toInputDate = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '')
+
+export const fmtMoney = (amount, currency = 'USD', digits = 2) => {
+  if (amount === null || amount === undefined || amount === '') return '—'
+  const n = Number(amount)
+  if (Number.isNaN(n)) return '—'
+  return `${currency} ${n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 4) })}`
+}
+
+export const fmtNumber = (n) => (n === null || n === undefined || n === '' ? '—' : Number(n).toLocaleString('en-US'))
+
+export const userName = (u) => (u ? `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email || '—' : '—')
+
+export const daysUntil = (d) => {
+  if (!d) return null
+  const start = new Date(); start.setHours(0, 0, 0, 0)
+  const end = new Date(d); end.setHours(0, 0, 0, 0)
+  return Math.round((end - start) / 86400000)
+}
+
+export const timeAgo = (d) => {
+  if (!d) return ''
+  const s = Math.floor((Date.now() - new Date(d).getTime()) / 1000)
+  if (s < 60) return 'just now'
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
+  if (s < 604800) return `${Math.floor(s / 86400)}d ago`
+  return fmtDate(d)
+}
+
+export const fmtFileSize = (b) => {
+  if (!b && b !== 0) return ''
+  if (b < 1024) return `${b} B`
+  if (b < 1048576) return `${(b / 1024).toFixed(0)} KB`
+  return `${(b / 1048576).toFixed(1)} MB`
+}
+
+export const humanize = (s = '') => String(s).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())

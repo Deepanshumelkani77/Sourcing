@@ -24,6 +24,13 @@ import EmployeeDashboard from './pages/EmployeeDashboard'
 
 import SourcingRequests from './pages/SourcingRequests'
 import Employees from './pages/Employees'
+import SupplierDashboard from './pages/suppliers/SupplierDashboard'
+import SupplierDirectory from './pages/suppliers/SupplierDirectory'
+import SupplierForm from './pages/suppliers/SupplierForm'
+import SupplierProfile from './pages/suppliers/SupplierProfile'
+import SupplierQuotations from './pages/suppliers/SupplierQuotations'
+import SupplierSamplesOrders from './pages/suppliers/SupplierSamplesOrders'
+import { can } from './utils/permissions'
 
 // Protected Route Component
 const ProtectedRoute = ({ children }) => {
@@ -42,6 +49,18 @@ const ProtectedRoute = ({ children }) => {
   }
 
   return <AdminLayout>{children}</AdminLayout>
+}
+
+// Guards a page behind a module permission
+const RequirePermission = ({ module, action = 'view', children }) => {
+  const { user } = useAuth()
+  if (can(user, module, action)) return children
+  return (
+    <div className="mx-auto mt-16 max-w-md rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+      <h2 className="text-lg font-bold text-gray-900">Access restricted</h2>
+      <p className="mt-2 text-sm text-gray-600">You don't have permission to open this page. Ask the main admin to grant access.</p>
+    </div>
+  )
 }
 
 // Dashboard route - shows different dashboard based on user role
@@ -83,6 +102,14 @@ const App = () => {
                 <Route path="/service-requests" element={<SourcingRequests />} />
                 <Route path="/sourcing-requests" element={<Navigate to="/service-requests" replace />} />
                 <Route path="/employees" element={<Employees />} />
+                {/* Supplier Management */}
+                <Route path="/suppliers" element={<RequirePermission module="suppliers"><SupplierDashboard /></RequirePermission>} />
+                <Route path="/suppliers/directory" element={<RequirePermission module="suppliers"><SupplierDirectory /></RequirePermission>} />
+                <Route path="/suppliers/new" element={<RequirePermission module="suppliers" action="create"><SupplierForm /></RequirePermission>} />
+                <Route path="/suppliers/quotations" element={<RequirePermission module="suppliers"><SupplierQuotations /></RequirePermission>} />
+                <Route path="/suppliers/samples-orders" element={<RequirePermission module="suppliers"><SupplierSamplesOrders /></RequirePermission>} />
+                <Route path="/suppliers/:id" element={<RequirePermission module="suppliers"><SupplierProfile /></RequirePermission>} />
+                <Route path="/suppliers/:id/edit" element={<RequirePermission module="suppliers" action="edit"><SupplierForm /></RequirePermission>} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </ProtectedRoute>

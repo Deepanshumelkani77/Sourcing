@@ -1,0 +1,190 @@
+const mongoose = require("mongoose");
+const Counter = require("./Counter");
+const {
+  SUPPLIER_TYPES,
+  SUPPLIER_STATUSES,
+  LEAD_SOURCES,
+  FACILITY_TYPES,
+  ADDRESS_TYPES,
+  CHECK_STATUSES,
+  DEFAULT_VERIFICATION_CHECKS,
+} = require("../utils/supplierConstants");
+
+const { Schema } = mongoose;
+const str = { type: String, trim: true, default: "" };
+
+const contactSchema = new Schema(
+  {
+    name: { type: String, trim: true, required: [true, "Contact name is required"] },
+    designation: str,
+    phone: str,
+    whatsapp: str,
+    email: { type: String, trim: true, lowercase: true, default: "" },
+    wechatId: str,
+    isPrimary: { type: Boolean, default: false },
+    notes: str,
+  },
+  { _id: true }
+);
+
+const addressSchema = new Schema(
+  {
+    type: { type: String, enum: ADDRESS_TYPES, default: "registered_office" },
+    label: str,
+    address: str,
+    city: str,
+    province: str,
+    country: { type: String, trim: true, default: "China" },
+    postalCode: str,
+    isPrimary: { type: Boolean, default: false },
+  },
+  { _id: true }
+);
+
+const checkSchema = new Schema(
+  {
+    key: { type: String, required: true, trim: true },
+    label: { type: String, required: true, trim: true },
+    status: { type: String, enum: CHECK_STATUSES, default: "pending" },
+    notes: str,
+    checkedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
+    checkedAt: Date,
+  },
+  { _id: false }
+);
+
+const supplierSchema = new Schema(
+  {
+    supplierCode: { type: String, unique: true, index: true },
+
+    // ---------- Basic information ----------
+    companyName: { type: String, required: [true, "Company name is required"], trim: true },
+    companyNameChinese: str,
+    supplierType: { type: String, enum: SUPPLIER_TYPES, default: "manufacturer" },
+    country: { type: String, trim: true, default: "China" },
+    province: str,
+    city: str,
+    address: str,
+    website: str,
+
+    // ---------- Contacts & addresses ----------
+    contacts: { type: [contactSchema], default: [] },
+    addresses: { type: [addressSchema], default: [] },
+
+    // ---------- Business details ----------
+    business: {
+      registeredNameEnglish: str,
+      registeredNameChinese: str,
+      unifiedSocialCreditCode: str,
+      registrationNumber: str,
+      registeredCapital: str,
+      yearEstablished: { type: Number, min: 1800, max: 2100 },
+      facilityType: { type: String, enum: FACILITY_TYPES, default: "" },
+      employeeCount: str,
+      exportExperienceYears: { type: Number, min: 0 },
+      exportMarkets: { type: [String], default: [] },
+      certifications: { type: [String], default: [] },
+    },
+
+    // ---------- Product capabilities ----------
+    capabilities: {
+      categories: { type: [String], default: [] },
+      mainProducts: { type: [String], default: [] },
+      specifications: str,
+      moqNotes: str,
+      monthlyCapacity: str,
+      oem: { type: Boolean, default: false },
+      odm: { type: Boolean, default: false },
+      privateLabel: { type: Boolean, default: false },
+      customizationNotes: str,
+      targetMarkets: { type: [String], default: [] },
+    },
+
+    // ---------- Commercial details ----------
+    commercial: {
+      currency: { type: String, trim: true, default: "USD" },
+      priceNotes: str,
+      paymentTerms: str,
+      leadTimeDays: { type: Number, min: 0 },
+      incoterms: { type: [String], default: [] },
+      quotationValidityDays: { type: Number, min: 0 },
+      portsOfLoading: { type: [String], default: [] },
+      shippingNotes: str,
+    },
+
+    // ---------- Status & verification ----------
+    status: { type: String, enum: SUPPLIER_STATUSES, default: "new", index: true },
+    statusReason: str,
+    statusChangedAt: Date,
+    statusChangedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
+
+    verification: {
+      checks: {
+        type: [checkSchema],
+        default: () => DEFAULT_VERIFICATION_CHECKS.map((c) => ({ ...c, status: "pending" })),
+      },
+      verifiedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
+      verifiedAt: Date,
+      rejectedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
+      rejectedAt: Date,
+      rejectionReason: str,
+      lastReviewedAt: Date,
+      lastReviewedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
+    },
+
+    // ---------- Internal controls ----------
+    assignedTo: { type: Schema.Types.ObjectId, ref: "Admin", index: true },
+    leadSource: { type: String, enum: [...LEAD_SOURCES, ""], default: "" },
+    leadSourceDetails: str,
+    tags: { type: [String], default: [] },
+    internalNotes: str,
+    // Derived from pending follow-ups in supplier activities
+    nextFollowUpDate: Date,
+
+    // ---------- Performance summary (derived from evaluations) ----------
+    rating: {
+      average: { type: Number, default: null },
+      count: { type: Number, default: 0 },
+      lastEvaluatedAt: Date,
+      breakdown: {
+        quality: { type: Number, default: null },
+        pricing: { type: Number, default: null },
+        delivery: { type: Number, default: null },
+        communication: { type: Number, default: null },
+        documentation: { type: Number, default: null },
+      },
+    },
+
+    // ---------- Archive (soft delete) ----------
+    isArchived: { type: Boolean, default: false, index: true },
+    archivedAt: Date,
+    archivedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
+    archiveReason: str,
+
+    createdBy: { type: Schema.Types.ObjectId, ref: "Admin" },
+    updatedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
+  },
+  { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
+);
+
+supplierSchema.index({ "capabilities.categories": 1 });
+supplierSchema.index({ province: 1 });
+supplierSchema.index({ updatedAt: -1 });
+
+supplierSchema.virtual("primaryContact").get(function () {
+  const contacts = this.contacts || [];
+  return contacts.find((c) => c.isPrimary) || contacts[0] || null;
+});
+
+supplierSchema.pre("validate", async function () {
+  if (!this.supplierCode) {
+    const seq = await Counter.next("supplier");
+    this.supplierCode = `SUP-${String(seq).padStart(5, "0")}`;
+  }
+  // Keep exactly one primary contact / address when any exist
+  for (const list of [this.contacts, this.addresses]) {
+    if (list && list.length && !list.some((i) => i.isPrimary)) list[0].isPrimary = true;
+  }
+});
+
+module.exports = mongoose.models.Supplier || mongoose.model("Supplier", supplierSchema);
