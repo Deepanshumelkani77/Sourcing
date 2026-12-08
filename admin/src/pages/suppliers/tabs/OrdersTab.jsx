@@ -262,20 +262,23 @@ const OrdersTab = ({ supplier, perms, readOnly, onChanged }) => {
   const canEdit = perms.edit && !readOnly
   const canDelete = perms.remove && !readOnly
 
-  const load = useCallback(async () => {
-    try {
-      const [orders, quotes] = await Promise.all([listRecords(supplier._id, 'orders'), listRecords(supplier._id, 'quotations')])
-      setItems(orders.data || [])
-      setQuotations(quotes.data || [])
-      setError('')
-    } catch (err) {
-      setError(apiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [supplier._id])
+  const [reloadKey, setReloadKey] = useState(0)
+  // Re-runs the fetch effect below (e.g. after a change)
+  const load = useCallback(() => setReloadKey((k) => k + 1), [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    let alive = true
+    Promise.all([listRecords(supplier._id, 'orders'), listRecords(supplier._id, 'quotations')])
+      .then(([orders, quotes]) => {
+        if (!alive) return
+        setItems(orders.data || [])
+        setQuotations(quotes.data || [])
+        setError('')
+      })
+      .catch((err) => alive && setError(apiError(err)))
+      .finally(() => alive && setLoading(false))
+    return () => { alive = false }
+  }, [supplier._id, reloadKey])
 
   const stats = useMemo(() => {
     const delivered = items.filter((o) => o.deliveredOnTime !== null && o.deliveredOnTime !== undefined)

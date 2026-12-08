@@ -121,20 +121,23 @@ const SamplesTab = ({ supplier, perms, readOnly, onChanged }) => {
   const canEdit = perms.edit && !readOnly
   const canDelete = perms.remove && !readOnly
 
-  const load = useCallback(async () => {
-    try {
-      const [samples, quotes] = await Promise.all([listRecords(supplier._id, 'samples'), listRecords(supplier._id, 'quotations')])
-      setItems(samples.data || [])
-      setQuotations(quotes.data || [])
-      setError('')
-    } catch (err) {
-      setError(apiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [supplier._id])
+  const [reloadKey, setReloadKey] = useState(0)
+  // Re-runs the fetch effect below (e.g. after a change)
+  const load = useCallback(() => setReloadKey((k) => k + 1), [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    let alive = true
+    Promise.all([listRecords(supplier._id, 'samples'), listRecords(supplier._id, 'quotations')])
+      .then(([samples, quotes]) => {
+        if (!alive) return
+        setItems(samples.data || [])
+        setQuotations(quotes.data || [])
+        setError('')
+      })
+      .catch((err) => alive && setError(apiError(err)))
+      .finally(() => alive && setLoading(false))
+    return () => { alive = false }
+  }, [supplier._id, reloadKey])
 
   const counts = useMemo(() => items.reduce((m, x) => ({ ...m, [x.status]: (m[x.status] || 0) + 1 }), {}), [items])
 

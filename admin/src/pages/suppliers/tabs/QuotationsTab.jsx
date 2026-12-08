@@ -368,19 +368,22 @@ const QuotationsTab = ({ supplier, perms, readOnly, onChanged }) => {
   const canEdit = perms.edit && !readOnly
   const canDelete = perms.remove && !readOnly
 
-  const load = useCallback(async () => {
-    try {
-      const res = await listRecords(supplier._id, 'quotations')
-      setItems(res.data || [])
-      setError('')
-    } catch (err) {
-      setError(apiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [supplier._id])
+  const [reloadKey, setReloadKey] = useState(0)
+  // Re-runs the fetch effect below (e.g. after a change)
+  const load = useCallback(() => setReloadKey((k) => k + 1), [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    let alive = true
+    listRecords(supplier._id, 'quotations')
+      .then((res) => {
+        if (!alive) return
+        setItems(res.data || [])
+        setError('')
+      })
+      .catch((err) => alive && setError(apiError(err)))
+      .finally(() => alive && setLoading(false))
+    return () => { alive = false }
+  }, [supplier._id, reloadKey])
 
   const toggle = (id) => setSelected((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : sel.length >= 8 ? sel : [...sel, id]))
 

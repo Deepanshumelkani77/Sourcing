@@ -77,19 +77,22 @@ const CommunicationTab = ({ supplier, perms, readOnly, onChanged }) => {
   const canDelete = perms.remove && !readOnly
   const contactNames = useMemo(() => (supplier.contacts || []).map((c) => c.name).filter(Boolean), [supplier.contacts])
 
-  const load = useCallback(async () => {
-    try {
-      const res = await listRecords(supplier._id, 'activities')
-      setItems(res.data || [])
-      setError('')
-    } catch (err) {
-      setError(apiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [supplier._id])
+  const [reloadKey, setReloadKey] = useState(0)
+  // Re-runs the fetch effect below (e.g. after a change)
+  const load = useCallback(() => setReloadKey((k) => k + 1), [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    let alive = true
+    listRecords(supplier._id, 'activities')
+      .then((res) => {
+        if (!alive) return
+        setItems(res.data || [])
+        setError('')
+      })
+      .catch((err) => alive && setError(apiError(err)))
+      .finally(() => alive && setLoading(false))
+    return () => { alive = false }
+  }, [supplier._id, reloadKey])
 
   const changed = () => { load(); onChanged?.() }
 

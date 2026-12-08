@@ -27,21 +27,24 @@ const usePagedList = (fetcher, filters) => {
   const [error, setError] = useState('')
   const key = JSON.stringify(filters)
 
-  const load = useCallback(async () => {
-    try {
-      const r = await fetcher(JSON.parse(key))
-      setItems(r.data || [])
-      setPagination(r.pagination || { page: 1, pages: 1, total: 0, limit: 25 })
-      setStatusCounts(r.statusCounts || {})
-      setError('')
-    } catch (err) {
-      setError(apiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [fetcher, key])
+  const [reloadKey, setReloadKey] = useState(0)
+  // Re-runs the fetch effect below (e.g. after a change)
+  const load = useCallback(() => setReloadKey((k) => k + 1), [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    let alive = true
+    fetcher(JSON.parse(key))
+      .then((r) => {
+        if (!alive) return
+        setItems(r.data || [])
+        setPagination(r.pagination || { page: 1, pages: 1, total: 0, limit: 25 })
+        setStatusCounts(r.statusCounts || {})
+        setError('')
+      })
+      .catch((err) => alive && setError(apiError(err)))
+      .finally(() => alive && setLoading(false))
+    return () => { alive = false }
+  }, [fetcher, key, reloadKey])
   return { items, pagination, statusCounts, loading, error, reload: load }
 }
 

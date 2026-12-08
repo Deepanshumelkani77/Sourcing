@@ -106,8 +106,8 @@ const App = () => {
                 <Route path="/suppliers" element={<RequirePermission module="suppliers"><SupplierDashboard /></RequirePermission>} />
                 <Route path="/suppliers/directory" element={<RequirePermission module="suppliers"><SupplierDirectory /></RequirePermission>} />
                 <Route path="/suppliers/new" element={<RequirePermission module="suppliers" action="create"><SupplierForm /></RequirePermission>} />
-                <Route path="/suppliers/quotations" element={<RequirePermission module="suppliers"><SupplierQuotations /></RequirePermission>} />
-                <Route path="/suppliers/samples-orders" element={<RequirePermission module="suppliers"><SupplierSamplesOrders /></RequirePermission>} />
+              
+               
                 <Route path="/suppliers/:id" element={<RequirePermission module="suppliers"><SupplierProfile /></RequirePermission>} />
                 <Route path="/suppliers/:id/edit" element={<RequirePermission module="suppliers" action="edit"><SupplierForm /></RequirePermission>} />
                 <Route path="*" element={<Navigate to="/" replace />} />

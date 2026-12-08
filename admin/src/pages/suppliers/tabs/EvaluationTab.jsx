@@ -119,20 +119,23 @@ const EvaluationTab = ({ supplier, perms, readOnly, onChanged }) => {
   const canReview = perms.approve && !readOnly
   const rating = supplier.rating || {}
 
-  const load = useCallback(async () => {
-    try {
-      const [evals, ords] = await Promise.all([listRecords(supplier._id, 'evaluations'), listRecords(supplier._id, 'orders')])
-      setItems(evals.data || [])
-      setOrders(ords.data || [])
-      setError('')
-    } catch (err) {
-      setError(apiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [supplier._id])
+  const [reloadKey, setReloadKey] = useState(0)
+  // Re-runs the fetch effect below (e.g. after a change)
+  const load = useCallback(() => setReloadKey((k) => k + 1), [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    let alive = true
+    Promise.all([listRecords(supplier._id, 'evaluations'), listRecords(supplier._id, 'orders')])
+      .then(([evals, ords]) => {
+        if (!alive) return
+        setItems(evals.data || [])
+        setOrders(ords.data || [])
+        setError('')
+      })
+      .catch((err) => alive && setError(apiError(err)))
+      .finally(() => alive && setLoading(false))
+    return () => { alive = false }
+  }, [supplier._id, reloadKey])
 
   const saved = () => { setFormOpen(false); setEditing(null); load(); onChanged?.() }
 

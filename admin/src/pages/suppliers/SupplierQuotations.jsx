@@ -206,20 +206,23 @@ const ListView = ({ group, setGroup, onCompare }) => {
       .finally(() => setGroupsLoading(false))
   }, [])
 
-  const load = useCallback(async () => {
-    try {
-      const r = await listAllQuotations({ search: debounced, status, validity, group, page, limit: 25 })
-      setItems(r.data || [])
-      setPagination(r.pagination || { page: 1, pages: 1, total: 0, limit: 25 })
-      setError('')
-    } catch (err) {
-      setError(apiError(err))
-    } finally {
-      setLoading(false)
-    }
-  }, [debounced, status, validity, group, page])
+  const [reloadKey, setReloadKey] = useState(0)
+  // Re-runs the fetch effect below (e.g. after a change)
+  const load = useCallback(() => setReloadKey((k) => k + 1), [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    let alive = true
+    listAllQuotations({ search: debounced, status, validity, group, page, limit: 25 })
+      .then((r) => {
+        if (!alive) return
+        setItems(r.data || [])
+        setPagination(r.pagination || { page: 1, pages: 1, total: 0, limit: 25 })
+        setError('')
+      })
+      .catch((err) => alive && setError(apiError(err)))
+      .finally(() => alive && setLoading(false))
+    return () => { alive = false }
+  }, [debounced, status, validity, group, page, reloadKey])
 
   const toggle = (id) => setSelected((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : sel.length >= MAX_COMPARE ? sel : [...sel, id]))
 
