@@ -105,7 +105,9 @@ const diffChanges = (before = {}, after = {}, fields = []) => {
 const toPlain = (doc) => (doc && typeof doc.toObject === "function" ? doc.toObject({ virtuals: false }) : doc || {});
 
 // Never let an audit failure break the user's action.
-const logAudit = async (req, { supplier, action, entityType = "supplier", entityId, summary = "", changes = [] }) => {
+// `actorName` marks actions taken outside the admin panel (e.g. by the supplier
+// in the website portal); those entries have no admin in performedBy.
+const logAudit = async (req, { supplier, action, entityType = "supplier", entityId, summary = "", changes = [], actorName }) => {
   try {
     await SupplierAuditLog.create({
       supplier,
@@ -114,8 +116,8 @@ const logAudit = async (req, { supplier, action, entityType = "supplier", entity
       entityId,
       summary,
       changes,
-      performedBy: req.user?._id,
-      performedByName: adminName(req.user),
+      performedBy: actorName ? undefined : req?.user?._id,
+      performedByName: actorName || adminName(req?.user),
     });
   } catch (error) {
     console.error("Supplier audit log failed:", error.message);

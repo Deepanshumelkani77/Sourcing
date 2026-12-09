@@ -167,8 +167,95 @@ const sendAgreementEmail = async (email, { agreementNumber, customerName, totalA
   return result;
 };
 
+/* ------------------------------------------------------------------ */
+/* Supplier portal emails                                              */
+/* ------------------------------------------------------------------ */
+
+const escapeHtml = (v = "") =>
+  String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const supplierEmailLayout = (inner) => `
+  <!DOCTYPE html>
+  <html>
+    <body style="margin:0;padding:0;background:#f5f5f5;font-family:Arial,sans-serif;">
+      <div style="max-width:600px;margin:40px auto;background:#ffffff;border-radius:12px;padding:35px;">
+        ${inner}
+        <hr style="border:none;border-top:1px solid #eee;margin:30px 0;">
+        <p style="color:#999;font-size:12px;">
+          IndoChinaBridge Supplier Network<br>
+          You are receiving this email because this address was used on the IndoChinaBridge supplier portal.
+        </p>
+      </div>
+    </body>
+  </html>
+`;
+
+const sendOrThrow = async (payload) => {
+  const result = await resend.emails.send({ from: process.env.EMAIL_FROM, ...payload });
+  if (result.error) throw new Error(result.error.message);
+  return result;
+};
+
+const sendSupplierOTPEmail = (email, otp) =>
+  sendOrThrow({
+    to: [email],
+    subject: "Your IndoChinaBridge supplier verification code",
+    html: supplierEmailLayout(`
+      <h2 style="margin:0 0 10px;color:#222;">Verify your business email</h2>
+      <p style="color:#666;font-size:15px;">Thank you for registering as a supplier with IndoChinaBridge.</p>
+      <p style="color:#666;font-size:15px;">Enter this code to verify your email address:</p>
+      <div style="margin:30px 0;padding:18px;background:#fff3f1;border-radius:10px;text-align:center;font-size:32px;font-weight:bold;letter-spacing:8px;color:#F41703;">
+        ${escapeHtml(otp)}
+      </div>
+      <p style="color:#777;font-size:14px;">This code expires in 10 minutes. If you did not request it, you can ignore this email.</p>
+    `),
+  });
+
+const sendSupplierPasswordResetEmail = (email, resetUrl) =>
+  sendOrThrow({
+    to: [email],
+    subject: "Reset your IndoChinaBridge supplier portal password",
+    html: supplierEmailLayout(`
+      <h2 style="color:#222;">Reset your password</h2>
+      <p style="color:#666;font-size:15px;">We received a request to reset the password for your IndoChinaBridge supplier account.</p>
+      <div style="text-align:center;margin:30px 0;">
+        <a href="${escapeHtml(resetUrl)}" style="display:inline-block;background:#F41703;color:#ffffff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:bold;">
+          Reset password
+        </a>
+      </div>
+      <p style="color:#777;font-size:13px;">This link expires in 30 minutes. If you did not request a password reset, you can ignore this email.</p>
+    `),
+  });
+
+const sendSupplierWelcomeEmail = (email, { name, companyName, supplierCode, portalUrl }) =>
+  sendOrThrow({
+    to: [email],
+    subject: "Welcome to the IndoChinaBridge supplier network",
+    html: supplierEmailLayout(`
+      <h2 style="color:#222;">Welcome, ${escapeHtml(name)}</h2>
+      <p style="color:#666;font-size:15px;">
+        <b>${escapeHtml(companyName)}</b> is now registered with IndoChinaBridge.
+        Your supplier ID is <b>${escapeHtml(supplierCode)}</b>.
+      </p>
+      <p style="color:#666;font-size:15px;">Next steps:</p>
+      <ol style="color:#666;font-size:15px;line-height:1.7;">
+        <li>Complete your company, capability and product details.</li>
+        <li>Upload your business licence and certificates.</li>
+        <li>Submit your profile for verification by our sourcing team.</li>
+      </ol>
+      <div style="text-align:center;margin:30px 0;">
+        <a href="${escapeHtml(portalUrl)}" style="display:inline-block;background:#F41703;color:#ffffff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:bold;">
+          Open supplier portal
+        </a>
+      </div>
+    `),
+  });
+
 module.exports = {
   sendSignupOTPEmail,
   sendPasswordResetEmail,
   sendAgreementEmail,
+  sendSupplierOTPEmail,
+  sendSupplierPasswordResetEmail,
+  sendSupplierWelcomeEmail,
 };

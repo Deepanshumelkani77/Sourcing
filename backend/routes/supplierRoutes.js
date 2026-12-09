@@ -64,6 +64,7 @@ router.patch("/:id/archive", can("delete"), core.archiveSupplier);
 router.patch("/:id/restore", can("delete"), core.restoreSupplier);
 router.delete("/:id", can("delete"), core.deleteSupplier); // main admin only (checked in controller)
 router.get("/:id/history", can("view"), core.getHistory);
+router.patch("/:id/portal-access", can("approve"), core.setPortalAccess);
 
 /* ----- Sub-records ----- */
 const mountRecords = (segment, handlers, perms = {}) => {

@@ -161,6 +161,16 @@ const supplierSchema = new Schema(
     archivedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
     archiveReason: str,
 
+    // ---------- Supplier portal (self-registration on the website) ----------
+    registrationChannel: { type: String, enum: ["admin", "supplier_portal"], default: "admin", index: true },
+    portal: {
+      account: { type: Schema.Types.ObjectId, ref: "SupplierAccount" },
+      registeredAt: Date,
+      submittedForReviewAt: Date,
+      lastUpdatedAt: Date,
+      profileCompletion: { type: Number, min: 0, max: 100, default: 0 },
+    },
+
     createdBy: { type: Schema.Types.ObjectId, ref: "Admin" },
     updatedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
   },

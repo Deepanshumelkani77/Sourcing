@@ -402,6 +402,8 @@ const uploadPrivate = (file, supplierCode) =>
     stream.end(file.buffer);
   });
 
+exports.uploadPrivate = uploadPrivate;
+
 const docPopulate = [
   { path: "uploadedBy", select: USER_FIELDS },
   { path: "reviewedBy", select: USER_FIELDS },

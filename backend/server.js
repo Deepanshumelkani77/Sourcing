@@ -26,6 +26,7 @@ const blogRoutes = require("./routes/blogRoutes");
 const agreementRoutes = require("./routes/agreementRoutes");
 const announcementRoutes = require("./routes/announcementRoutes");
 const supplierRoutes = require("./routes/supplierRoutes");
+const supplierPortalRoutes = require("./routes/supplierPortalRoutes");
 const passport = require("./config/passport");
 const { googleCallback, facebookCallback } = require("./controllers/userAuthController");
 
@@ -214,6 +215,12 @@ app.use(
 app.use(
   "/api/suppliers",
   supplierRoutes
+);
+
+// Website supplier portal (supplier self-registration and profile management)
+app.use(
+  "/api/supplier-portal",
+  supplierPortalRoutes
 );
 
 app.use(

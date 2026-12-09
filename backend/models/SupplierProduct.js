@@ -22,6 +22,8 @@ const supplierProductSchema = new Schema(
     customization: { type: Boolean, default: false },
     isPreferred: { type: Boolean, default: false },
     notes: str,
+    // Who added the record: the sourcing team (admin panel) or the supplier (website portal)
+    source: { type: String, enum: ["admin", "supplier_portal"], default: "admin" },
     createdBy: { type: Schema.Types.ObjectId, ref: "Admin" },
     updatedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
   },

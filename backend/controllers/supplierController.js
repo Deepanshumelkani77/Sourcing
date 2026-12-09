@@ -9,6 +9,8 @@ const SupplierOrder = require("../models/SupplierOrder");
 const SupplierEvaluation = require("../models/SupplierEvaluation");
 const SupplierActivity = require("../models/SupplierActivity");
 const SupplierAuditLog = require("../models/SupplierAuditLog");
+const SupplierAccount = require("../models/SupplierAccount");
+const { computeProfileCompletion } = require("../utils/supplierProfileCompletion");
 const { cloudinary } = require("../config/cloudinary");
 const { hasPermission } = require("../middleware/permissionMiddleware");
 const { DEFAULT_VERIFICATION_CHECKS, SUPPLIER_STATUSES, CHECK_STATUSES } = require("../utils/supplierConstants");
@@ -24,6 +26,8 @@ const {
 } = require("../utils/supplierHelpers");
 
 const USER_FIELDS = "firstName lastName email";
+const PORTAL_ACCOUNT_FIELDS =
+  "firstName lastName designation email phone isActive lastLoginAt loginCount createdAt deactivatedReason deactivatedAt deactivatedBy";
 const DAY = 24 * 60 * 60 * 1000;
 const ACTIVE_QUOTATION_STATUSES = ["received", "under_review", "shortlisted"];
 
@@ -72,6 +76,8 @@ const sanitizeSupplierInput = (body = {}) => {
   return data;
 };
 
+exports.sanitizeSupplierInput = sanitizeSupplierInput;
+
 const findSupplierOr404 = async (id) => {
   if (!mongoose.isValidObjectId(id)) throw new HttpError(404, "Supplier not found");
   const supplier = await Supplier.findById(id);
@@ -84,7 +90,7 @@ const findSupplierOr404 = async (id) => {
 /* ------------------------------------------------------------------ */
 
 const buildListFilter = async (req) => {
-  const { search, status, type, category, province, assignedTo, archived, minRating } = req.query;
+  const { search, status, type, category, province, assignedTo, archived, minRating, channel } = req.query;
   const filter = {};
 
   if (archived === "only") filter.isArchived = true;
@@ -95,6 +101,11 @@ const buildListFilter = async (req) => {
   if (category) filter["capabilities.categories"] = { $regex: `^${escapeRegex(category)}$`, $options: "i" };
   if (province) filter.province = { $regex: `^${escapeRegex(province)}$`, $options: "i" };
   if (minRating) filter["rating.average"] = { $gte: Number(minRating) };
+
+  // Where the record came from: the website supplier portal or the sourcing team
+  if (channel === "supplier_portal") filter.registrationChannel = "supplier_portal";
+  else if (channel === "admin") filter.registrationChannel = { $ne: "supplier_portal" };
+  else if (channel === "portal_access") filter["portal.account"] = { $ne: null };
 
   if (assignedTo === "me") filter.assignedTo = req.user._id;
   else if (assignedTo === "unassigned") filter.assignedTo = null;
@@ -255,11 +266,12 @@ exports.getSupplier = handle(async (req, res) => {
     .populate("verification.verifiedBy", USER_FIELDS)
     .populate("verification.rejectedBy", USER_FIELDS)
     .populate("verification.lastReviewedBy", USER_FIELDS)
-    .populate("verification.checks.checkedBy", USER_FIELDS);
+    .populate("verification.checks.checkedBy", USER_FIELDS)
+    .populate({ path: "portal.account", select: PORTAL_ACCOUNT_FIELDS, populate: { path: "deactivatedBy", select: USER_FIELDS } });
   if (!supplier) throw new HttpError(404, "Supplier not found");
 
   const q = { supplier: supplier._id };
-  const [products, documents, quotations, samples, orders, evaluations, activities, alerts] = await Promise.all([
+  const [products, documents, quotations, samples, orders, evaluations, activities, alerts, licenceCount] = await Promise.all([
     SupplierProduct.countDocuments(q),
     SupplierDocument.countDocuments(q),
     SupplierQuotation.countDocuments(q),
@@ -268,6 +280,7 @@ exports.getSupplier = handle(async (req, res) => {
     SupplierEvaluation.countDocuments(q),
     SupplierActivity.countDocuments(q),
     buildAlerts(supplier._id),
+    SupplierDocument.countDocuments({ ...q, documentType: "business_licence", reviewStatus: { $ne: "rejected" } }),
   ]);
 
   res.json({
@@ -275,6 +288,7 @@ exports.getSupplier = handle(async (req, res) => {
     data: supplier,
     counts: { products, documents, quotations, samples, orders, evaluations, activities },
     alerts,
+    profileCompletion: computeProfileCompletion(toPlain(supplier), { productCount: products, licenceCount }),
   });
 });
 
@@ -570,6 +584,7 @@ exports.deleteSupplier = handle(async (req, res) => {
     SupplierOrder.deleteMany(q),
     SupplierEvaluation.deleteMany(q),
     SupplierActivity.deleteMany(q),
+    SupplierAccount.deleteMany(q),
   ]);
   await supplier.deleteOne();
 
@@ -581,6 +596,38 @@ exports.deleteSupplier = handle(async (req, res) => {
     summary: `Permanently deleted ${supplier.supplierCode} – ${supplier.companyName}`,
   });
   res.json({ success: true, message: "Supplier permanently deleted" });
+});
+
+/* ------------------------------------------------------------------ */
+/* Supplier portal access                                              */
+/* ------------------------------------------------------------------ */
+
+// Switch a supplier's website portal sign-in on or off. The supplier record itself is untouched.
+exports.setPortalAccess = handle(async (req, res) => {
+  const supplier = await findSupplierOr404(req.params.id);
+  const account = supplier.portal?.account ? await SupplierAccount.findById(supplier.portal.account) : null;
+  if (!account) throw new HttpError(404, "This supplier has no website portal account");
+
+  const active = req.body.active === true;
+  const reason = String(req.body.reason || "").trim();
+  if (!active && !reason) throw new HttpError(400, "Please give a reason for disabling portal access");
+  if (account.isActive === active) {
+    return res.json({ success: true, message: active ? "Portal access is already enabled" : "Portal access is already disabled" });
+  }
+
+  account.isActive = active;
+  account.deactivatedReason = active ? "" : reason;
+  account.deactivatedAt = active ? undefined : new Date();
+  account.deactivatedBy = active ? undefined : req.user._id;
+  await account.save();
+
+  await logAudit(req, {
+    supplier: supplier._id,
+    action: "portal_access_changed",
+    entityId: supplier._id,
+    summary: active ? `Enabled website portal access for ${account.email}` : `Disabled website portal access for ${account.email}: ${reason}`,
+  });
+  res.json({ success: true, message: active ? "Portal access enabled" : "Portal access disabled" });
 });
 
 /* ------------------------------------------------------------------ */
@@ -633,6 +680,10 @@ exports.getDashboard = handle(async (req, res) => {
     expiredDocuments,
     pendingDocuments,
     recentActivity,
+    portalTotal,
+    portalThisMonth,
+    portalAwaitingReview,
+    portalRecent,
   ] = await Promise.all([
     Supplier.aggregate([{ $match: active }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
     Supplier.aggregate([{ $match: active }, { $group: { _id: "$supplierType", count: { $sum: 1 } } }]),
@@ -698,6 +749,13 @@ exports.getDashboard = handle(async (req, res) => {
       .populate("supplier", "supplierCode companyName")
       .sort({ createdAt: -1 })
       .limit(12),
+    Supplier.countDocuments({ ...active, registrationChannel: "supplier_portal" }),
+    Supplier.countDocuments({ ...active, registrationChannel: "supplier_portal", createdAt: { $gte: startOfMonth } }),
+    Supplier.countDocuments({ ...active, "portal.account": { $ne: null }, status: "under_review", "portal.submittedForReviewAt": { $ne: null } }),
+    Supplier.find({ ...active, registrationChannel: "supplier_portal" })
+      .select("supplierCode companyName status country city portal.profileCompletion portal.submittedForReviewAt createdAt")
+      .sort({ createdAt: -1 })
+      .limit(6),
   ]);
 
   const toMap = (agg) => agg.reduce((m, r) => ({ ...m, [r._id]: r.count }), {});
@@ -743,6 +801,7 @@ exports.getDashboard = handle(async (req, res) => {
       },
       followUps: followUps.filter((f) => f.supplier && !f.supplier.isArchived),
       documents: { expiringSoon: expiringDocuments, expired: expiredDocuments, pendingReview: pendingDocuments },
+      portal: { total: portalTotal, newThisMonth: portalThisMonth, awaitingReview: portalAwaitingReview, recent: portalRecent },
       recentActivity,
     },
   });
@@ -771,7 +830,7 @@ exports.exportSuppliers = handle(async (req, res) => {
     "Supplier ID", "Company name", "Chinese name", "Type", "Status", "Country", "Province", "City",
     "Categories", "Main products", "Primary contact", "Phone", "Email", "WeChat", "Website",
     "Currency", "Payment terms", "Lead time (days)", "Incoterms", "Rating", "Evaluations",
-    "Assigned to", "Lead source", "Archived", "Created",
+    "Assigned to", "Lead source", "Registered via", "Archived", "Created",
   ];
   const rows = suppliers.map((s) => {
     const c = s.primaryContact || {};
@@ -780,6 +839,7 @@ exports.exportSuppliers = handle(async (req, res) => {
       s.capabilities?.categories, s.capabilities?.mainProducts, c.name, c.phone, c.email, c.wechatId, s.website,
       s.commercial?.currency, s.commercial?.paymentTerms, s.commercial?.leadTimeDays, s.commercial?.incoterms,
       s.rating?.average, s.rating?.count, s.assignedTo ? adminName(s.assignedTo) : "", s.leadSource,
+      s.registrationChannel === "supplier_portal" ? "Supplier portal" : "Admin panel",
       s.isArchived ? "Yes" : "No", s.createdAt,
     ].map(csvCell).join(",");
   });

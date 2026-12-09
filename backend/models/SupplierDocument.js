@@ -32,6 +32,8 @@ const supplierDocumentSchema = new Schema(
     reviewedAt: Date,
     reviewerNotes: str,
 
+    // Who added the record: the sourcing team (admin panel) or the supplier (website portal)
+    source: { type: String, enum: ["admin", "supplier_portal"], default: "admin" },
     uploadedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
   },
   { timestamps: true }

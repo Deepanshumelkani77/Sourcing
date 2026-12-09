@@ -17,7 +17,7 @@ const otpSchema = new mongoose.Schema(
 
     purpose: {
       type: String,
-      enum: ["signup", "forgot-password"],
+      enum: ["signup", "forgot-password", "supplier-signup"],
       required: true,
     },
 
@@ -29,6 +29,12 @@ const otpSchema = new mongoose.Schema(
     attempts: {
       type: Number,
       default: 0,
+    },
+
+    // Set once the code is confirmed; signup then checks it server-side
+    verifiedAt: {
+      type: Date,
+      default: null,
     },
   },
   {
