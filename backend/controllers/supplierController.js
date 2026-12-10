@@ -259,7 +259,10 @@ const buildAlerts = async (supplierId) => {
       ]),
     ]);
 
+  const pendingProducts = await SupplierProduct.countDocuments({ supplier: supplierId, source: "supplier_portal", "verification.status": "pending" });
+
   const alerts = [];
+  if (pendingProducts) alerts.push({ level: "info", tab: "products", message: `${pendingProducts} product${pendingProducts > 1 ? "s" : ""} added by the supplier awaiting verification` });
   if (expiredDocs) alerts.push({ level: "danger", tab: "documents", message: `${expiredDocs} document${expiredDocs > 1 ? "s have" : " has"} expired` });
   if (overdueFollowUps) alerts.push({ level: "danger", tab: "communication", message: `${overdueFollowUps} overdue follow-up${overdueFollowUps > 1 ? "s" : ""}` });
   if (overdueOrders) alerts.push({ level: "danger", tab: "orders", message: `${overdueOrders} order${overdueOrders > 1 ? "s are" : " is"} past the agreed delivery date` });
@@ -670,6 +673,21 @@ exports.getHistory = handle(async (req, res) => {
 /* Dashboard                                                           */
 /* ------------------------------------------------------------------ */
 
+// Supplier products waiting for verification before they go on the website catalogue
+const productReviewStats = async () => {
+  const activeSuppliers = await Supplier.distinct("_id", { isArchived: false });
+  const filter = { source: "supplier_portal", "verification.status": "pending", supplier: { $in: activeSuppliers } };
+  const [pending, recent] = await Promise.all([
+    SupplierProduct.countDocuments(filter),
+    SupplierProduct.find(filter)
+      .select("productName category images supplier verification.submittedAt")
+      .populate("supplier", "supplierCode companyName")
+      .sort({ "verification.submittedAt": 1 })
+      .limit(6),
+  ]);
+  return { pending, recent };
+};
+
 exports.getDashboard = handle(async (req, res) => {
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -821,6 +839,7 @@ exports.getDashboard = handle(async (req, res) => {
       documents: { expiringSoon: expiringDocuments, expired: expiredDocuments, pendingReview: pendingDocuments },
       portal: { total: portalTotal, newThisMonth: portalThisMonth, awaitingReview: portalAwaitingReview, recent: portalRecent },
       subscriptions: await subscriptionStats(),
+      productReviews: await productReviewStats(),
       recentActivity,
     },
   });

@@ -45,6 +45,12 @@ const fmtPrice = (p) =>
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
+const REVIEW_STATUS = {
+  pending: { label: 'In review', badge: 'bg-amber-50 text-amber-700 ring-amber-200', icon: 'info' },
+  verified: { label: 'Verified', badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200', icon: 'shield' },
+  rejected: { label: 'Changes needed', badge: 'bg-red-50 text-red-700 ring-red-200', icon: 'info' }
+}
+
 /* ---------------- product images ---------------- */
 const ProductImages = ({ product, limit, onChange }) => {
   const ref = useRef(null)
@@ -155,6 +161,19 @@ const ProductForm = ({ open, initial, saving, onSave, onClose, categories, featu
       }
     >
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
+        {initial?.verification?.status === 'rejected' && initial.verification.notes && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:col-span-2">
+            <p className="font-semibold">Our team asked for changes</p>
+            <p className="mt-0.5">{initial.verification.notes}</p>
+            <p className="mt-1 text-xs text-red-700">Saving your changes sends the product back for review.</p>
+          </div>
+        )}
+        {initial?.verification?.status === 'verified' && (
+          <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 sm:col-span-2">
+            Changing the name, category, specifications, MOQ, customization or images sends this product back for review.
+            {initial.listing?.live ? ' Your website listing stays online meanwhile.' : ''}
+          </p>
+        )}
         <Field label="Product name" required className="sm:col-span-2">
           <Input value={v.productName} onChange={(e) => set('productName', e.target.value)} placeholder="e.g. Automatic liquid filling machine" maxLength={200} autoFocus />
         </Field>
@@ -502,7 +521,7 @@ const ProductsSection = ({ profile, reload, goTo }) => {
 
       <Card
         title="Product catalogue"
-        subtitle="List the products you can supply, with MOQs, capacity and lead times."
+        subtitle="List the products you can supply. Our team verifies each product before it appears in the IndoChinaBridge website catalogue."
         actions={
           <>
             {features.bulkUpload && <Button variant="secondary" icon="upload" onClick={() => setBulkOpen(true)} disabled={atLimit}>Bulk upload</Button>}
@@ -554,12 +573,26 @@ const ProductsSection = ({ profile, reload, goTo }) => {
                           <div className="min-w-0">
                             <p className="font-semibold text-gray-900">{p.productName}</p>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              {p.verification && (
+                                <Badge className={REVIEW_STATUS[p.verification.status]?.badge}>
+                                  <Icon d={ICONS[REVIEW_STATUS[p.verification.status]?.icon || 'info']} className="h-3 w-3" strokeWidth={2.2} />
+                                  {REVIEW_STATUS[p.verification.status]?.label}
+                                </Badge>
+                              )}
+                              {p.listing?.live && (
+                                <a href={`/product/${p.listing.slug}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-emerald-700 hover:underline">
+                                  Live on website ↗
+                                </a>
+                              )}
                               {p.isFeatured && <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Icon d={ICONS.star} className="h-3 w-3" strokeWidth={2.2} />Featured</Badge>}
                               {p.category && <span className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">{p.category}</span>}
                               {p.customization && <span className="rounded bg-blue-50 px-2 py-0.5 text-xs text-blue-700">Customizable</span>}
                               {p.images?.length > 1 && <span className="text-xs text-gray-400">{p.images.length} images</span>}
                               {!p.editable && <Badge className="bg-gray-50 text-gray-500 ring-gray-200">Added by IndoChinaBridge</Badge>}
                             </div>
+                            {p.verification?.status === 'rejected' && p.verification.notes && (
+                              <p className="mt-1.5 max-w-md text-xs text-red-700"><b>Changes needed:</b> {p.verification.notes}</p>
+                            )}
                             {p.specifications && <p className="mt-1.5 line-clamp-2 max-w-md text-xs text-gray-500">{p.specifications}</p>}
                           </div>
                         </div>

@@ -42,6 +42,14 @@ const {
   getSourceReport,
 } = require("../controllers/crmDashboardController");
 
+const {
+  listSampleRequests,
+  getSampleRequest,
+  updateSampleRequest,
+  convertSampleRequestToLead,
+  deleteSampleRequest,
+} = require("../controllers/sampleRequestController");
+
 const { protectAdmin } = require("../middleware/authMiddleware");
 const { requirePermission } = require("../middleware/permissionMiddleware");
 
@@ -94,5 +102,13 @@ router.route("/followups/:id").delete(protectAdmin, requirePermission("followups
 
 // Reports Routes
 router.route("/reports/sources").get(protectAdmin, getSourceReport);
+
+// Sample Request Routes (CRM -> Leads -> Sample Requests)
+router.route("/sample-requests").get(protectAdmin, requirePermission("sample_requests","view"), listSampleRequests);
+router.route("/sample-requests/:id")
+  .get(protectAdmin, requirePermission("sample_requests","view"), getSampleRequest)
+  .patch(protectAdmin, requirePermission("sample_requests","edit"), updateSampleRequest)
+  .delete(protectAdmin, requirePermission("sample_requests","delete"), deleteSampleRequest);
+router.route("/sample-requests/:id/convert-to-lead").post(protectAdmin, requirePermission("sample_requests","edit"), requirePermission("leads","create"), convertSampleRequestToLead);
 
 module.exports = router;

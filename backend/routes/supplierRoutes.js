@@ -5,6 +5,7 @@ const { requirePermission } = require("../middleware/permissionMiddleware");
 const core = require("../controllers/supplierController");
 const records = require("../controllers/supplierRecordsController");
 const billing = require("../controllers/supplierSubscriptionAdminController");
+const reviews = require("../controllers/supplierProductReviewController");
 
 const router = express.Router();
 
@@ -54,6 +55,8 @@ router.get("/quotations/compare", can("view"), records.compareQuotations);
 router.get("/samples", can("view"), records.listAllSamples);
 router.get("/orders", can("view"), records.listAllOrders);
 router.get("/subscription-invoices", can("view"), billing.listInvoices);
+router.get("/product-reviews", can("view"), reviews.listReviewQueue);
+router.get("/lookup/catalogue-categories", can("view"), reviews.catalogueCategories);
 
 /* ----- Supplier records ----- */
 router.get("/", can("view"), core.listSuppliers);
@@ -83,6 +86,9 @@ const mountRecords = (segment, handlers, perms = {}) => {
 };
 
 mountRecords("products", records.products);
+// Verification of products suppliers add on the website (publishes them to the catalogue)
+router.post("/:id/products/:recordId/verify", can("approve"), reviews.verifyProduct);
+router.post("/:id/products/:recordId/reject", can("approve"), reviews.rejectProduct);
 mountRecords("quotations", records.quotations);
 mountRecords("samples", records.samples);
 mountRecords("orders", records.orders);

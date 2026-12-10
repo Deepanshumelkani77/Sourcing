@@ -271,6 +271,20 @@ const AdminProducts = () => {
 
               {/* Product Info */}
               <div className="p-4">
+                {product.origin === 'supplier_portal' && (
+                  <span className="mb-2 inline-block rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700" title="Published from a verified supplier product">
+                    From supplier
+                  </span>
+                )}
+                {product.bis?.status && (
+                  <span
+                    className={`mb-2 ml-1 inline-block rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      product.bis.status === 'applicable' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {product.bis.status === 'applicable' ? 'BIS applicable' : 'BIS not applicable'}
+                  </span>
+                )}
                 <div className="mb-2">
                   {product.mainCategory && (
                     <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider mr-2">

@@ -95,3 +95,9 @@ export const setSupplierPlan = (id, body) => post(`${BASE}/${id}/subscription`, 
 export const markSubscriptionInvoicePaid = (id, invoiceId, body) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/pay`, body)
 export const cancelSubscriptionInvoice = (id, invoiceId, reason) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/cancel`, { reason })
 export const listSubscriptionInvoices = (params) => get(`${BASE}/subscription-invoices`, clean(params))
+
+/* ---------- verification of supplier-added products ---------- */
+export const listProductReviews = (params) => get(`${BASE}/product-reviews`, clean(params))
+export const getCatalogueCategories = () => get(`${BASE}/lookup/catalogue-categories`)
+export const verifySupplierProduct = (id, recordId, body) => post(`${BASE}/${id}/products/${recordId}/verify`, body)
+export const rejectSupplierProduct = (id, recordId, reason, unpublish = true) => post(`${BASE}/${id}/products/${recordId}/reject`, { reason, unpublish })

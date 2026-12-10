@@ -134,7 +134,7 @@ const productTranslationSchema = new mongoose.Schema(
     enquiry: {
       buttonText: {
         type: String,
-        default: "Request a Quote",
+        default: "Request a Product",
         trim: true,
       },
     },

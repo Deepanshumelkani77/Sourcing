@@ -40,6 +40,8 @@ const {
   requireFeature,
   ownProductCount,
   syncCategory,
+  resubmitForReview,
+  destroyImageUnlessPublished,
   productInput,
   MAX_PRODUCTS,
 } = helpers;
@@ -289,7 +291,9 @@ exports.addProductImage = handle(async (req, res) => {
     throw new HttpError(502, "Image storage is unavailable. Please try again.");
   }
   doc.images.push({ url: result.secure_url, publicId: result.public_id });
+  if (doc.verification?.status !== "pending") resubmitForReview(doc);
   await doc.save();
+  await doc.populate("product", "slug productName status");
   res.status(201).json({ success: true, message: "Image added", data: productView(doc, sub) });
 });
 
@@ -297,10 +301,12 @@ exports.deleteProductImage = handle(async (req, res) => {
   const doc = await loadOwnProduct(req);
   const img = doc.images.id(req.params.imageId);
   if (!img) throw new HttpError(404, "Image not found");
-  const publicId = img.publicId;
+  const removed = { url: img.url, publicId: img.publicId };
   img.deleteOne();
+  if (doc.verification?.status !== "pending") resubmitForReview(doc);
   await doc.save();
-  cloudinary.uploader.destroy(publicId).catch(() => {});
+  await doc.populate("product", "slug productName status");
+  await destroyImageUnlessPublished(removed);
   res.json({ success: true, message: "Image removed", data: productView(doc, resolveSubscription(req.supplier)) });
 });
 
@@ -331,7 +337,7 @@ exports.bulkCreateProducts = handle(async (req, res) => {
         return errors.push({ line, message: `${k} must be a positive number` });
       }
     }
-    valid.push({ ...data, supplier: req.supplier._id, source: "supplier_portal" });
+    valid.push({ ...data, supplier: req.supplier._id, source: "supplier_portal", verification: { status: "pending", submittedAt: new Date() } });
   });
 
   const toCreate = valid.slice(0, available);

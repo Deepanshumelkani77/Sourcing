@@ -13,6 +13,7 @@ const Supplier = require("../models/Supplier");
 const SupplierAccount = require("../models/SupplierAccount");
 const SupplierProduct = require("../models/SupplierProduct");
 const SupplierDocument = require("../models/SupplierDocument");
+const Product = require("../models/Product");
 const OTP = require("../models/OTP");
 const { cloudinary } = require("../config/cloudinary");
 const generateOTP = require("../utils/generateOTP");
@@ -632,8 +633,28 @@ const productInput = (body) => {
 };
 
 // Products the team added stay visible to the supplier but read-only, without internal notes
+// Changes to these fields send a verified product back for review
+const REVIEW_FIELDS = ["productName", "category", "specifications", "moq", "moqUnit", "customization"];
+const changedForReview = (before, after) =>
+  REVIEW_FIELDS.some((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
+
+// Puts a supplier product back in the verification queue
+const resubmitForReview = (doc) => {
+  doc.verification = { ...(toPlain(doc).verification || {}), status: "pending", submittedAt: new Date() };
+};
+
+// Website listing for a verified product (only active listings are public)
+const listingView = (product) =>
+  product && typeof product === "object" && product.slug
+    ? { slug: product.slug, productName: product.productName, live: product.status === "active" }
+    : null;
+
 const productView = (p, sub) => {
   const o = toPlain(p);
+  o.listing = o.verification?.status === "verified" ? listingView(o.product) : null;
+  o.verification = o.source === "supplier_portal"
+    ? { status: o.verification?.status || "pending", notes: o.verification?.status === "rejected" ? o.verification?.notes || "" : "", reviewedAt: o.verification?.reviewedAt || null }
+    : null;
   o.images = (o.images || []).map((i) => ({ _id: i._id, url: i.url }));
   // Featured only counts while the plan includes featured placement
   o.isFeatured = !!o.isFeatured && (!sub || !!sub.features.featuredPlacement);
@@ -701,9 +722,18 @@ const checkProductEntitlements = async (req, data, existing) => {
   return sub;
 };
 
+// Published catalogue products reuse the supplier's image URLs; keep those files
+const destroyImageUnlessPublished = async (img) => {
+  if (!img?.publicId) return;
+  if (await Product.exists({ images: img.url })) return;
+  cloudinary.uploader.destroy(img.publicId).catch(() => {});
+};
+
 exports.listProducts = handle(async (req, res) => {
   const sub = resolveSubscription(req.supplier);
-  const items = await SupplierProduct.find({ supplier: req.supplier._id }).sort({ isFeatured: -1, createdAt: -1 });
+  const items = await SupplierProduct.find({ supplier: req.supplier._id })
+    .populate("product", "slug productName status")
+    .sort({ isFeatured: -1, createdAt: -1 });
   res.json({ success: true, data: items.map((p) => productView(p, sub)), usage: await productUsage(req.supplier, sub) });
 });
 
@@ -723,7 +753,12 @@ exports.createProduct = handle(async (req, res) => {
   const data = productInput(req.body);
   if (!data.productName) throw new HttpError(400, "Product name is required");
   await checkProductEntitlements(req, data, null);
-  const doc = await SupplierProduct.create({ ...data, supplier: req.supplier._id, source: "supplier_portal" });
+  const doc = await SupplierProduct.create({
+    ...data,
+    supplier: req.supplier._id,
+    source: "supplier_portal",
+    verification: { status: "pending", submittedAt: new Date() },
+  });
   await syncCategory(req.supplier, doc.category);
   await refreshCompletion(req.supplier);
 
@@ -735,7 +770,7 @@ exports.createProduct = handle(async (req, res) => {
     summary: `Supplier added product on the website: ${doc.productName}`,
     actorName: actorName(req.supplierAccount),
   });
-  res.status(201).json({ success: true, message: "Product added", data: productView(doc, sub) });
+  res.status(201).json({ success: true, message: "Product added. Our team will review it before it appears on the website.", data: productView(doc, sub) });
 });
 
 exports.updateProduct = handle(async (req, res) => {
@@ -745,7 +780,14 @@ exports.updateProduct = handle(async (req, res) => {
   const sub = await checkProductEntitlements(req, data, doc);
   const before = toPlain(doc);
   doc.set(data);
+  // Rejected products go back to review on any edit; verified ones when key details change
+  const status = doc.verification?.status;
+  const resubmitted =
+    (status === "rejected" && Object.keys(data).some((k) => k !== "isFeatured")) ||
+    (status === "verified" && changedForReview(before, toPlain(doc)));
+  if (resubmitted) resubmitForReview(doc);
   await doc.save();
+  await doc.populate("product", "slug productName status");
   await syncCategory(req.supplier, doc.category);
 
   const changes = diffChanges(before, toPlain(doc), Object.keys(data));
@@ -760,13 +802,17 @@ exports.updateProduct = handle(async (req, res) => {
       actorName: actorName(req.supplierAccount),
     });
   }
-  res.json({ success: true, message: "Product updated", data: productView(doc, sub) });
+  res.json({
+    success: true,
+    message: resubmitted ? "Product updated and sent to our team for review" : "Product updated",
+    data: productView(doc, sub),
+  });
 });
 
 exports.deleteProduct = handle(async (req, res) => {
   const doc = await loadOwnProduct(req);
   await doc.deleteOne();
-  (doc.images || []).forEach((img) => cloudinary.uploader.destroy(img.publicId).catch(() => {}));
+  for (const img of doc.images || []) await destroyImageUnlessPublished(img);
   await refreshCompletion(req.supplier);
   await logAudit(req, {
     supplier: req.supplier._id,
@@ -929,6 +975,8 @@ exports.helpers = {
   requireFeature,
   ownProductCount,
   syncCategory,
+  resubmitForReview,
+  destroyImageUnlessPublished,
   productInput,
   checkProductEntitlements,
   MAX_PRODUCTS,

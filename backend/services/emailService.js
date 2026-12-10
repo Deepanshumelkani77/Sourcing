@@ -251,7 +251,37 @@ const sendSupplierWelcomeEmail = (email, { name, companyName, supplierCode, port
     `),
   });
 
+const sendSampleRequestReceivedEmail = (email, { name, requestNumber, productName, sampleQuantity }) =>
+  sendOrThrow({
+    to: [email],
+    subject: `Sample request ${requestNumber} received`,
+    html: `
+  <!DOCTYPE html>
+  <html>
+    <body style="margin:0;padding:0;background:#f5f5f5;font-family:Arial,sans-serif;">
+      <div style="max-width:600px;margin:30px auto;background:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,0.08);">
+        <div style="background:#F41703;padding:22px 30px;">
+          <h1 style="margin:0;color:#ffffff;font-size:20px;">IndoChinaBridge</h1>
+        </div>
+        <div style="padding:30px;">
+          <h2 style="margin:0 0 10px;color:#222;">We have received your sample request</h2>
+          <p style="color:#666;font-size:15px;">Hi ${escapeHtml(name)}, thank you for your interest.</p>
+          <table style="width:100%;border-collapse:collapse;margin:20px 0;font-size:14px;">
+            <tr><td style="padding:8px 0;color:#888;">Request number</td><td style="padding:8px 0;color:#222;font-weight:bold;text-align:right;">${escapeHtml(requestNumber)}</td></tr>
+            <tr><td style="padding:8px 0;color:#888;border-top:1px solid #eee;">Product</td><td style="padding:8px 0;color:#222;text-align:right;border-top:1px solid #eee;">${escapeHtml(productName)}</td></tr>
+            <tr><td style="padding:8px 0;color:#888;border-top:1px solid #eee;">Sample quantity</td><td style="padding:8px 0;color:#222;text-align:right;border-top:1px solid #eee;">${escapeHtml(sampleQuantity)}</td></tr>
+          </table>
+          <p style="color:#666;font-size:15px;">Our sourcing team will check availability and any sample or courier charges, and contact you within 1–2 business days.</p>
+          <p style="color:#666;font-size:15px;">Thank you,<br/>IndoChinaBridge Team</p>
+        </div>
+      </div>
+    </body>
+  </html>
+`,
+  });
+
 module.exports = {
+  sendSampleRequestReceivedEmail,
   sendSignupOTPEmail,
   sendPasswordResetEmail,
   sendAgreementEmail,

@@ -33,6 +33,17 @@ const supplierProductSchema = new Schema(
       default: [],
     },
     notes: str,
+    // Review of products suppliers add on the website. Once verified, the product is
+    // published to (or linked with) the website catalogue through `product`.
+    verification: {
+      status: { type: String, enum: ["pending", "verified", "rejected"], default: "pending", index: true },
+      notes: str, // reason shown to the supplier when rejected
+      reviewedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
+      reviewedAt: Date,
+      submittedAt: { type: Date, default: Date.now },
+      // "created" = this review created the catalogue product; "linked" = matched to an existing one
+      publishMode: { type: String, enum: ["created", "linked", ""], default: "" },
+    },
     // Who added the record: the sourcing team (admin panel) or the supplier (website portal)
     source: { type: String, enum: ["admin", "supplier_portal"], default: "admin" },
     createdBy: { type: Schema.Types.ObjectId, ref: "Admin" },

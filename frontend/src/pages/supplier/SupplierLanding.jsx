@@ -66,7 +66,7 @@ const FAQ = [
   },
   {
     q: 'Who can see my information?',
-    a: 'Your profile is only visible to the IndoChinaBridge sourcing team. Documents are stored privately and are never published on the website.'
+    a: 'Your company profile, contacts and documents are only visible to the IndoChinaBridge sourcing team. Products you list are reviewed by our team and, once verified, may be published in our website catalogue without your company name or contact details.'
   },
   {
     q: 'Can I update my products and prices later?',

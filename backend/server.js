@@ -15,6 +15,7 @@ const issueRoutes = require("./routes/issueRoutes");
 const jobRoutes = require("./routes/jobRoutes");
 const contactRoutes = require("./routes/contactRoutes");
 const quotationRoutes = require("./routes/quotationRoutes");
+const sampleRequestRoutes = require("./routes/sampleRequestRoutes");
 const reviewRoutes = require("./routes/reviewRoutes");
 const crmRoutes = require("./routes/crmRoutes");
 const chatRoutes = require("./routes/chat");
@@ -165,6 +166,11 @@ app.use(
 app.use(
   "/api/quotations",
   quotationRoutes
+);
+
+app.use(
+  "/api/sample-requests",
+  sampleRequestRoutes
 );
 
 app.use(

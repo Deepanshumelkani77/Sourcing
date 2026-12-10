@@ -7,6 +7,7 @@ const LEADS_SUBITEMS = [
   { path: '/crm/leads', label: 'Leads', perm: 'leads' },
   { path: '/service-requests', label: 'Service Requests', perm: 'service_requests' },
   { path: '/product-requests', label: 'Product Requests', perm: 'product_requests' },
+  { path: '/crm/sample-requests', label: 'Sample Requests', perm: 'sample_requests' },
   { path: '/contact-submissions', label: 'Contact Submissions', perm: 'contact_submissions' }
 ]
 
@@ -29,7 +30,8 @@ const SUPPLIER_ITEMS = [
     match: (p) => p === '/suppliers/directory' || p === '/suppliers/new' || /^\/suppliers\/[a-f0-9]{24}(\/edit)?$/i.test(p)
   },
   { path: '/suppliers/quotations', label: 'Quotations & Compare', perm: 'suppliers' },
-  { path: '/suppliers/samples-orders', label: 'Samples & Orders', perm: 'suppliers' }
+  { path: '/suppliers/samples-orders', label: 'Samples & Orders', perm: 'suppliers' },
+  { path: '/suppliers/product-reviews', label: 'Product Verification', perm: 'suppliers' }
 ]
 
 const isItemActive = (item, pathname) => (item.match ? item.match(pathname) : pathname === item.path)

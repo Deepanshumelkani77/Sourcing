@@ -434,11 +434,11 @@ const QuoteModal = ({ isOpen, onClose, product }) => {
           onClose()
         }, 2000)
       } else {
-        alert(response.message || 'Failed to submit quotation')
+        alert(response.message || 'Failed to submit your request')
       }
     } catch (error) {
       console.error('Error submitting quotation:', error)
-      alert('Failed to submit quotation. Please try again.')
+      alert('Failed to submit your request. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -458,7 +458,7 @@ const QuoteModal = ({ isOpen, onClose, product }) => {
         <div className="bg-gradient-to-r from-[#F41703] via-[#F41703] to-[#F97316] px-8 py-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-2xl font-bold text-white">Request a Quote</h2>
+              <h2 className="text-2xl font-bold text-white">Request a Product</h2>
               <p className="text-red-100 text-sm mt-1 opacity-90">{product.productName}</p>
             </div>
             <button
@@ -481,8 +481,8 @@ const QuoteModal = ({ isOpen, onClose, product }) => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold text-gray-800 mb-2">Quote Request Submitted!</h3>
-              <p className="text-gray-600">We'll get back to you soon with the quotation.</p>
+              <h3 className="text-xl font-semibold text-gray-800 mb-2">Product Request Submitted!</h3>
+              <p className="text-gray-600">Our team will get back to you soon with pricing and availability.</p>
             </div>
           ) : approvalStatus === 'pending' || approvalStatus === 'rejected' ? (
             <div className="text-center py-8">
@@ -505,7 +505,7 @@ const QuoteModal = ({ isOpen, onClose, product }) => {
               <p className="text-gray-600">
                 {approvalStatus === 'rejected'
                   ? 'Your account has been rejected. Please contact our support team if you believe this is a mistake.'
-                  : 'Your account is pending admin approval. You will be able to request quotations once your account is approved.'}
+                  : 'Your account is pending admin approval. You will be able to request products once your account is approved.'}
               </p>
             </div>
           ) : approvalStatus === 'guest' ? (
@@ -516,7 +516,7 @@ const QuoteModal = ({ isOpen, onClose, product }) => {
                 </svg>
               </div>
               <h3 className="text-xl font-semibold text-gray-800 mb-2">Sign in required</h3>
-              <p className="text-gray-600 mb-6">Please sign in or create an account to request a quotation.</p>
+              <p className="text-gray-600 mb-6">Please sign in or create an account to request this product.</p>
               <button
                 onClick={() => {
                   onClose()
@@ -660,4 +660,5 @@ const QuoteModal = ({ isOpen, onClose, product }) => {
   )
 }
 
+export { CountryCodeSelect, COUNTRIES, COUNTRY_BY_ISO }
 export default QuoteModal

@@ -20,6 +20,7 @@ import Login from './pages/Login'
 import CRMDashboard from './pages/crm/CRMDashboard'
 import CRMLeads from './pages/crm/Leads'
 import CRMFollowUps from './pages/crm/FollowUps'
+import CRMSampleRequests from './pages/crm/SampleRequests'
 import EmployeeDashboard from './pages/EmployeeDashboard'
 
 import SourcingRequests from './pages/SourcingRequests'
@@ -29,6 +30,7 @@ import SupplierDirectory from './pages/suppliers/SupplierDirectory'
 import SupplierForm from './pages/suppliers/SupplierForm'
 import SupplierProfile from './pages/suppliers/SupplierProfile'
 import SupplierQuotations from './pages/suppliers/SupplierQuotations'
+import SupplierProductReviews from './pages/suppliers/SupplierProductReviews'
 import SupplierSamplesOrders from './pages/suppliers/SupplierSamplesOrders'
 import { can } from './utils/permissions'
 
@@ -97,6 +99,7 @@ const App = () => {
                 <Route path="/crm" element={<CRMDashboard />} />
                 <Route path="/crm/leads" element={<CRMLeads />} />
                 <Route path="/crm/followups" element={<CRMFollowUps />} />
+                <Route path="/crm/sample-requests" element={<RequirePermission module="sample_requests"><CRMSampleRequests /></RequirePermission>} />
                 <Route path="/crm/complaints" element={<AdminIssues />} />
                 <Route path="/crm/reviews" element={<AdminReviews />} />
                 <Route path="/service-requests" element={<SourcingRequests />} />
@@ -108,6 +111,7 @@ const App = () => {
                 <Route path="/suppliers/new" element={<RequirePermission module="suppliers" action="create"><SupplierForm /></RequirePermission>} />
                 <Route path="/suppliers/quotations" element={<RequirePermission module="suppliers"><SupplierQuotations /></RequirePermission>} />
                 <Route path="/suppliers/samples-orders" element={<RequirePermission module="suppliers"><SupplierSamplesOrders /></RequirePermission>} />
+                <Route path="/suppliers/product-reviews" element={<RequirePermission module="suppliers"><SupplierProductReviews /></RequirePermission>} />
                 <Route path="/suppliers/:id" element={<RequirePermission module="suppliers"><SupplierProfile /></RequirePermission>} />
                 <Route path="/suppliers/:id/edit" element={<RequirePermission module="suppliers" action="edit"><SupplierForm /></RequirePermission>} />
                 <Route path="*" element={<Navigate to="/" replace />} />

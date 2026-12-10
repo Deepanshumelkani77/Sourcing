@@ -2,9 +2,74 @@ import React, { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { getProductBySlug } from '../services/productApi'
 import QuoteModal from '../components/QuoteModal'
+import SampleRequestModal from '../components/SampleRequestModal'
 import { useAuth } from '../context/AuthProvider'
 import { useTranslation } from 'react-i18next'
 import { AppContext } from '../context/AppContext'
+
+// Products saved before the rename still carry the old default label
+const LEGACY_LABELS = ['Request a Quote', 'Request Quote', '请求报价']
+const requestProductLabel = (text, lang) => {
+  const fallback = lang === 'zh' ? '申请产品' : 'Request a Product'
+  const t = (text || '').trim()
+  return !t || LEGACY_LABELS.includes(t) ? fallback : t
+}
+
+// BIS (Bureau of Indian Standards) status set by admin; hidden when not specified
+const BisNotice = ({ bis, lang }) => {
+  if (!bis || !['applicable', 'not_applicable'].includes(bis.status)) return null
+  const zh = lang === 'zh'
+  const applicable = bis.status === 'applicable'
+  return (
+    <div
+      className={`mb-6 flex items-start gap-4 rounded-xl border p-4 ${
+        applicable ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-gray-50'
+      }`}
+    >
+      <div
+        className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full ${
+          applicable ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-600'
+        }`}
+      >
+        <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          {applicable ? (
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          ) : (
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          )}
+        </svg>
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+          {zh ? 'BIS 认证（印度标准局）' : 'BIS Certification (Bureau of Indian Standards)'}
+        </p>
+        <p className={`text-lg font-bold ${applicable ? 'text-green-800' : 'text-gray-800'}`}>
+          {applicable ? (zh ? '适用' : 'Applicable') : (zh ? '不适用' : 'Not Applicable')}
+        </p>
+        <p className="mt-0.5 text-sm text-gray-600">
+          {bis.note ||
+            (applicable
+              ? (zh ? '该产品在印度销售或进口需要 BIS 认证。' : 'BIS certification is required for this product to be imported and sold in India.')
+              : (zh ? '该产品在印度无需 BIS 认证。' : 'BIS certification is not required for this product in India.'))}
+        </p>
+        {applicable && (bis.standard || bis.licenseNumber) && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {bis.standard && (
+              <span className="rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-green-800 ring-1 ring-green-200">
+                {bis.standard}
+              </span>
+            )}
+            {bis.licenseNumber && (
+              <span className="rounded-md bg-white px-2.5 py-1 text-xs font-medium text-gray-700 ring-1 ring-gray-200">
+                {zh ? '许可证号' : 'Licence'}: <span className="font-mono">{bis.licenseNumber}</span>
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
 const ProductPage = () => {
   const { slug } = useParams()
@@ -17,6 +82,7 @@ const ProductPage = () => {
   const [error, setError] = useState('')
   const [selectedImage, setSelectedImage] = useState(0)
   const [showQuoteModal, setShowQuoteModal] = useState(false)
+  const [showSampleModal, setShowSampleModal] = useState(false)
   const [activeSection, setActiveSection] = useState('overview')
 
   const scrollToSection = (sectionId) => {
@@ -231,20 +297,43 @@ const ProductPage = () => {
               </div>
             )}
 
-            {/* Enquiry Button */}
+            {/* BIS Certification */}
+            <BisNotice bis={product.bis} lang={i18n.language} />
+
+            {/* Enquiry Buttons */}
             {product.enquiry?.enabled && (
-              <button
-                onClick={() => {
-                  if (!user) {
-                    openSignup()
-                  } else {
-                    setShowQuoteModal(true)
-                  }
-                }}
-                className="bg-[#F41703] text-white px-6 py-3 rounded-lg hover:bg-[#d10f02] transition-colors font-semibold"
-              >
-                {product.enquiry.buttonText || 'Request a Quote'}
-              </button>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  onClick={() => {
+                    if (!user) {
+                      openSignup()
+                    } else {
+                      setShowQuoteModal(true)
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 bg-[#F41703] text-white px-6 py-3 rounded-lg hover:bg-[#d10f02] transition-colors font-semibold shadow-sm"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                  {requestProductLabel(product.enquiry.buttonText, i18n.language)}
+                </button>
+                <button
+                  onClick={() => {
+                    if (!user) {
+                      openSignup()
+                    } else {
+                      setShowSampleModal(true)
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 border-2 border-[#F41703] text-[#F41703] px-6 py-2.5 rounded-lg hover:bg-[#F41703] hover:text-white transition-colors font-semibold"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                  </svg>
+                  {i18n.language === 'zh' ? '申请样品' : 'Request a Sample'}
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -357,6 +446,11 @@ const ProductPage = () => {
       <QuoteModal
         isOpen={showQuoteModal}
         onClose={() => setShowQuoteModal(false)}
+        product={product}
+      />
+      <SampleRequestModal
+        isOpen={showSampleModal}
+        onClose={() => setShowSampleModal(false)}
         product={product}
       />
     </div>

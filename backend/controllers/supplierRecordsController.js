@@ -166,7 +166,10 @@ exports.products = makeRecordHandlers({
     "leadTimeDays", "indicativePrice", "currency", "customization", "isPreferred", "notes",
   ],
   refFields: ["product", "moq", "leadTimeDays", "indicativePrice"],
-  populate: [{ path: "product", select: "productName slug category images" }],
+  populate: [
+    { path: "product", select: "productName slug category mainCategory subCategory status images" },
+    { path: "verification.reviewedBy", select: "firstName lastName email" },
+  ],
   sort: { isPreferred: -1, productName: 1 },
   describe: (d) => d.productName,
   beforeSave: async (doc) => {

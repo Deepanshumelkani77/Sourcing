@@ -162,7 +162,15 @@ export const AUDIT_ACTIONS = {
   subscription_resumed: { label: 'Plan resumed', color: 'bg-indigo-400' },
   subscription_expired: { label: 'Plan ended', color: 'bg-gray-500' },
   subscription_invoice_cancelled: { label: 'Invoice cancelled', color: 'bg-gray-400' },
-  branding_updated: { label: 'Branding updated', color: 'bg-purple-400' }
+  branding_updated: { label: 'Branding updated', color: 'bg-purple-400' },
+  product_verified: { label: 'Product verified', color: 'bg-emerald-500' },
+  product_rejected: { label: 'Product rejected', color: 'bg-red-500' }
+}
+
+export const PRODUCT_VERIFICATION = {
+  pending: { label: 'Awaiting verification', badge: 'bg-amber-100 text-amber-800' },
+  verified: { label: 'Verified', badge: 'bg-emerald-100 text-emerald-700' },
+  rejected: { label: 'Rejected', badge: 'bg-red-100 text-red-700' }
 }
 
 /* ---------- subscription plans (prices and features come from the API) ---------- */
@@ -283,3 +291,6 @@ export const fmtFileSize = (b) => {
 }
 
 export const humanize = (s = '') => String(s).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+
+// Public website, for "view on website" links
+export const WEBSITE_URL = (import.meta.env.VITE_WEBSITE_URL || 'https://www.indochinabridge.com').replace(/\/+$/, '')

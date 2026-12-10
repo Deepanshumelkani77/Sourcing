@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from 'react'
 import { uploadImage } from '../services/uploadApi'
 
+const EMPTY_BIS = { status: '', standard: '', licenseNumber: '', note: '' }
+const BIS_OPTIONS = [
+  { value: 'applicable', label: 'Applicable', active: 'bg-green-600 text-white shadow-sm' },
+  { value: 'not_applicable', label: 'Not applicable', active: 'bg-gray-800 text-white shadow-sm' },
+  { value: '', label: 'Not specified', active: 'bg-white text-gray-900 shadow-sm ring-1 ring-gray-200' }
+]
+
 const ProductForm = ({ product, onSubmit, onCancel }) => {
   const [formData, setFormData] = useState({
     productName: '',
@@ -31,8 +38,9 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
     },
     enquiry: {
       enabled: true,
-      buttonText: 'Request a Quote'
+      buttonText: 'Request a Product'
     },
+    bis: { ...EMPTY_BIS },
     seo: {
       metaTitle: '',
       metaDescription: '',
@@ -96,7 +104,8 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
         customization: product.customization || { available: false, details: '' },
         sourcing: product.sourcing || { country: 'China', destination: 'India', moq: '' },
         landingPage: product.landingPage || { heroTitle: '', heroSubtitle: '', keyBenefits: [] },
-        enquiry: product.enquiry || { enabled: true, buttonText: 'Request a Quote' },
+        enquiry: product.enquiry || { enabled: true, buttonText: 'Request a Product' },
+        bis: { ...EMPTY_BIS, ...(product.bis || {}) },
         seo: product.seo || { metaTitle: '', metaDescription: '', keywords: [] },
         status: product.status || 'draft'
       })
@@ -924,6 +933,66 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
                   />
                 </div>
               </div>
+            </div>
+
+            <div className="border-t pt-4">
+              <h3 className="text-sm font-medium text-gray-700">BIS Certification (India)</h3>
+              <p className="text-xs text-gray-500 mb-3">Shown on the product page. Choose "Not specified" to hide it.</p>
+              <div className="inline-flex rounded-lg border border-gray-300 p-1 bg-gray-50 mb-3" role="radiogroup" aria-label="BIS certification">
+                {BIS_OPTIONS.map((o) => (
+                  <button
+                    key={o.value || 'none'}
+                    type="button"
+                    role="radio"
+                    aria-checked={formData.bis.status === o.value}
+                    onClick={() => handleNestedChange('bis', 'status', o.value)}
+                    className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                      formData.bis.status === o.value ? o.active : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              {formData.bis.status === 'applicable' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                  <div>
+                    <label className="block text-sm text-gray-600 mb-1">Indian Standard (IS) number</label>
+                    <input
+                      type="text"
+                      value={formData.bis.standard}
+                      maxLength={120}
+                      onChange={(e) => handleNestedChange('bis', 'standard', e.target.value)}
+                      placeholder="e.g. IS 15622:2017"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm text-gray-600 mb-1">BIS licence number (optional)</label>
+                    <input
+                      type="text"
+                      value={formData.bis.licenseNumber}
+                      maxLength={80}
+                      onChange={(e) => handleNestedChange('bis', 'licenseNumber', e.target.value)}
+                      placeholder="e.g. CM/L-1234567890"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
+                    />
+                  </div>
+                </div>
+              )}
+              {formData.bis.status && (
+                <div>
+                  <label className="block text-sm text-gray-600 mb-1">Note shown to customers (optional)</label>
+                  <input
+                    type="text"
+                    value={formData.bis.note}
+                    maxLength={500}
+                    onChange={(e) => handleNestedChange('bis', 'note', e.target.value)}
+                    placeholder={formData.bis.status === 'applicable' ? 'e.g. Covered under the Quality Control Order for ceramic tiles' : 'e.g. Not covered by any BIS Quality Control Order'}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="border-t pt-4">

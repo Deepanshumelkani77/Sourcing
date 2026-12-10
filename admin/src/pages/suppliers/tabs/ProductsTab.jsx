@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { listRecords, createRecord, updateRecord, deleteRecord, lookupCatalogueProducts, apiError } from '../../../services/supplierApi'
-import { CURRENCIES, fmtMoney, fmtNumber } from '../../../utils/supplierConstants'
+import { CURRENCIES, PRODUCT_VERIFICATION, WEBSITE_URL, fmtMoney, fmtNumber } from '../../../utils/supplierConstants'
+import ProductReviewModal from '../../../components/suppliers/ProductReviewModal'
 import {
   Card,
   Button,
@@ -116,8 +117,11 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
+  const [reviewing, setReviewing] = useState(null)
   const canWrite = perms.edit && !readOnly
   const canDelete = perms.remove && !readOnly
+  const canReview = perms.approve && !readOnly
+  const pendingCount = items.filter((p) => p.source === 'supplier_portal' && p.verification?.status === 'pending').length
 
   const load = useCallback(async () => {
     try {
@@ -191,7 +195,9 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
     <>
       <Card
         title="Products & capabilities"
-        subtitle="Products this supplier can supply, with MOQ, capacity and lead time. One product can be linked to several suppliers."
+        subtitle={pendingCount
+          ? `${pendingCount} product${pendingCount > 1 ? 's' : ''} added by the supplier ${pendingCount > 1 ? 'are' : 'is'} awaiting verification. Verified products are published to the website catalogue.`
+          : 'Products this supplier can supply, with MOQ, capacity and lead time. One product can be linked to several suppliers.'}
         actions={canWrite && <Button size="sm" icon="plus" onClick={openNew}>Add product</Button>}
         noBody
       >
@@ -215,7 +221,7 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
                   <th className={TH}>Lead time</th>
                   <th className={TH}>Indicative price</th>
                   <th className={TH}>Custom</th>
-                  {(canWrite || canDelete) && <th className={`${TH} text-right`}>Actions</th>}
+                  {(canWrite || canDelete || canReview) && <th className={`${TH} text-right`}>Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
@@ -233,7 +239,17 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
                         </Badge>
                       )}
                       {p.source === 'supplier_portal' && (
-                        <Badge className="mt-1 bg-indigo-50 text-indigo-700" title="Added by the supplier on the website portal">Added by supplier</Badge>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          <Badge className="bg-indigo-50 text-indigo-700" title="Added by the supplier on the website portal">Added by supplier</Badge>
+                          <Badge className={PRODUCT_VERIFICATION[p.verification?.status || 'pending'].badge} title={p.verification?.notes || undefined}>
+                            {PRODUCT_VERIFICATION[p.verification?.status || 'pending'].label}
+                          </Badge>
+                        </div>
+                      )}
+                      {p.product && typeof p.product === 'object' && p.product.status === 'active' && p.product.slug && (
+                        <a href={`${WEBSITE_URL}/product/${p.product.slug}`} target="_blank" rel="noopener noreferrer" className="mt-1 block text-xs font-medium text-blue-600 hover:underline">
+                          View on website ↗
+                        </a>
                       )}
                       {p.specifications && <p className="mt-1 max-w-xs text-xs text-gray-500 line-clamp-2">{p.specifications}</p>}
                     </td>
@@ -243,8 +259,16 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{p.leadTimeDays != null ? `${p.leadTimeDays} days` : '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{fmtMoney(p.indicativePrice, p.currency)}</td>
                     <td className="px-4 py-3 text-sm">{p.customization ? <Badge className="bg-emerald-50 text-emerald-700">Yes</Badge> : <span className="text-gray-400">No</span>}</td>
-                    {(canWrite || canDelete) && (
+                    {(canWrite || canDelete || canReview) && (
                       <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium">
+                        {canReview && p.source === 'supplier_portal' && (
+                          <button
+                            onClick={() => setReviewing(p)}
+                            className={`mr-3 ${p.verification?.status === 'pending' ? 'rounded-md bg-emerald-600 px-2.5 py-1 text-white hover:bg-emerald-700' : 'text-emerald-700 hover:text-emerald-900'}`}
+                          >
+                            {p.verification?.status === 'pending' ? 'Review' : 'Re-review'}
+                          </button>
+                        )}
                         {canWrite && <button onClick={() => openEdit(p)} className="mr-3 text-blue-600 hover:text-blue-900">Edit</button>}
                         {canDelete && <button onClick={() => setToDelete(p)} className="text-red-600 hover:text-red-800">Delete</button>}
                       </td>
@@ -315,6 +339,14 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
           </Field>
         </form>
       </Modal>
+
+      <ProductReviewModal
+        open={!!reviewing}
+        item={reviewing}
+        supplier={supplier}
+        onClose={() => setReviewing(null)}
+        onDone={async () => { setReviewing(null); await load(); onChanged?.() }}
+      />
 
       <ConfirmModal
         open={!!toDelete}

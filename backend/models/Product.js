@@ -84,7 +84,7 @@ const enquirySchema = new mongoose.Schema(
 
     buttonText: {
       type: String,
-      default: "Request a Quote",
+      default: "Request a Product",
       trim: true,
     },
   },
@@ -254,8 +254,24 @@ const productSchema = new mongoose.Schema(
       type: enquirySchema,
       default: () => ({
         enabled: true,
-        buttonText: "Request a Quote",
+        buttonText: "Request a Product",
       }),
+    },
+
+    // =========================
+    // BIS CERTIFICATION (Bureau of Indian Standards)
+    // =========================
+    // "" = not specified (hidden on the website)
+
+    bis: {
+      status: {
+        type: String,
+        enum: ["", "applicable", "not_applicable"],
+        default: "",
+      },
+      standard: { type: String, trim: true, default: "", maxlength: 120 },       // e.g. IS 15622:2017
+      licenseNumber: { type: String, trim: true, default: "", maxlength: 80 },  // e.g. CM/L-1234567890
+      note: { type: String, trim: true, default: "", maxlength: 500 },
     },
 
     // =========================
@@ -280,6 +296,19 @@ const productSchema = new mongoose.Schema(
       enum: ["draft", "active", "inactive"],
       default: "draft",
     },
+
+    // =========================
+    // ORIGIN
+    // =========================
+    // "supplier_portal" = published from a supplier's portal listing after admin verification.
+    // The supplier links are internal and never returned by the public product API.
+    origin: {
+      type: String,
+      enum: ["admin", "supplier_portal"],
+      default: "admin",
+    },
+    sourceSupplier: { type: mongoose.Schema.Types.ObjectId, ref: "Supplier", select: false },
+    sourceSupplierProduct: { type: mongoose.Schema.Types.ObjectId, ref: "SupplierProduct", select: false },
   },
 
   {

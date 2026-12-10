@@ -66,7 +66,7 @@ const SupplierDashboard = () => {
   if (loading) return <PageLoader />
   if (error) return <ErrorBanner message={error} onRetry={load} />
 
-  const { suppliers, categories, quotations, samples, orders, performance, followUps, documents, recentActivity, portal, subscriptions } = data
+  const { suppliers, categories, quotations, samples, orders, performance, followUps, documents, recentActivity, portal, subscriptions, productReviews } = data
   const verified = suppliers.byStatus.verified || 0
   const sampleTotal = Object.values(samples.byStatus).reduce((a, b) => a + b, 0)
 
@@ -182,6 +182,31 @@ const SupplierDashboard = () => {
               </ul>
             )}
           </div>
+        </Card>
+      )}
+
+      {/* Supplier products awaiting verification */}
+      {productReviews && productReviews.pending > 0 && (
+        <Card
+          title={`Products awaiting verification (${productReviews.pending})`}
+          subtitle="Products suppliers added on the website. Verify them to publish on the website catalogue."
+          actions={<Link to="/suppliers/product-reviews" className="text-sm font-semibold text-[#F41703] hover:underline">Review all →</Link>}
+        >
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {productReviews.recent.map((p) => (
+              <li key={p._id}>
+                <Link to={p.supplier ? `/suppliers/${p.supplier._id}?tab=products` : '/suppliers/product-reviews'} className="flex items-center gap-3 rounded-lg border border-gray-200 p-3 transition hover:border-amber-300 hover:bg-amber-50/40">
+                  <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-50">
+                    {p.images?.[0] ? <img src={p.images[0].url} alt="" className="h-full w-full object-cover" /> : <Icon name="box" className="h-5 w-5 text-gray-300" />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-900">{p.productName}</p>
+                    <p className="truncate text-xs text-gray-500">{p.supplier?.companyName} · {timeAgo(p.verification?.submittedAt)}</p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 
