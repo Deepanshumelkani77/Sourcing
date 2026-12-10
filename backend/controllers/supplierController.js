@@ -11,6 +11,8 @@ const SupplierActivity = require("../models/SupplierActivity");
 const SupplierAuditLog = require("../models/SupplierAuditLog");
 const SupplierAccount = require("../models/SupplierAccount");
 const { computeProfileCompletion } = require("../utils/supplierProfileCompletion");
+const { resolveSubscription, getPlan } = require("../utils/supplierPlans");
+const { subscriptionStats } = require("./supplierSubscriptionAdminController");
 const { cloudinary } = require("../config/cloudinary");
 const { hasPermission } = require("../middleware/permissionMiddleware");
 const { DEFAULT_VERIFICATION_CHECKS, SUPPLIER_STATUSES, CHECK_STATUSES } = require("../utils/supplierConstants");
@@ -90,7 +92,7 @@ const findSupplierOr404 = async (id) => {
 /* ------------------------------------------------------------------ */
 
 const buildListFilter = async (req) => {
-  const { search, status, type, category, province, assignedTo, archived, minRating, channel } = req.query;
+  const { search, status, type, category, province, assignedTo, archived, minRating, channel, plan } = req.query;
   const filter = {};
 
   if (archived === "only") filter.isArchived = true;
@@ -106,6 +108,20 @@ const buildListFilter = async (req) => {
   if (channel === "supplier_portal") filter.registrationChannel = "supplier_portal";
   else if (channel === "admin") filter.registrationChannel = { $ne: "supplier_portal" };
   else if (channel === "portal_access") filter["portal.account"] = { $ne: null };
+
+  // Subscription plan; a paid plan only counts while its period is running
+  if (["basic", "professional", "enterprise"].includes(plan)) {
+    filter["subscription.plan"] = plan;
+    filter["subscription.currentPeriodEnd"] = { $gt: new Date() };
+  } else if (plan === "paid") {
+    filter["subscription.plan"] = { $in: ["basic", "professional", "enterprise"] };
+    filter["subscription.currentPeriodEnd"] = { $gt: new Date() };
+  } else if (plan === "free") {
+    filter.$and = [
+      ...(filter.$and || []),
+      { $or: [{ "subscription.plan": { $nin: ["basic", "professional", "enterprise"] } }, { "subscription.currentPeriodEnd": { $not: { $gt: new Date() } } }] },
+    ];
+  }
 
   if (assignedTo === "me") filter.assignedTo = req.user._id;
   else if (assignedTo === "unassigned") filter.assignedTo = null;
@@ -141,6 +157,7 @@ const SORTS = {
   name: { companyName: 1 },
   rating: { "rating.average": -1, companyName: 1 },
   code: { supplierCode: 1 },
+  plan: { "subscription.placementPriority": -1, updatedAt: -1 },
 };
 
 exports.listSuppliers = handle(async (req, res) => {
@@ -289,6 +306,7 @@ exports.getSupplier = handle(async (req, res) => {
     counts: { products, documents, quotations, samples, orders, evaluations, activities },
     alerts,
     profileCompletion: computeProfileCompletion(toPlain(supplier), { productCount: products, licenceCount }),
+    subscription: resolveSubscription(supplier),
   });
 });
 
@@ -802,6 +820,7 @@ exports.getDashboard = handle(async (req, res) => {
       followUps: followUps.filter((f) => f.supplier && !f.supplier.isArchived),
       documents: { expiringSoon: expiringDocuments, expired: expiredDocuments, pendingReview: pendingDocuments },
       portal: { total: portalTotal, newThisMonth: portalThisMonth, awaitingReview: portalAwaitingReview, recent: portalRecent },
+      subscriptions: await subscriptionStats(),
       recentActivity,
     },
   });
@@ -830,7 +849,7 @@ exports.exportSuppliers = handle(async (req, res) => {
     "Supplier ID", "Company name", "Chinese name", "Type", "Status", "Country", "Province", "City",
     "Categories", "Main products", "Primary contact", "Phone", "Email", "WeChat", "Website",
     "Currency", "Payment terms", "Lead time (days)", "Incoterms", "Rating", "Evaluations",
-    "Assigned to", "Lead source", "Registered via", "Archived", "Created",
+    "Assigned to", "Lead source", "Registered via", "Plan", "Plan ends", "Archived", "Created",
   ];
   const rows = suppliers.map((s) => {
     const c = s.primaryContact || {};
@@ -840,6 +859,7 @@ exports.exportSuppliers = handle(async (req, res) => {
       s.commercial?.currency, s.commercial?.paymentTerms, s.commercial?.leadTimeDays, s.commercial?.incoterms,
       s.rating?.average, s.rating?.count, s.assignedTo ? adminName(s.assignedTo) : "", s.leadSource,
       s.registrationChannel === "supplier_portal" ? "Supplier portal" : "Admin panel",
+      getPlan(resolveSubscription(s).plan).shortName, resolveSubscription(s).currentPeriodEnd,
       s.isArchived ? "Yes" : "No", s.createdAt,
     ].map(csvCell).join(",");
   });

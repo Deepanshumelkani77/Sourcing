@@ -1,0 +1,179 @@
+import React, { useEffect } from 'react'
+import { apiError, updateSupplierProfile } from '../../../services/supplierPortalApi'
+import { ADDRESS_TYPES, CHINA_PROVINCES, SUPPLIER_TYPES, toOptions } from '../../../utils/supplierOptions'
+import { COUNTRIES } from '../../../components/auth/authShared'
+import { Button, Card, Field, ICONS, Icon, Input, SaveBar, Select, cx, toast, useForm } from './ui'
+
+const COUNTRY_NAMES = ['China', ...COUNTRIES.map((c) => c.name).filter((n) => n !== 'China')]
+const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const blankContact = () => ({ name: '', designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false })
+const blankAddress = () => ({ type: 'factory', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', isPrimary: false })
+
+const fromSupplier = (s) => ({
+  companyName: s.companyName || '',
+  companyNameChinese: s.companyNameChinese || '',
+  supplierType: s.supplierType || 'manufacturer',
+  country: s.country || 'China',
+  province: s.province || '',
+  city: s.city || '',
+  address: s.address || '',
+  website: s.website || '',
+  contacts: (s.contacts || []).map((c) => ({ ...blankContact(), ...c })),
+  addresses: (s.addresses || []).map((a) => ({ ...blankAddress(), ...a }))
+})
+
+const ProvinceField = ({ country, value, onChange, disabled }) =>
+  country === 'China' ? (
+    <Select value={value} onChange={(e) => onChange(e.target.value)} placeholder="Select province" options={CHINA_PROVINCES} disabled={disabled} />
+  ) : (
+    <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="State / province" disabled={disabled} />
+  )
+
+const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
+  const { supplier, locked } = profile
+  const form = useForm(fromSupplier(supplier))
+  const { values: v, set } = form
+  const [saving, setSaving] = React.useState(false)
+  const isLocked = (field) => !!locked?.fields?.includes(field)
+
+  useEffect(() => onDirtyChange(form.dirty), [form.dirty, onDirtyChange])
+
+  const updateList = (key, index, patch) => set(key, v[key].map((item, i) => (i === index ? { ...item, ...patch } : item)))
+  const setPrimary = (key, index) => set(key, v[key].map((item, i) => ({ ...item, isPrimary: i === index })))
+  const removeItem = (key, index) => {
+    const next = v[key].filter((_, i) => i !== index)
+    if (next.length && !next.some((x) => x.isPrimary)) next[0] = { ...next[0], isPrimary: true }
+    set(key, next)
+  }
+
+  const save = async () => {
+    const contacts = v.contacts.filter((c) => c.name.trim())
+    if (!v.companyName.trim()) return toast('Company name is required', 'error')
+    if (!contacts.length) return toast('Add at least one contact person with a name', 'error')
+    const badEmail = contacts.find((c) => c.email && !EMAIL_RX.test(c.email.trim()))
+    if (badEmail) return toast(`Please check the email address for ${badEmail.name}`, 'error')
+
+    const payload = { ...v, contacts, addresses: v.addresses.filter((a) => a.address.trim() || a.city.trim()) }
+    LOCKED_KEYS.forEach((k) => isLocked(k) && delete payload[k])
+
+    setSaving(true)
+    try {
+      const res = await updateSupplierProfile(payload)
+      onProfileChange(res.data)
+      form.commit(fromSupplier(res.data.supplier))
+      toast('Company details saved')
+    } catch (err) {
+      toast(apiError(err, 'Could not save your changes'), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card title="Company information" subtitle="Your legal company name and main business location.">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Company name (English)" required locked={isLocked('companyName')} className="sm:col-span-2">
+            <Input value={v.companyName} onChange={(e) => set('companyName', e.target.value)} disabled={isLocked('companyName')} maxLength={200} />
+          </Field>
+          <Field label="Company name (Chinese)" locked={isLocked('companyNameChinese')} hint="As shown on your business licence, if applicable">
+            <Input value={v.companyNameChinese} onChange={(e) => set('companyNameChinese', e.target.value)} disabled={isLocked('companyNameChinese')} placeholder="例如：浙江某某机械有限公司" />
+          </Field>
+          <Field label="Business type" required locked={isLocked('supplierType')}>
+            <Select value={v.supplierType} onChange={(e) => set('supplierType', e.target.value)} options={toOptions(SUPPLIER_TYPES)} disabled={isLocked('supplierType')} />
+          </Field>
+          <Field label="Country" required>
+            <Select value={v.country} onChange={(e) => form.setValues((s) => ({ ...s, country: e.target.value, province: '' }))} options={COUNTRY_NAMES} />
+          </Field>
+          <Field label="Province / state">
+            <ProvinceField country={v.country} value={v.province} onChange={(val) => set('province', val)} />
+          </Field>
+          <Field label="City" required>
+            <Input value={v.city} onChange={(e) => set('city', e.target.value)} placeholder="e.g. Ningbo" />
+          </Field>
+          <Field label="Website" hint="Company website or online store">
+            <Input value={v.website} onChange={(e) => set('website', e.target.value)} placeholder="www.example.com" inputMode="url" />
+          </Field>
+          <Field label="Company address" required className="sm:col-span-2">
+            <Input value={v.address} onChange={(e) => set('address', e.target.value)} placeholder="Street, district, building" />
+          </Field>
+        </div>
+        {locked && (
+          <p className="mt-5 flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">
+            <Icon d={ICONS.lock} className="h-4 w-4" />
+            Your company is verified, so locked details can only be changed by our team. Contact us if they need updating.
+          </p>
+        )}
+      </Card>
+
+      <Card
+        title="Contact people"
+        subtitle="Who our sourcing team should talk to. The primary contact receives all requests."
+        actions={<Button variant="secondary" size="sm" icon="plus" onClick={() => set('contacts', [...v.contacts, { ...blankContact(), isPrimary: !v.contacts.length }])}>Add contact</Button>}
+      >
+        {v.contacts.length === 0 && <p className="text-sm text-gray-500">No contacts yet. Add at least one.</p>}
+        <div className="space-y-4">
+          {v.contacts.map((c, i) => (
+            <div key={c._id || `new-${i}`} className={cx('rounded-xl border p-4', c.isPrimary ? 'border-red-200 bg-red-50/40' : 'border-gray-200')}>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-gray-800">
+                  {c.name || `Contact ${i + 1}`}
+                  {c.isPrimary && <span className="ml-2 rounded bg-[#F41703] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">Primary</span>}
+                </p>
+                <div className="flex gap-1">
+                  {!c.isPrimary && <Button variant="ghost" size="sm" onClick={() => setPrimary('contacts', i)}>Make primary</Button>}
+                  {v.contacts.length > 1 && <Button variant="ghost" size="sm" icon="trash" onClick={() => removeItem('contacts', i)} aria-label={`Remove ${c.name || 'contact'}`} />}
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <Field label="Full name" required><Input value={c.name} onChange={(e) => updateList('contacts', i, { name: e.target.value })} /></Field>
+                <Field label="Job title"><Input value={c.designation} onChange={(e) => updateList('contacts', i, { designation: e.target.value })} placeholder="e.g. Sales Manager" /></Field>
+                <Field label="Email"><Input type="email" value={c.email} onChange={(e) => updateList('contacts', i, { email: e.target.value })} /></Field>
+                <Field label="Phone"><Input type="tel" value={c.phone} onChange={(e) => updateList('contacts', i, { phone: e.target.value })} placeholder="+86 ..." /></Field>
+                <Field label="WhatsApp"><Input type="tel" value={c.whatsapp} onChange={(e) => updateList('contacts', i, { whatsapp: e.target.value })} /></Field>
+                <Field label="WeChat ID"><Input value={c.wechatId} onChange={(e) => updateList('contacts', i, { wechatId: e.target.value })} /></Field>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card
+        title="Factory & other locations"
+        subtitle="Add your factory, warehouse or showroom if they differ from the company address."
+        actions={<Button variant="secondary" size="sm" icon="plus" onClick={() => set('addresses', [...v.addresses, { ...blankAddress(), isPrimary: !v.addresses.length }])}>Add location</Button>}
+      >
+        {v.addresses.length === 0 ? (
+          <p className="text-sm text-gray-500">No additional locations added.</p>
+        ) : (
+          <div className="space-y-4">
+            {v.addresses.map((a, i) => (
+              <div key={a._id || `new-${i}`} className="rounded-xl border border-gray-200 p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <p className="text-sm font-semibold text-gray-800">{ADDRESS_TYPES[a.type] || 'Location'}{a.label ? ` – ${a.label}` : ''}</p>
+                  <Button variant="ghost" size="sm" icon="trash" onClick={() => removeItem('addresses', i)} aria-label="Remove location" />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <Field label="Type"><Select value={a.type} onChange={(e) => updateList('addresses', i, { type: e.target.value })} options={toOptions(ADDRESS_TYPES)} /></Field>
+                  <Field label="Label"><Input value={a.label} onChange={(e) => updateList('addresses', i, { label: e.target.value })} placeholder="e.g. Plant 2" /></Field>
+                  <Field label="Country"><Select value={a.country} onChange={(e) => updateList('addresses', i, { country: e.target.value, province: '' })} options={COUNTRY_NAMES} /></Field>
+                  <Field label="Address" className="sm:col-span-2 lg:col-span-3"><Input value={a.address} onChange={(e) => updateList('addresses', i, { address: e.target.value })} /></Field>
+                  <Field label="Province / state"><ProvinceField country={a.country} value={a.province} onChange={(val) => updateList('addresses', i, { province: val })} /></Field>
+                  <Field label="City"><Input value={a.city} onChange={(e) => updateList('addresses', i, { city: e.target.value })} /></Field>
+                  <Field label="Postal code"><Input value={a.postalCode} onChange={(e) => updateList('addresses', i, { postalCode: e.target.value })} /></Field>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <SaveBar dirty={form.dirty} saving={saving} onSave={save} onReset={form.reset} />
+    </div>
+  )
+}
+
+const LOCKED_KEYS = ['companyName', 'companyNameChinese', 'supplierType']
+
+export default CompanySection

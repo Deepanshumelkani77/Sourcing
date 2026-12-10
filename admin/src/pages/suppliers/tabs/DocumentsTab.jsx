@@ -17,7 +17,8 @@ import {
   fmtFileSize,
   toInputDate,
   userName,
-  daysUntil
+  daysUntil,
+  PORTAL_SOURCE_LABEL
 } from '../../../utils/supplierConstants'
 import {
   Card,
@@ -358,7 +359,11 @@ const DocumentsTab = ({ supplier, perms, readOnly, onChanged }) => {
                       {d.reviewerNotes && <p className="mt-0.5 max-w-[200px] text-xs italic text-gray-500">“{d.reviewerNotes}”</p>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-500">
-                      <p className="text-gray-700">{userName(d.uploadedBy)}</p>
+                      {d.source === 'supplier_portal' ? (
+                        <p className="font-medium text-indigo-700">{PORTAL_SOURCE_LABEL}</p>
+                      ) : (
+                        <p className="text-gray-700">{userName(d.uploadedBy)}</p>
+                      )}
                       <p>{fmtDateTime(d.createdAt)}</p>
                     </td>
                     <td className="px-4 py-3 text-right">

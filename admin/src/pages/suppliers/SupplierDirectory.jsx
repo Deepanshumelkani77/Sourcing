@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthProvider'
 import { can } from '../../utils/permissions'
 import { apiError, exportSuppliersCsv, getAssignees, getSupplierFilters, listSuppliers } from '../../services/supplierApi'
-import { SUPPLIER_STATUS, SUPPLIER_STATUS_ORDER, SUPPLIER_TYPE_OPTIONS, SUPPLIER_TYPES, timeAgo, userName } from '../../utils/supplierConstants'
+import { PLAN_FILTER_OPTIONS, REGISTRATION_CHANNELS, SUBSCRIPTION_PLANS, SUPPLIER_STATUS, SUPPLIER_STATUS_ORDER, SUPPLIER_TYPE_OPTIONS, SUPPLIER_TYPES, effectivePlan, timeAgo, userName } from '../../utils/supplierConstants'
 import {
   Avatar,
   Button,
@@ -27,9 +27,10 @@ const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest first' },
   { value: 'name', label: 'Company name (A–Z)' },
   { value: 'rating', label: 'Highest rated' },
-  { value: 'code', label: 'Supplier ID' }
+  { value: 'code', label: 'Supplier ID' },
+  { value: 'plan', label: 'Plan (highest first)' }
 ]
-const FILTER_KEYS = ['search', 'status', 'type', 'category', 'province', 'assignedTo', 'archived', 'sort', 'page']
+const FILTER_KEYS = ['search', 'status', 'type', 'category', 'province', 'assignedTo', 'archived', 'channel', 'plan', 'sort', 'page']
 
 const SupplierDirectory = () => {
   const { user } = useAuth()
@@ -106,7 +107,7 @@ const SupplierDirectory = () => {
     }
   }
 
-  const activeFilterCount = ['type', 'category', 'province', 'assignedTo', 'archived'].filter((k) => filters[k]).length
+  const activeFilterCount = ['type', 'category', 'province', 'assignedTo', 'archived', 'channel', 'plan'].filter((k) => filters[k]).length
   const statusChips = [
     { value: '', label: 'All', count: statusCounts.all },
     ...SUPPLIER_STATUS_ORDER.map((s) => ({ value: s, label: SUPPLIER_STATUS[s].label, count: statusCounts[s] || 0 }))
@@ -140,7 +141,7 @@ const SupplierDirectory = () => {
           />
           <Select className="lg:w-52" value={filters.sort} onChange={(e) => setFilter({ sort: e.target.value === 'updated' ? '' : e.target.value })} options={SORT_OPTIONS} />
         </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
           <Select value={filters.type} onChange={(e) => setFilter({ type: e.target.value })} placeholder="All types" options={SUPPLIER_TYPE_OPTIONS} />
           <Select value={filters.category} onChange={(e) => setFilter({ category: e.target.value })} placeholder="All categories" options={options.categories} />
           <Select value={filters.province} onChange={(e) => setFilter({ province: e.target.value })} placeholder="All provinces" options={options.provinces} />
@@ -149,6 +150,8 @@ const SupplierDirectory = () => {
             <option value="unassigned">Unassigned</option>
             {assignees.map((a) => <option key={a._id} value={a._id}>{userName(a)}</option>)}
           </Select>
+          <Select value={filters.channel} onChange={(e) => setFilter({ channel: e.target.value })} placeholder="Any source" options={Object.entries(REGISTRATION_CHANNELS).map(([value, label]) => ({ value, label }))} />
+          <Select value={filters.plan} onChange={(e) => setFilter({ plan: e.target.value })} placeholder="Any plan" options={PLAN_FILTER_OPTIONS} />
           <Select value={filters.archived} onChange={(e) => setFilter({ archived: e.target.value })}>
             <option value="">Active records</option>
             <option value="only">Archived only</option>
@@ -198,6 +201,16 @@ const SupplierDirectory = () => {
                             {s.companyName}
                           </Link>
                           <p className="truncate text-xs text-gray-500">
+                            {s.registrationChannel === 'supplier_portal' && (
+                              <span title={`Self-registered on the website · profile ${s.portal?.profileCompletion ?? 0}% complete`} className="mr-1.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                                Portal
+                              </span>
+                            )}
+                            {effectivePlan(s) !== 'free' && (
+                              <span title="Subscription plan" className={`mr-1.5 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${SUBSCRIPTION_PLANS[effectivePlan(s)].badge}`}>
+                                {SUBSCRIPTION_PLANS[effectivePlan(s)].label}
+                              </span>
+                            )}
                             <span className="font-mono">{s.supplierCode}</span>
                             {s.companyNameChinese && <span> · {s.companyNameChinese}</span>}
                           </p>

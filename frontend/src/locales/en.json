@@ -9,7 +9,9 @@
     "login": "Login",
     "signup": "Sign Up",
     "products": "Products",
-    "reviews": "Reviews"
+    "reviews": "Reviews",
+    "forSuppliers": "For Suppliers",
+    "supplierPortal": "Supplier Portal"
   },
   "home": {
     "hero": {

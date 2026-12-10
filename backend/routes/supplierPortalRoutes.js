@@ -1,6 +1,7 @@
 const express = require("express");
 const multer = require("multer");
 const portal = require("../controllers/supplierPortalController");
+const plans = require("../controllers/supplierPortalPlanController");
 const { ALLOWED_DOCUMENT_TYPES } = require("../controllers/supplierRecordsController");
 const { protectSupplier, rateLimit } = require("../middleware/supplierAuthMiddleware");
 
@@ -30,7 +31,27 @@ const uploadSingle = (req, res, next) =>
     return res.status(400).json({ success: false, message });
   });
 
-/* ----- Public: registration & sign-in ----- */
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    if (IMAGE_TYPES.includes(file.mimetype)) return cb(null, true);
+    const err = new Error("Only JPG, PNG and WEBP images are allowed");
+    err.status = 400;
+    cb(err);
+  },
+});
+
+const uploadImage = (req, res, next) =>
+  imageUpload.single("image")(req, res, (err) => {
+    if (!err) return next();
+    const message = err.code === "LIMIT_FILE_SIZE" ? "Image is too large (maximum 5 MB)" : err.message;
+    return res.status(400).json({ success: false, message });
+  });
+
+/* ----- Public: plans, registration & sign-in ----- */
+router.get("/plans", plans.listPlans);
 router.post("/auth/send-otp", otpLimiter, portal.sendOtp);
 router.post("/auth/verify-otp", otpLimiter, portal.verifyOtp);
 router.post("/auth/signup", signupLimiter, portal.signup);
@@ -54,6 +75,22 @@ router.get("/products", portal.listProducts);
 router.post("/products", portal.createProduct);
 router.put("/products/:productId", portal.updateProduct);
 router.delete("/products/:productId", portal.deleteProduct);
+router.post("/products/bulk", plans.bulkCreateProducts);
+router.post("/products/:productId/images", uploadImage, plans.addProductImage);
+router.delete("/products/:productId/images/:imageId", plans.deleteProductImage);
+
+router.get("/subscription", plans.getSubscription);
+router.get("/subscription/quote", plans.quotePlan);
+router.post("/subscription/change", plans.changePlan);
+router.post("/subscription/resume", plans.resumePlan);
+router.post("/subscription/invoices/:invoiceId/cancel", plans.cancelInvoice);
+router.post("/subscription/invoices/:invoiceId/checkout", plans.checkoutInvoice);
+
+router.put("/branding", plans.updateBranding);
+router.post("/branding/:kind", uploadImage, plans.uploadBrandingImage);
+router.delete("/branding/:kind", plans.deleteBrandingImage);
+
+router.get("/analytics", plans.getAnalytics);
 
 router.get("/documents", portal.listDocuments);
 router.post("/documents", uploadSingle, portal.uploadDocument);

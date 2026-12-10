@@ -149,8 +149,81 @@ export const AUDIT_ACTIONS = {
   archived: { label: 'Archived', color: 'bg-gray-500' },
   restored: { label: 'Restored', color: 'bg-emerald-500' },
   deleted: { label: 'Deleted', color: 'bg-red-600' },
-  exported: { label: 'Exported', color: 'bg-slate-500' }
+  exported: { label: 'Exported', color: 'bg-slate-500' },
+  portal_registered: { label: 'Registered on website', color: 'bg-indigo-500' },
+  portal_linked: { label: 'Portal account linked', color: 'bg-indigo-500' },
+  submitted_for_review: { label: 'Submitted for review', color: 'bg-amber-500' },
+  portal_access_changed: { label: 'Portal access', color: 'bg-slate-500' },
+  portal_password_reset: { label: 'Portal password reset', color: 'bg-slate-400' },
+  subscription_requested: { label: 'Plan requested', color: 'bg-indigo-400' },
+  subscription_activated: { label: 'Plan activated', color: 'bg-indigo-600' },
+  subscription_changed: { label: 'Plan changed', color: 'bg-indigo-500' },
+  subscription_downgrade_scheduled: { label: 'Downgrade scheduled', color: 'bg-amber-500' },
+  subscription_resumed: { label: 'Plan resumed', color: 'bg-indigo-400' },
+  subscription_expired: { label: 'Plan ended', color: 'bg-gray-500' },
+  subscription_invoice_cancelled: { label: 'Invoice cancelled', color: 'bg-gray-400' },
+  branding_updated: { label: 'Branding updated', color: 'bg-purple-400' }
 }
+
+/* ---------- subscription plans (prices and features come from the API) ---------- */
+export const SUBSCRIPTION_PLANS = {
+  free: { label: 'Free', badge: 'bg-gray-100 text-gray-700' },
+  basic: { label: 'Basic', badge: 'bg-sky-100 text-sky-800' },
+  professional: { label: 'Professional', badge: 'bg-indigo-100 text-indigo-800' },
+  enterprise: { label: 'Enterprise', badge: 'bg-amber-100 text-amber-900' }
+}
+
+export const PLAN_FILTER_OPTIONS = [
+  { value: 'paid', label: 'Any paid plan' },
+  { value: 'free', label: 'Free plan' },
+  { value: 'basic', label: 'Basic' },
+  { value: 'professional', label: 'Professional' },
+  { value: 'enterprise', label: 'Enterprise' }
+]
+
+export const INVOICE_STATUS = {
+  pending: { label: 'Awaiting payment', badge: 'bg-amber-100 text-amber-800' },
+  paid: { label: 'Paid', badge: 'bg-emerald-100 text-emerald-700' },
+  cancelled: { label: 'Cancelled', badge: 'bg-gray-100 text-gray-500' }
+}
+
+export const INVOICE_KIND = { subscribe: 'New plan', upgrade: 'Upgrade', renewal: 'Renewal', admin: 'Set by team' }
+
+export const PAYMENT_METHODS = {
+  bank_transfer: 'Bank transfer',
+  upi: 'UPI',
+  card: 'Card',
+  cheque: 'Cheque',
+  cash: 'Cash',
+  online_gateway: 'Online payment',
+  waived: 'Complimentary (no charge)',
+  other: 'Other'
+}
+
+// The plan a supplier is on right now: a paid plan past its end date counts as Free
+export const effectivePlan = (supplier) => {
+  const sub = supplier?.subscription || {}
+  const paid = ['basic', 'professional', 'enterprise'].includes(sub.plan)
+  return paid && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > new Date() ? sub.plan : 'free'
+}
+
+export const fmtINR = (amount, currency = 'INR') => {
+  try {
+    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount || 0)
+  } catch {
+    return `${currency} ${Number(amount || 0).toLocaleString()}`
+  }
+}
+
+// Where a supplier record came from
+export const REGISTRATION_CHANNELS = {
+  supplier_portal: 'Self-registered (website)',
+  admin: 'Added by team',
+  portal_access: 'Has portal account'
+}
+
+// Label for records (products, documents) a supplier added through the website portal
+export const PORTAL_SOURCE_LABEL = 'Supplier (website portal)'
 
 export const SUPPLIER_TYPE_OPTIONS = toOptions(SUPPLIER_TYPES)
 export const LEAD_SOURCE_OPTIONS = toOptions(LEAD_SOURCES)

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useContext } from 'react'
 import { AppContext } from '../context/AppContext'
 import { AuthContext } from '../context/AuthProvider'
+import { useSupplierAuth } from '../context/SupplierAuthProvider'
 import { createPortal } from 'react-dom'
 import { getAllProducts } from '../services/productApi'
 import { useTranslation } from 'react-i18next'
@@ -46,6 +47,7 @@ const languageOptions = [
 const Navbar = () => {
   const { openSignup } = useContext(AppContext)
   const { user, logout } = useContext(AuthContext)
+  const { supplierAccount } = useSupplierAuth()
   const { t, i18n } = useTranslation()
   const location = useLocation()
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false)
@@ -558,6 +560,28 @@ const Navbar = () => {
                 )}
             </div>
 
+            {/* Supplier portal entry */}
+            {supplierAccount ? (
+              <Link
+                to="/supplier/portal"
+                className={`flex items-center gap-1 px-2 py-1 rounded-md border text-xs font-semibold whitespace-nowrap transition-colors duration-200 ${
+                  location.pathname.startsWith('/supplier') ? 'border-[#F41703] bg-red-50 text-[#F41703]' : 'border-gray-200 text-gray-700 hover:border-[#F41703] hover:text-[#F41703]'
+                }`}
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
+                </svg>
+                {t('nav.supplierPortal')}
+              </Link>
+            ) : (
+              <Link
+                to="/supplier"
+                className={`text-sm font-semibold transition-colors duration-200 whitespace-nowrap ${location.pathname.startsWith('/supplier') ? 'text-[#F41703]' : 'text-gray-600 hover:text-[#F41703]'}`}
+              >
+                {t('nav.forSuppliers')}
+              </Link>
+            )}
+
             {/* Sign In Button / User Icon */}
             {user ? (
               <div className="relative" ref={userTriggerRef}>
@@ -989,6 +1013,18 @@ const Navbar = () => {
               className={`block px-4 py-2 rounded-lg text-lg font-medium ${location.pathname === '/reviews' ? 'text-[#F41703] bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
             >
               {t('nav.reviews')}
+            </Link>
+            <Link
+              to={supplierAccount ? '/supplier/portal' : '/supplier'}
+              onClick={() => {
+                setShowMobileMenu(false)
+                setShowMobileProductsDropdown(false)
+                setMobileSelectedMainCategory(null)
+                setMobileSelectedCategory(null)
+              }}
+              className={`block px-4 py-2 rounded-lg text-lg font-medium ${location.pathname.startsWith('/supplier') ? 'text-[#F41703] bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
+            >
+              {supplierAccount ? t('nav.supplierPortal') : t('nav.forSuppliers')}
             </Link>
             {!user && (
               <button

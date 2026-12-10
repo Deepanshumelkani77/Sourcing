@@ -264,6 +264,9 @@ const Footer = () => {
             © {year} IndoChinaBridge. {t('footer.allRightsReserved')}
           </p>
           <div className="flex items-center gap-6 text-sm text-gray-500">
+            <Link to="/supplier" className="hover:text-white transition-colors duration-200">
+              {t('nav.forSuppliers')}
+            </Link>
             <Link to="/privacy-policy" className="hover:text-white transition-colors duration-200">
               {t('footer.privacyPolicy')}
             </Link>

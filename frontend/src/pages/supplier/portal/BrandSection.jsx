@@ -1,0 +1,236 @@
+import React, { useEffect, useRef, useState } from 'react'
+import {
+  apiError,
+  deleteSupplierBrandImage,
+  updateSupplierBranding,
+  uploadSupplierBrandImage
+} from '../../../services/supplierPortalApi'
+import { SUPPLIER_TYPES } from '../../../utils/supplierOptions'
+import { Button, Card, Field, ICONS, Icon, Input, LockedFeature, SaveBar, TagInput, Textarea, cx, toast, useForm } from './ui'
+
+const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp'
+const MAX_IMAGE = 5 * 1024 * 1024
+const DEFAULT_ACCENT = '#F41703'
+const ACCENTS = ['#F41703', '#1d3b5c', '#0f766e', '#7c3aed', '#b45309', '#111827']
+
+const toForm = (b = {}) => ({
+  tagline: b.tagline || '',
+  about: b.about || '',
+  videoUrl: b.videoUrl || '',
+  accentColor: b.accentColor || '',
+  highlights: b.highlights || []
+})
+
+const ImageUploader = ({ kind, label, hint, image, onChange, aspect = 'h-28 w-28', rounded = 'rounded-2xl' }) => {
+  const ref = useRef(null)
+  const [busy, setBusy] = useState(false)
+
+  const upload = async (file) => {
+    if (!file) return
+    if (!IMAGE_ACCEPT.split(',').includes(file.type)) return toast('Only JPG, PNG and WEBP images are allowed', 'error')
+    if (file.size > MAX_IMAGE) return toast('Image is too large (maximum 5 MB)', 'error')
+    setBusy(true)
+    try {
+      const res = await uploadSupplierBrandImage(kind, file)
+      onChange(res.data.branding)
+      toast(res.message || `${label} updated`)
+    } catch (err) {
+      toast(apiError(err, 'Upload failed'), 'error')
+    } finally {
+      setBusy(false)
+      if (ref.current) ref.current.value = ''
+    }
+  }
+
+  const remove = async () => {
+    setBusy(true)
+    try {
+      const res = await deleteSupplierBrandImage(kind)
+      onChange(res.data.branding)
+      toast(`${label} removed`)
+    } catch (err) {
+      toast(apiError(err), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div className={cx('flex flex-shrink-0 items-center justify-center overflow-hidden border border-gray-200 bg-gray-50', aspect, rounded)}>
+        {image?.url ? <img src={image.url} alt={label} className="h-full w-full object-cover" /> : <Icon d={ICONS.image} className="h-8 w-8 text-gray-300" />}
+      </div>
+      <div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" icon="upload" loading={busy} onClick={() => ref.current?.click()}>{image?.url ? 'Replace' : 'Upload'}</Button>
+          {image?.url && <Button size="sm" variant="ghost" icon="trash" disabled={busy} onClick={remove}>Remove</Button>}
+        </div>
+        <p className="mt-2 text-xs text-gray-400">{hint}</p>
+        <input ref={ref} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={(e) => upload(e.target.files?.[0])} aria-label={`Upload ${label}`} />
+      </div>
+    </div>
+  )
+}
+
+const StorefrontPreview = ({ supplier, branding, values, verifiedBadge, features }) => {
+  const accent = (features.customStorefront && values.accentColor) || DEFAULT_ACCENT
+  const highlights = features.customStorefront ? values.highlights : []
+  return (
+    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+      <div className="relative h-28 bg-gradient-to-r from-gray-800 to-gray-600" style={!branding.banner?.url ? { background: `linear-gradient(120deg, ${accent}, #1f2937)` } : undefined}>
+        {features.brandPresentation && branding.banner?.url && <img src={branding.banner.url} alt="" className="h-full w-full object-cover" />}
+      </div>
+      <div className="px-5 pb-5">
+        <div className="-mt-8 flex items-end gap-3">
+          <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border-4 border-white bg-white text-xl font-bold text-white shadow" style={{ backgroundColor: branding.logo?.url ? '#fff' : accent }}>
+            {features.companyLogo && branding.logo?.url ? <img src={branding.logo.url} alt="" className="h-full w-full object-cover" /> : (supplier.companyName || '?').charAt(0).toUpperCase()}
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <h4 className="font-bold text-gray-900">{supplier.companyName}</h4>
+          {verifiedBadge && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <Icon d={ICONS.shield} className="h-3 w-3" strokeWidth={2.2} /> Verified supplier
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-gray-500">{SUPPLIER_TYPES[supplier.supplierType] || 'Supplier'}{supplier.city || supplier.country ? ` · ${[supplier.city, supplier.country].filter(Boolean).join(', ')}` : ''}</p>
+        {features.brandPresentation && values.tagline && <p className="mt-3 text-sm font-medium" style={{ color: accent }}>{values.tagline}</p>}
+        {features.brandPresentation && values.about && <p className="mt-2 line-clamp-4 text-xs leading-relaxed text-gray-600">{values.about}</p>}
+        {highlights.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {highlights.map((h) => (
+              <li key={h} className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white" style={{ backgroundColor: accent }}>{h}</li>
+            ))}
+          </ul>
+        )}
+        {(supplier.capabilities?.categories || []).length > 0 && (
+          <p className="mt-3 text-xs text-gray-500"><span className="font-semibold text-gray-700">Categories:</span> {supplier.capabilities.categories.slice(0, 4).join(', ')}</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const BrandSection = ({ profile, onProfileChange, onDirtyChange, goTo }) => {
+  const { supplier, subscription } = profile
+  const { features, limits } = subscription
+  const [branding, setBranding] = useState(supplier.branding || {})
+  const form = useForm(toForm(supplier.branding))
+  const { values, set, dirty, reset, commit } = form
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])
+
+  const upgrade = () => goTo('subscription')
+
+  const applyBranding = (b) => {
+    setBranding(b)
+    onProfileChange({ supplier: { ...supplier, branding: b } })
+  }
+
+  const save = async () => {
+    if (values.videoUrl && !/^https?:\/\//i.test(values.videoUrl)) return toast('Video link must start with https://', 'error')
+    setSaving(true)
+    try {
+      const res = await updateSupplierBranding(values)
+      commit(toForm(res.data.branding))
+      applyBranding(res.data.branding)
+      toast('Brand details saved')
+    } catch (err) {
+      toast(apiError(err, 'Could not save your brand details'), 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+      <div className="space-y-6">
+        <Card title="Company logo" subtitle="Shown on your company profile and next to your products.">
+          {features.companyLogo ? (
+            <ImageUploader kind="logo" label="Logo" image={branding.logo} onChange={applyBranding} hint="Square image, at least 256 × 256 px · JPG, PNG or WEBP · up to 5 MB" />
+          ) : (
+            <LockedFeature compact title="Add your company logo" message="Build trust with buyers by showing your brand." plan="Basic" onUpgrade={upgrade} />
+          )}
+        </Card>
+
+        <Card title="Brand presentation" subtitle="An enhanced company profile with your banner, tagline and story.">
+          {features.brandPresentation ? (
+            <div className="space-y-5">
+              <Field label="Cover banner">
+                <ImageUploader kind="banner" label="Banner" image={branding.banner} onChange={applyBranding} aspect="h-24 w-full sm:w-64" rounded="rounded-xl" hint="Wide image, 1600 × 530 px recommended · up to 5 MB" />
+              </Field>
+              <Field label="Tagline" hint={`${values.tagline.length}/140`}>
+                <Input value={values.tagline} onChange={(e) => set('tagline', e.target.value)} maxLength={140} placeholder="e.g. Precision filling machines, exported to 40+ countries" />
+              </Field>
+              <Field label="Company story" hint="What you make, who you serve and what makes you different">
+                <Textarea rows={6} value={values.about} onChange={(e) => set('about', e.target.value)} maxLength={3000} placeholder="Founded in 2008, we design and manufacture..." />
+              </Field>
+            </div>
+          ) : (
+            <LockedFeature title="Stand out with an enhanced company profile" message="Add a cover banner, tagline and company story to present your brand to buyers." plan="Professional" onUpgrade={upgrade} />
+          )}
+        </Card>
+
+        <Card title="Promotional media" subtitle="Brochures and a company or product video.">
+          {features.promotionalMedia ? (
+            <div className="space-y-4">
+              <Field label="Video link" hint="YouTube, Vimeo or another public link">
+                <Input type="url" value={values.videoUrl} onChange={(e) => set('videoUrl', e.target.value)} placeholder="https://www.youtube.com/watch?v=..." />
+              </Field>
+              <div className="flex flex-col gap-3 rounded-xl bg-gray-50 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-gray-600">Upload product brochures as <b>Product catalogue</b> documents (up to {limits.brochures}).</p>
+                <Button size="sm" variant="secondary" icon="upload" onClick={() => goTo('documents')}>Upload brochure</Button>
+              </div>
+            </div>
+          ) : (
+            <LockedFeature compact title="Brochures and promotional video" message="Share product brochures and a company video with buyers." plan="Professional" onUpgrade={upgrade} />
+          )}
+        </Card>
+
+        <Card title="Storefront customization" subtitle="A premium storefront in your brand colours with key selling points.">
+          {features.customStorefront ? (
+            <div className="space-y-5">
+              <Field label="Brand colour">
+                <div className="flex flex-wrap items-center gap-2">
+                  {ACCENTS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => set('accentColor', c)}
+                      aria-label={`Use colour ${c}`}
+                      aria-pressed={values.accentColor === c}
+                      className={cx('h-8 w-8 rounded-full ring-2 ring-offset-2 transition', values.accentColor === c ? 'ring-gray-900' : 'ring-transparent')}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                  <label className="ml-1 flex items-center gap-2 text-xs text-gray-500">
+                    Custom
+                    <input type="color" value={values.accentColor || DEFAULT_ACCENT} onChange={(e) => set('accentColor', e.target.value)} className="h-8 w-10 cursor-pointer rounded border border-gray-200" />
+                  </label>
+                  {values.accentColor && <button type="button" onClick={() => set('accentColor', '')} className="text-xs font-medium text-gray-500 hover:text-[#F41703]">Reset</button>}
+                </div>
+              </Field>
+              <Field label="Key highlights" hint={`Up to ${limits.highlights}, e.g. "ISO 9001 certified", "20+ years exporting"`}>
+                <TagInput value={values.highlights} onChange={(v) => set('highlights', v)} max={limits.highlights} placeholder="Type a highlight and press Enter" />
+              </Field>
+            </div>
+          ) : (
+            <LockedFeature compact title="Premium customized storefront" message="Brand colours and highlighted selling points on your storefront." plan="Enterprise" onUpgrade={upgrade} />
+          )}
+        </Card>
+
+        <SaveBar dirty={dirty} saving={saving} onSave={save} onReset={reset} />
+      </div>
+
+      <div className="xl:sticky xl:top-24 xl:self-start">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">Storefront preview</p>
+        <StorefrontPreview supplier={supplier} branding={branding} values={values} verifiedBadge={subscription.verifiedBadge} features={features} />
+        <p className="mt-2 text-xs text-gray-400">How your company is presented to buyers on IndoChinaBridge.</p>
+      </div>
+    </div>
+  )
+}
+
+export default BrandSection

@@ -258,3 +258,6 @@ app.listen(PORT, () => {
     `Server running on http://localhost:${PORT}`
   );
 });
+
+// Ends supplier subscription plans whose billing period is over (hourly)
+require("./services/supplierSubscriptionService").startSubscriptionScheduler();

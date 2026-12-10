@@ -1,0 +1,395 @@
+import React, { useCallback, useEffect, useState } from 'react'
+import {
+  apiError,
+  cancelSupplierInvoice,
+  changeSupplierPlan,
+  checkoutSupplierInvoice,
+  getSupplierSubscription,
+  quoteSupplierPlan,
+  resumeSupplierPlan
+} from '../../../services/supplierPortalApi'
+import { fmtDate } from '../../../utils/supplierOptions'
+import { INVOICE_KIND, INVOICE_STATUS, PAYMENT_METHOD, formatMoney } from '../../../utils/supplierPlans'
+import PlanTable from '../../../components/supplier/PlanTable'
+import { Badge, Button, Card, ConfirmDialog, ErrorBanner, ICONS, Icon, Modal, PlanBadge, Spinner, UsageMeter, cx, toast } from './ui'
+
+const ACTION_TITLE = {
+  subscribe: 'Subscribe',
+  upgrade: 'Upgrade plan',
+  renewal: 'Renew plan',
+  downgrade: 'Change plan at renewal',
+  downgrade_free: 'Move to the Free plan',
+  resume: 'Keep current plan'
+}
+
+const SubscriptionSection = ({ reload }) => {
+  const [info, setInfo] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const [quote, setQuote] = useState(null)
+  const [quoting, setQuoting] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    setError('')
+    try {
+      const res = await getSupplierSubscription()
+      setInfo(res.data)
+    } catch (err) {
+      setError(apiError(err, 'Could not load your subscription'))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const refresh = async () => {
+    await load()
+    reload()
+  }
+
+  const choose = async (planKey) => {
+    setQuoting(planKey)
+    try {
+      const res = await quoteSupplierPlan(planKey)
+      setQuote(res.data)
+    } catch (err) {
+      toast(apiError(err, 'Could not prepare this plan change'), 'error')
+    } finally {
+      setQuoting('')
+    }
+  }
+
+  const confirmChange = async () => {
+    setConfirming(true)
+    try {
+      const res = await changeSupplierPlan(quote.plan)
+      toast(res.message || 'Plan updated')
+      setQuote(null)
+      await refresh()
+    } catch (err) {
+      toast(apiError(err, 'Could not change your plan'), 'error')
+    } finally {
+      setConfirming(false)
+    }
+  }
+
+  const resume = async () => {
+    setBusy(true)
+    try {
+      const res = await resumeSupplierPlan()
+      toast(res.message || 'Your plan will continue')
+      await refresh()
+    } catch (err) {
+      toast(apiError(err), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const cancelInvoice = async () => {
+    setBusy(true)
+    try {
+      await cancelSupplierInvoice(info.subscription.pendingInvoice._id)
+      toast('Plan request cancelled')
+      setCancelling(false)
+      await refresh()
+    } catch (err) {
+      toast(apiError(err), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pay = async () => {
+    setBusy(true)
+    try {
+      const res = await checkoutSupplierInvoice(info.subscription.pendingInvoice._id)
+      if (res.data?.url) window.location.assign(res.data.url)
+    } catch (err) {
+      toast(apiError(err, 'Online payment is not available right now'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (loading) return <div className="flex h-64 items-center justify-center"><Spinner /></div>
+  if (!info) return <ErrorBanner message={error || 'Could not load your subscription'} onRetry={load} />
+
+  const { subscription: sub, plans, invoices, usage, support, accountManager, nextReviewAt, paymentsEnabled } = info
+  const pending = sub.pendingInvoice
+  const paid = sub.plan !== 'free'
+
+  const actionFor = (p) => {
+    if (pending?.plan === p.key) return <Button className="w-full sm:w-auto" variant="secondary" disabled>Awaiting payment</Button>
+    if (p.key === sub.plan) {
+      if (paid && (sub.cancelAtPeriodEnd || sub.scheduledPlan)) return <Button className="w-full sm:w-auto" loading={busy} onClick={resume}>Keep this plan</Button>
+      if (paid && sub.canRenew) return <Button className="w-full sm:w-auto" icon="refresh" loading={quoting === p.key} onClick={() => choose(p.key)}>Renew plan</Button>
+      return <Button className="w-full sm:w-auto" variant="secondary" icon="check" disabled>Your current plan</Button>
+    }
+    if (sub.scheduledPlan === p.key || (p.key === 'free' && sub.cancelAtPeriodEnd && !sub.scheduledPlan)) {
+      return <Button className="w-full sm:w-auto" variant="secondary" disabled>Starts {fmtDate(sub.currentPeriodEnd)}</Button>
+    }
+    const up = p.rank > sub.rank
+    return (
+      <Button className="w-full sm:w-auto" variant={up ? 'primary' : 'secondary'} icon={up ? 'star' : undefined} loading={quoting === p.key} onClick={() => choose(p.key)}>
+        {up ? (sub.plan === 'free' ? `Choose ${p.shortName}` : `Upgrade to ${p.shortName}`) : `Switch to ${p.shortName}`}
+      </Button>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Current plan */}
+      <Card>
+        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Your plan</p>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <PlanBadge plan={sub.plan} name={sub.planName} className="px-3 py-1 text-sm" />
+              <span className="text-lg font-bold text-gray-900">
+                {formatMoney(sub.price, sub.currency)}<span className="text-sm font-medium text-gray-500"> / month</span>
+              </span>
+            </div>
+
+            {paid ? (
+              <p className="mt-3 text-sm text-gray-600">
+                Active until <b className="text-gray-900">{fmtDate(sub.currentPeriodEnd)}</b>
+                {sub.daysLeft !== null && <> · {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left</>}
+                {sub.lastPaymentAt && <> · last payment {fmtDate(sub.lastPaymentAt)}</>}
+              </p>
+            ) : sub.status !== 'active' && sub.lastPaidPlanName ? (
+              <p className="mt-3 text-sm text-gray-600">
+                Your {sub.lastPaidPlanName} {sub.status === 'cancelled' ? 'was cancelled' : 'expired'}{sub.endedAt ? ` on ${fmtDate(sub.endedAt)}` : ''}. You're on the Free plan with its limits.
+              </p>
+            ) : (
+              <p className="mt-3 text-sm text-gray-600">A basic presence on IndoChinaBridge. Upgrade to list more products and unlock brand and analytics features.</p>
+            )}
+
+            {paid && (sub.cancelAtPeriodEnd || sub.scheduledPlan) && (
+              <div className="mt-4 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-amber-800">
+                  Your {sub.planName} ends on <b>{fmtDate(sub.currentPeriodEnd)}</b>.{' '}
+                  {sub.scheduledPlan ? `You'll then be invoiced for the ${sub.scheduledPlanName}.` : 'Your account then moves to the Free plan.'}
+                </p>
+                <Button size="sm" variant="secondary" loading={busy} onClick={resume}>Keep {sub.planName}</Button>
+              </div>
+            )}
+            {paid && sub.canRenew && !sub.cancelAtPeriodEnd && !sub.scheduledPlan && !pending && (
+              <div className="mt-4 flex flex-col gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-sky-800">Your plan is due for renewal. Renew now to keep your features without interruption.</p>
+                <Button size="sm" icon="refresh" loading={quoting === sub.plan} onClick={() => choose(sub.plan)}>Renew now</Button>
+              </div>
+            )}
+
+            <div className="mt-6 grid gap-5 sm:grid-cols-2">
+              <UsageMeter
+                label="Product listings"
+                used={usage.listed}
+                limit={usage.limit}
+                hint={usage.listed > usage.limit ? 'Above your plan limit: existing products stay listed, new ones need an upgrade.' : undefined}
+              />
+              {usage.featuredLimit > 0 && <UsageMeter label="Featured products" used={usage.featured} limit={usage.featuredLimit} />}
+              {usage.brochureLimit > 0 && <UsageMeter label="Brochures" used={usage.brochures} limit={usage.brochureLimit} />}
+              {usage.imagesPerProduct > 0 && (
+                <div className="text-sm">
+                  <p className="font-medium text-gray-700">Product images</p>
+                  <p className="mt-1 text-gray-500">Up to <b className="text-gray-900">{usage.imagesPerProduct}</b> per product</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl bg-gray-50 p-4 text-sm">
+            <div className="flex items-start gap-3">
+              <Icon d={ICONS.mail} className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-400" />
+              <div>
+                <p className="font-semibold text-gray-900">Support</p>
+                <p className="text-gray-600">{support.label}</p>
+              </div>
+            </div>
+            {accountManager && (
+              <div className="flex items-start gap-3">
+                <Icon d={ICONS.user} className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-400" />
+                <div>
+                  <p className="font-semibold text-gray-900">Account manager</p>
+                  {accountManager.pending ? (
+                    <p className="text-gray-600">We're assigning your dedicated account manager. They'll contact you shortly.</p>
+                  ) : (
+                    <>
+                      <p className="text-gray-700">{accountManager.name}</p>
+                      {accountManager.email && <a href={`mailto:${accountManager.email}`} className="font-medium text-[#F41703] hover:underline">{accountManager.email}</a>}
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            {nextReviewAt && (
+              <div className="flex items-start gap-3">
+                <Icon d={ICONS.chart} className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-400" />
+                <div>
+                  <p className="font-semibold text-gray-900">Next performance review</p>
+                  <p className="text-gray-600">{fmtDate(nextReviewAt)}</p>
+                </div>
+              </div>
+            )}
+            <div className="flex items-start gap-3">
+              <Icon d={ICONS.info} className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-400" />
+              <p className="text-gray-600">
+                Questions about billing? <a href="mailto:info@indochinabridge.com" className="font-medium text-[#F41703] hover:underline">info@indochinabridge.com</a>
+              </p>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Pending invoice */}
+      {pending && (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5 shadow-sm sm:p-6">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-start gap-4">
+              <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-white text-amber-600 shadow-sm ring-1 ring-amber-200">
+                <Icon d={ICONS.card} className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="font-semibold text-gray-900">
+                  {pending.planName} · invoice <span className="font-mono">{pending.invoiceNumber}</span>
+                </p>
+                <p className="mt-0.5 text-sm text-gray-700">
+                  <b>{formatMoney(pending.amount, pending.currency)}</b> due by {fmtDate(pending.dueDate)}
+                </p>
+                <p className="mt-1 text-sm text-gray-600">
+                  {paymentsEnabled
+                    ? 'Pay online to activate your plan straight away.'
+                    : 'Our team will contact you with payment details. Your plan starts as soon as the payment is confirmed.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-shrink-0 gap-2">
+              <Button variant="secondary" onClick={() => setCancelling(true)} disabled={busy}>Cancel request</Button>
+              {paymentsEnabled && <Button icon="card" loading={busy} onClick={pay}>Pay now</Button>}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Plans */}
+      <Card>
+        <PlanTable
+          plans={plans}
+          currentPlan={sub.plan}
+          renderAction={actionFor}
+          subtitle="Prices are per month. Upgrades start once payment is confirmed; downgrades take effect when your current billing period ends."
+        />
+      </Card>
+
+      {/* Billing history */}
+      <Card title="Billing history" subtitle="Plan invoices and payments" bodyClassName="p-0">
+        {invoices.length === 0 ? (
+          <p className="px-6 py-10 text-center text-sm text-gray-500">No invoices yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                <tr>
+                  <th className="px-6 py-3">Invoice</th>
+                  <th className="px-4 py-3">Plan</th>
+                  <th className="px-4 py-3">Amount</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-6 py-3">Period / payment</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {invoices.map((i) => {
+                  const st = INVOICE_STATUS[i.status] || INVOICE_STATUS.pending
+                  return (
+                    <tr key={i._id} className="align-top">
+                      <td className="px-6 py-3.5">
+                        <p className="font-mono font-medium text-gray-900">{i.invoiceNumber}</p>
+                        <p className="text-xs text-gray-500">{fmtDate(i.createdAt)} · {INVOICE_KIND[i.kind] || 'Plan'}</p>
+                      </td>
+                      <td className="px-4 py-3.5 text-gray-700">{i.planName}{i.months > 1 ? ` · ${i.months} months` : ''}</td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <p className="font-semibold text-gray-900">{formatMoney(i.amount, i.currency)}</p>
+                        {i.credit > 0 && <p className="text-xs text-emerald-600">{formatMoney(i.credit, i.currency)} credit</p>}
+                      </td>
+                      <td className="px-4 py-3.5"><Badge className={st.badge}>{st.label}</Badge></td>
+                      <td className="px-6 py-3.5 text-gray-600">
+                        {i.status === 'paid' ? (
+                          <>
+                            <p>{fmtDate(i.periodStart)} – {fmtDate(i.periodEnd)}</p>
+                            <p className="text-xs text-gray-400">Paid {fmtDate(i.paidAt)}{i.paymentMethod ? ` · ${PAYMENT_METHOD[i.paymentMethod] || i.paymentMethod}` : ''}</p>
+                          </>
+                        ) : i.status === 'pending' ? (
+                          <p>Due {fmtDate(i.dueDate)}</p>
+                        ) : (
+                          <p className="text-gray-400">Cancelled {fmtDate(i.cancelledAt)}</p>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {/* Confirm plan change */}
+      <Modal
+        open={!!quote}
+        size="sm"
+        title={quote ? ACTION_TITLE[quote.action] || 'Change plan' : ''}
+        onClose={() => !confirming && setQuote(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setQuote(null)} disabled={confirming}>Back</Button>
+            <Button icon="check" loading={confirming} onClick={confirmChange}>
+              {quote && ['subscribe', 'upgrade', 'renewal'].includes(quote.action) ? 'Confirm and get invoice' : 'Confirm'}
+            </Button>
+          </>
+        }
+      >
+        {quote && (
+          <div className="space-y-4 text-sm">
+            <div className="flex items-center gap-2">
+              <PlanBadge plan={quote.plan} name={quote.planName} />
+            </div>
+            <p className="text-gray-600">{quote.message}</p>
+            {['subscribe', 'upgrade', 'renewal', 'downgrade'].includes(quote.action) && (
+              <dl className="space-y-2 rounded-xl bg-gray-50 p-4">
+                <div className="flex justify-between"><dt className="text-gray-500">{quote.planName} · 1 month</dt><dd className="font-medium text-gray-900">{formatMoney(quote.listPrice, quote.currency)}</dd></div>
+                {quote.credit > 0 && (
+                  <div className="flex justify-between text-emerald-700"><dt>Credit for unused time</dt><dd>− {formatMoney(quote.credit, quote.currency)}</dd></div>
+                )}
+                <div className="flex justify-between border-t border-gray-200 pt-2 text-base">
+                  <dt className="font-semibold text-gray-900">{quote.action === 'downgrade' ? 'Invoiced at renewal' : 'Total due'}</dt>
+                  <dd className="font-bold text-gray-900">{formatMoney(quote.amount, quote.currency)}</dd>
+                </div>
+              </dl>
+            )}
+            {pending && ['subscribe', 'upgrade', 'renewal', 'downgrade', 'downgrade_free'].includes(quote.action) && (
+              <p className={cx('rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800')}>This replaces your pending request for the {pending.planName} (invoice {pending.invoiceNumber}).</p>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={cancelling}
+        title="Cancel plan request"
+        confirmLabel="Cancel request"
+        busy={busy}
+        onConfirm={cancelInvoice}
+        onClose={() => setCancelling(false)}
+        message={<p>Cancel invoice <b>{pending?.invoiceNumber}</b> for the {pending?.planName}? You can choose a plan again at any time.</p>}
+      />
+    </div>
+  )
+}
+
+export default SubscriptionSection

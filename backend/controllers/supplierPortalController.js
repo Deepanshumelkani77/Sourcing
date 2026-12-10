@@ -27,6 +27,8 @@ const {
   sendSupplierWelcomeEmail,
 } = require("../services/emailService");
 const { TOKEN_TYPE } = require("../middleware/supplierAuthMiddleware");
+const { resolveSubscription, requiredPlanFor, getPlan } = require("../utils/supplierPlans");
+const SupplierSubscriptionInvoice = require("../models/SupplierSubscriptionInvoice");
 
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RX = /^\+?[0-9]{7,15}$/;
@@ -88,6 +90,54 @@ const accountView = (a) => ({
   role: "supplier",
 });
 
+const brandingView = (b = {}) => ({
+  logo: b.logo?.url ? { url: b.logo.url } : null,
+  banner: b.banner?.url ? { url: b.banner.url } : null,
+  tagline: b.tagline || "",
+  about: b.about || "",
+  videoUrl: b.videoUrl || "",
+  accentColor: b.accentColor || "",
+  highlights: b.highlights || [],
+});
+
+// Plan details the portal needs on every page: what the supplier is on, what it allows,
+// and any invoice waiting for payment.
+const subscriptionSummary = async (supplier) => {
+  const sub = resolveSubscription(supplier);
+  const pending = supplier.subscription?.pendingInvoice
+    ? await SupplierSubscriptionInvoice.findOne({ _id: supplier.subscription.pendingInvoice, status: "pending" })
+        .select("invoiceNumber plan planName amount currency dueDate createdAt kind")
+        .lean()
+    : null;
+  return {
+    ...sub,
+    scheduledPlanName: sub.scheduledPlan ? getPlan(sub.scheduledPlan).name : null,
+    lastPaidPlanName: sub.lastPaidPlan ? getPlan(sub.lastPaidPlan).name : null,
+    pendingInvoice: pending,
+    // The verification badge is shown to buyers only on plans that include it
+    verifiedBadge: supplier.status === "verified" && sub.features.verificationBadge,
+  };
+};
+
+// Turns a missing plan feature into a clear "upgrade" error
+const PLAN_FEATURE_LABELS = {
+  companyLogo: "A company logo",
+  productImages: "Product images",
+  productSpecifications: "Product specifications",
+  brandPresentation: "Enhanced brand presentation",
+  featuredPlacement: "Featured product placement",
+  promotionalMedia: "Product brochures and promotional media",
+  customStorefront: "A customized storefront",
+  bulkUpload: "Bulk product upload",
+  categoryInsights: "Category visibility insights",
+};
+const requireFeature = (supplier, feature) => {
+  const sub = resolveSubscription(supplier);
+  if (sub.features[feature]) return sub;
+  const plan = requiredPlanFor(feature);
+  throw new HttpError(403, `${PLAN_FEATURE_LABELS[feature] || "This feature"} is available on the ${plan.name} and above. Upgrade your plan to use it.`);
+};
+
 // The supplier only ever sees their own business data – never internal notes,
 // tags, owner assignment, lead source, ratings or verification check notes.
 const supplierView = (s) => ({
@@ -110,6 +160,7 @@ const supplierView = (s) => ({
   statusChangedAt: s.statusChangedAt,
   verifiedAt: s.status === "verified" ? s.verification?.verifiedAt : undefined,
   registrationChannel: s.registrationChannel,
+  branding: brandingView(s.branding),
   portal: {
     registeredAt: s.portal?.registeredAt,
     submittedForReviewAt: s.portal?.submittedForReviewAt,
@@ -468,6 +519,7 @@ exports.getProfile = handle(async (req, res) => {
       account: accountView(req.supplierAccount),
       completion,
       counts: { products, documents, pendingDocuments },
+      subscription: await subscriptionSummary(supplier),
       locked: supplier.status === "verified" ? { fields: LOCKED_WHEN_VERIFIED, business: LOCKED_BUSINESS_WHEN_VERIFIED } : null,
     },
   });
@@ -564,7 +616,7 @@ exports.submitForReview = handle(async (req, res) => {
 
 const PRODUCT_FIELDS = [
   "productName", "category", "specifications", "moq", "moqUnit", "monthlyCapacity",
-  "leadTimeDays", "indicativePrice", "currency", "customization", "notes",
+  "leadTimeDays", "indicativePrice", "currency", "customization", "notes", "isFeatured",
 ];
 const PRODUCT_NUMBERS = ["moq", "leadTimeDays", "indicativePrice"];
 
@@ -575,12 +627,16 @@ const productInput = (body) => {
   });
   if ("productName" in data) data.productName = String(data.productName || "").trim();
   if ("customization" in data) data.customization = data.customization === true || data.customization === "true";
+  if ("isFeatured" in data) data.isFeatured = data.isFeatured === true || data.isFeatured === "true";
   return data;
 };
 
 // Products the team added stay visible to the supplier but read-only, without internal notes
-const productView = (p) => {
+const productView = (p, sub) => {
   const o = toPlain(p);
+  o.images = (o.images || []).map((i) => ({ _id: i._id, url: i.url }));
+  // Featured only counts while the plan includes featured placement
+  o.isFeatured = !!o.isFeatured && (!sub || !!sub.features.featuredPlacement);
   const own = o.source === "supplier_portal";
   delete o.isPreferred;
   delete o.createdBy;
@@ -611,17 +667,62 @@ const syncCategory = async (supplier, category) => {
   }
 };
 
+// Products the supplier listed themselves; the team's own records don't use up plan slots
+const ownProductCount = (supplierId) => SupplierProduct.countDocuments({ supplier: supplierId, source: "supplier_portal" });
+
+const productUsage = async (supplier, sub = resolveSubscription(supplier)) => {
+  const [listed, featured] = await Promise.all([
+    ownProductCount(supplier._id),
+    SupplierProduct.countDocuments({ supplier: supplier._id, source: "supplier_portal", isFeatured: true }),
+  ]);
+  return {
+    listed,
+    limit: Math.min(sub.limits.products, MAX_PRODUCTS),
+    featured: sub.features.featuredPlacement ? featured : 0,
+    featuredLimit: sub.limits.featuredProducts,
+    imagesPerProduct: sub.limits.imagesPerProduct,
+  };
+};
+
+// Plan checks shared by create and update
+const checkProductEntitlements = async (req, data, existing) => {
+  const sub = resolveSubscription(req.supplier);
+  const specs = String(data.specifications ?? "").trim();
+  if ("specifications" in data && specs && specs !== String(existing?.specifications || "").trim()) {
+    requireFeature(req.supplier, "productSpecifications");
+  }
+  if (data.isFeatured && !existing?.isFeatured) {
+    requireFeature(req.supplier, "featuredPlacement");
+    const featured = await SupplierProduct.countDocuments({ supplier: req.supplier._id, source: "supplier_portal", isFeatured: true });
+    if (featured >= sub.limits.featuredProducts) {
+      throw new HttpError(400, `Your ${sub.planName} allows ${sub.limits.featuredProducts} featured product${sub.limits.featuredProducts === 1 ? "" : "s"}. Remove the featured mark from another product first.`);
+    }
+  }
+  return sub;
+};
+
 exports.listProducts = handle(async (req, res) => {
-  const items = await SupplierProduct.find({ supplier: req.supplier._id }).sort({ createdAt: -1 });
-  res.json({ success: true, data: items.map(productView) });
+  const sub = resolveSubscription(req.supplier);
+  const items = await SupplierProduct.find({ supplier: req.supplier._id }).sort({ isFeatured: -1, createdAt: -1 });
+  res.json({ success: true, data: items.map((p) => productView(p, sub)), usage: await productUsage(req.supplier, sub) });
 });
 
 exports.createProduct = handle(async (req, res) => {
-  const count = await SupplierProduct.countDocuments({ supplier: req.supplier._id });
-  if (count >= MAX_PRODUCTS) throw new HttpError(400, `You can list up to ${MAX_PRODUCTS} products. Contact us to add more.`);
+  const sub = resolveSubscription(req.supplier);
+  const limit = Math.min(sub.limits.products, MAX_PRODUCTS);
+  const count = await ownProductCount(req.supplier._id);
+  if (count >= limit) {
+    throw new HttpError(
+      403,
+      sub.plan === "enterprise"
+        ? `You have reached the ${limit}-product limit of your plan. Contact your account manager to list more.`
+        : `Your ${sub.planName} includes ${limit} product listing${limit === 1 ? "" : "s"}. Upgrade your plan to list more products.`
+    );
+  }
 
   const data = productInput(req.body);
   if (!data.productName) throw new HttpError(400, "Product name is required");
+  await checkProductEntitlements(req, data, null);
   const doc = await SupplierProduct.create({ ...data, supplier: req.supplier._id, source: "supplier_portal" });
   await syncCategory(req.supplier, doc.category);
   await refreshCompletion(req.supplier);
@@ -634,13 +735,14 @@ exports.createProduct = handle(async (req, res) => {
     summary: `Supplier added product on the website: ${doc.productName}`,
     actorName: actorName(req.supplierAccount),
   });
-  res.status(201).json({ success: true, message: "Product added", data: productView(doc) });
+  res.status(201).json({ success: true, message: "Product added", data: productView(doc, sub) });
 });
 
 exports.updateProduct = handle(async (req, res) => {
   const doc = await loadOwnProduct(req);
   const data = productInput(req.body);
   if ("productName" in data && !data.productName) throw new HttpError(400, "Product name is required");
+  const sub = await checkProductEntitlements(req, data, doc);
   const before = toPlain(doc);
   doc.set(data);
   await doc.save();
@@ -658,12 +760,13 @@ exports.updateProduct = handle(async (req, res) => {
       actorName: actorName(req.supplierAccount),
     });
   }
-  res.json({ success: true, message: "Product updated", data: productView(doc) });
+  res.json({ success: true, message: "Product updated", data: productView(doc, sub) });
 });
 
 exports.deleteProduct = handle(async (req, res) => {
   const doc = await loadOwnProduct(req);
   await doc.deleteOne();
+  (doc.images || []).forEach((img) => cloudinary.uploader.destroy(img.publicId).catch(() => {}));
   await refreshCompletion(req.supplier);
   await logAudit(req, {
     supplier: req.supplier._id,
@@ -724,6 +827,14 @@ exports.uploadDocument = handle(async (req, res) => {
   ["issueDate", "expiryDate"].forEach((k) => {
     if (k in data && !data[k]) data[k] = null;
   });
+  // Brochures and catalogues are promotional media, included from the Professional plan
+  if (data.documentType === "catalogue") {
+    const sub = requireFeature(req.supplier, "promotionalMedia");
+    const brochures = await SupplierDocument.countDocuments({ supplier: req.supplier._id, source: "supplier_portal", documentType: "catalogue" });
+    if (brochures >= sub.limits.brochures) {
+      throw new HttpError(400, `Your ${sub.planName} includes ${sub.limits.brochures} brochure${sub.limits.brochures === 1 ? "" : "s"}. Remove one or upgrade to add more.`);
+    }
+  }
   if (!data.title) data.title = path.parse(req.file.originalname).name;
 
   let uploaded;
@@ -805,3 +916,20 @@ exports.deleteDocument = handle(async (req, res) => {
   });
   res.json({ success: true, message: "Document removed" });
 });
+
+// Shared with the subscription, branding and analytics controller
+exports.helpers = {
+  actorName,
+  productView,
+  productUsage,
+  loadOwnProduct,
+  refreshCompletion,
+  subscriptionSummary,
+  brandingView,
+  requireFeature,
+  ownProductCount,
+  syncCategory,
+  productInput,
+  checkProductEntitlements,
+  MAX_PRODUCTS,
+};

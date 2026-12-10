@@ -10,7 +10,7 @@ import {
   deleteSupplierPermanently,
   apiError
 } from '../../services/supplierApi'
-import { SUPPLIER_STATUS, SUPPLIER_TYPES, fmtDate, userName } from '../../utils/supplierConstants'
+import { SUBSCRIPTION_PLANS, SUPPLIER_STATUS, SUPPLIER_TYPES, effectivePlan, fmtDate, userName } from '../../utils/supplierConstants'
 import {
   PageHeader,
   Card,
@@ -37,6 +37,8 @@ import CommunicationTab from './tabs/CommunicationTab'
 import EvaluationTab from './tabs/EvaluationTab'
 import VerificationTab from './tabs/VerificationTab'
 import HistoryTab from './tabs/HistoryTab'
+import SubscriptionTab from './tabs/SubscriptionTab'
+import PortalAccountPanel from '../../components/suppliers/PortalAccountPanel'
 
 const TAB_COMPONENTS = {
   overview: OverviewTab,
@@ -48,6 +50,7 @@ const TAB_COMPONENTS = {
   communication: CommunicationTab,
   evaluation: EvaluationTab,
   verification: VerificationTab,
+  subscription: SubscriptionTab,
   history: HistoryTab
 }
 
@@ -112,6 +115,7 @@ const SupplierProfile = () => {
   const [supplier, setSupplier] = useState(null)
   const [counts, setCounts] = useState({})
   const [alerts, setAlerts] = useState([])
+  const [profileCompletion, setProfileCompletion] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notFound, setNotFound] = useState(false)
@@ -127,6 +131,7 @@ const SupplierProfile = () => {
       setSupplier(res.data)
       setCounts(res.counts || {})
       setAlerts(res.alerts || [])
+      setProfileCompletion(res.profileCompletion || null)
       setError('')
       setNotFound(false)
     } catch (err) {
@@ -195,6 +200,7 @@ const SupplierProfile = () => {
     { key: 'communication', label: 'Communication', count: counts.activities, alert: alerts.some((a) => a.tab === 'communication') },
     { key: 'evaluation', label: 'Evaluation', count: counts.evaluations },
     { key: 'verification', label: 'Verification', count: checks.length ? `${passedChecks}/${checks.length}` : undefined },
+    { key: 'subscription', label: 'Plan & billing', alert: !!s.subscription?.pendingInvoice },
     { key: 'history', label: 'History' }
   ]
 
@@ -252,6 +258,9 @@ const SupplierProfile = () => {
                 <span className="rounded-md bg-gray-100 px-2 py-0.5 font-mono text-xs font-semibold text-gray-600">{s.supplierCode}</span>
                 <SupplierStatusBadge status={s.status} archived={s.isArchived} />
                 <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">{SUPPLIER_TYPES[s.supplierType] || s.supplierType}</span>
+                <button onClick={() => setTab('subscription')} title="Plan & billing" className={`rounded-full px-2 py-0.5 text-xs font-semibold ${SUBSCRIPTION_PLANS[effectivePlan(s)].badge}`}>
+                  {SUBSCRIPTION_PLANS[effectivePlan(s)].label} plan
+                </button>
               </div>
               <h3 className="mt-1.5 text-xl font-bold text-gray-900">{s.companyName}</h3>
               {s.companyNameChinese && <p className="text-sm text-gray-600">{s.companyNameChinese}</p>}
@@ -309,6 +318,8 @@ const SupplierProfile = () => {
           </div>
         </div>
       </Card>
+
+      <PortalAccountPanel supplier={s} completion={profileCompletion} perms={perms} onChanged={onChanged} />
 
       {alerts.length > 0 && (
         <div className="grid gap-2 md:grid-cols-2">

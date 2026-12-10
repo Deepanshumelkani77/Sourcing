@@ -17,7 +17,9 @@ import {
   daysUntil,
   timeAgo,
   userName,
-  humanize
+  humanize,
+  SUBSCRIPTION_PLANS,
+  fmtINR
 } from '../../utils/supplierConstants'
 import { Button, Card, EmptyState, ErrorBanner, Icon, PageHeader, PageLoader, ProgressRow, Rating, StatCard, cx, useSupplierPerms } from '../../components/suppliers/ui'
 
@@ -64,7 +66,7 @@ const SupplierDashboard = () => {
   if (loading) return <PageLoader />
   if (error) return <ErrorBanner message={error} onRetry={load} />
 
-  const { suppliers, categories, quotations, samples, orders, performance, followUps, documents, recentActivity } = data
+  const { suppliers, categories, quotations, samples, orders, performance, followUps, documents, recentActivity, portal, subscriptions } = data
   const verified = suppliers.byStatus.verified || 0
   const sampleTotal = Object.values(samples.byStatus).reduce((a, b) => a + b, 0)
 
@@ -132,6 +134,114 @@ const SupplierDashboard = () => {
           to="/suppliers/samples-orders?view=orders"
         />
       </div>
+
+      {/* Website supplier portal */}
+      {portal && (
+        <Card
+          title="Website supplier registrations"
+          subtitle="Suppliers who signed up through the supplier portal on the website"
+          actions={<Link to="/suppliers/directory?channel=supplier_portal" className="text-sm font-semibold text-[#F41703] hover:underline">View all →</Link>}
+        >
+          <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+            <div className="grid grid-cols-3 gap-3 lg:grid-cols-1">
+              <Link to="/suppliers/directory?channel=supplier_portal" className="rounded-lg bg-indigo-50 px-4 py-3 transition hover:bg-indigo-100">
+                <p className="text-xs font-medium text-indigo-700">Registered on website</p>
+                <p className="text-2xl font-bold text-indigo-700">{portal.total}</p>
+              </Link>
+              <div className="rounded-lg bg-gray-50 px-4 py-3">
+                <p className="text-xs font-medium text-gray-600">New this month</p>
+                <p className="text-2xl font-bold text-gray-900">{portal.newThisMonth}</p>
+              </div>
+              <Link to="/suppliers/directory?channel=portal_access&status=under_review" className={cx('rounded-lg px-4 py-3 transition', portal.awaitingReview ? 'bg-amber-50 hover:bg-amber-100' : 'bg-gray-50 hover:bg-gray-100')}>
+                <p className={cx('text-xs font-medium', portal.awaitingReview ? 'text-amber-700' : 'text-gray-600')}>Submitted, awaiting review</p>
+                <p className={cx('text-2xl font-bold', portal.awaitingReview ? 'text-amber-700' : 'text-gray-900')}>{portal.awaitingReview}</p>
+              </Link>
+            </div>
+            {portal.recent.length === 0 ? (
+              <EmptyState compact icon="users" title="No website registrations yet" message="Suppliers who register on the website appear here automatically." />
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {portal.recent.map((r) => (
+                  <li key={r._id}>
+                    <Link to={`/suppliers/${r._id}`} className="flex items-center justify-between gap-4 py-3 hover:bg-gray-50">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-gray-900">{r.companyName}</p>
+                        <p className="text-xs text-gray-500">
+                          <span className="font-mono">{r.supplierCode}</span>
+                          {[r.city, r.country].filter(Boolean).length ? ` · ${[r.city, r.country].filter(Boolean).join(', ')}` : ''}
+                          {` · registered ${timeAgo(r.createdAt)}`}
+                        </p>
+                      </div>
+                      <div className="flex flex-shrink-0 items-center gap-3">
+                        <span className="hidden text-xs text-gray-500 sm:inline">{r.portal?.profileCompletion ?? 0}% complete</span>
+                        <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold', SUPPLIER_STATUS[r.status]?.badge)}>{SUPPLIER_STATUS[r.status]?.label}</span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* Subscription plans */}
+      {subscriptions && (
+        <Card
+          title="Supplier subscriptions"
+          subtitle="Paid plans and invoices awaiting payment"
+          actions={<Link to="/suppliers/directory?plan=paid&sort=plan" className="text-sm font-semibold text-[#F41703] hover:underline">Paid suppliers →</Link>}
+        >
+          <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-lg bg-emerald-50 px-4 py-3">
+                  <p className="text-xs font-medium text-emerald-700">Monthly recurring</p>
+                  <p className="text-xl font-bold text-emerald-700">{fmtINR(subscriptions.mrr, subscriptions.currency)}</p>
+                </div>
+                <div className="rounded-lg bg-gray-50 px-4 py-3">
+                  <p className="text-xs font-medium text-gray-600">Collected this month</p>
+                  <p className="text-xl font-bold text-gray-900">{fmtINR(subscriptions.revenueThisMonth, subscriptions.currency)}</p>
+                </div>
+                <div className={cx('rounded-lg px-4 py-3', subscriptions.pendingInvoices ? 'bg-amber-50' : 'bg-gray-50')}>
+                  <p className={cx('text-xs font-medium', subscriptions.pendingInvoices ? 'text-amber-700' : 'text-gray-600')}>Awaiting payment</p>
+                  <p className={cx('text-xl font-bold', subscriptions.pendingInvoices ? 'text-amber-700' : 'text-gray-900')}>{subscriptions.pendingInvoices}</p>
+                  {subscriptions.pendingAmount > 0 && <p className="text-xs text-amber-700">{fmtINR(subscriptions.pendingAmount, subscriptions.currency)}</p>}
+                </div>
+                <div className={cx('rounded-lg px-4 py-3', subscriptions.expiringSoon ? 'bg-orange-50' : 'bg-gray-50')}>
+                  <p className={cx('text-xs font-medium', subscriptions.expiringSoon ? 'text-orange-700' : 'text-gray-600')}>Ending in 7 days</p>
+                  <p className={cx('text-xl font-bold', subscriptions.expiringSoon ? 'text-orange-700' : 'text-gray-900')}>{subscriptions.expiringSoon}</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {['free', 'basic', 'professional', 'enterprise'].map((k) => (
+                  <Link key={k} to={`/suppliers/directory?plan=${k}`} className={cx('rounded-lg px-3 py-2 text-center transition hover:opacity-80', SUBSCRIPTION_PLANS[k].badge)}>
+                    <p className="text-lg font-bold">{subscriptions.byPlan[k] || 0}</p>
+                    <p className="text-xs font-medium">{SUBSCRIPTION_PLANS[k].label}</p>
+                  </Link>
+                ))}
+              </div>
+            </div>
+            {subscriptions.pending.length === 0 ? (
+              <EmptyState compact icon="doc" title="No invoices awaiting payment" message="When a supplier chooses a paid plan on the website, its invoice appears here." />
+            ) : (
+              <ul className="divide-y divide-gray-100">
+                {subscriptions.pending.map((i) => (
+                  <li key={i._id}>
+                    <Link to={i.supplier ? `/suppliers/${i.supplier._id}?tab=subscription` : '#'} className="flex items-center justify-between gap-4 py-3 hover:bg-gray-50">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-gray-900">{i.supplier?.companyName || 'Deleted supplier'}</p>
+                        <p className="text-xs text-gray-500"><span className="font-mono">{i.invoiceNumber}</span> · {i.planName} · {timeAgo(i.createdAt)}</p>
+                      </div>
+                      <span className="flex-shrink-0 text-sm font-semibold text-amber-700">{fmtINR(i.amount, i.currency)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Verification pipeline */}

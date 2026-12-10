@@ -9,6 +9,7 @@ const {
   CHECK_STATUSES,
   DEFAULT_VERIFICATION_CHECKS,
 } = require("../utils/supplierConstants");
+const { PLAN_KEYS } = require("../utils/supplierPlans");
 
 const { Schema } = mongoose;
 const str = { type: String, trim: true, default: "" };
@@ -169,6 +170,36 @@ const supplierSchema = new Schema(
       submittedForReviewAt: Date,
       lastUpdatedAt: Date,
       profileCompletion: { type: Number, min: 0, max: 100, default: 0 },
+    },
+
+    // ---------- Subscription plan (see utils/supplierPlans.js) ----------
+    // A paid plan runs until currentPeriodEnd; after that the supplier is on Free.
+    subscription: {
+      plan: { type: String, enum: PLAN_KEYS, default: "free", index: true },
+      status: { type: String, enum: ["active", "expired", "cancelled"], default: "active" },
+      // Higher numbers are listed first wherever the platform ranks suppliers
+      placementPriority: { type: Number, default: 0, index: true },
+      startedAt: Date,
+      currentPeriodStart: Date,
+      currentPeriodEnd: { type: Date, index: true },
+      cancelAtPeriodEnd: { type: Boolean, default: false },
+      // A lower plan the supplier chose; it is invoiced when the current plan ends
+      scheduledPlan: { type: String, enum: [...PLAN_KEYS, null], default: null },
+      pendingInvoice: { type: Schema.Types.ObjectId, ref: "SupplierSubscriptionInvoice" },
+      lastPaidPlan: { type: String, default: null },
+      lastPaymentAt: Date,
+      endedAt: Date,
+    },
+
+    // ---------- Brand presentation (plan dependent) ----------
+    branding: {
+      logo: { url: str, publicId: str },
+      banner: { url: str, publicId: str },
+      tagline: str,
+      about: str,
+      videoUrl: str,
+      accentColor: str,
+      highlights: { type: [String], default: [] },
     },
 
     createdBy: { type: Schema.Types.ObjectId, ref: "Admin" },

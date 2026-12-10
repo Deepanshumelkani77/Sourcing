@@ -50,6 +50,7 @@ export const archiveSupplier = (id, reason = '') => patch(`${BASE}/${id}/archive
 export const restoreSupplier = (id) => patch(`${BASE}/${id}/restore`)
 export const deleteSupplierPermanently = (id) => del(`${BASE}/${id}`)
 export const getSupplierHistory = (id, params) => get(`${BASE}/${id}/history`, clean(params))
+export const setSupplierPortalAccess = (id, active, reason = '') => patch(`${BASE}/${id}/portal-access`, { active, reason })
 
 /* ---------- sub-records ---------- */
 // segment: 'products' | 'quotations' | 'samples' | 'orders' | 'activities' | 'evaluations'
@@ -87,3 +88,10 @@ export const listQuotationGroups = () => get(`${BASE}/quotations/groups`)
 export const compareQuotations = (ids) => get(`${BASE}/quotations/compare`, { ids: ids.join(',') })
 export const listAllSamples = (params) => get(`${BASE}/samples`, clean(params))
 export const listAllOrders = (params) => get(`${BASE}/orders`, clean(params))
+
+/* ---------- subscription plans & invoices ---------- */
+export const getSupplierSubscription = (id) => get(`${BASE}/${id}/subscription`)
+export const setSupplierPlan = (id, body) => post(`${BASE}/${id}/subscription`, body)
+export const markSubscriptionInvoicePaid = (id, invoiceId, body) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/pay`, body)
+export const cancelSubscriptionInvoice = (id, invoiceId, reason) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/cancel`, { reason })
+export const listSubscriptionInvoices = (params) => get(`${BASE}/subscription-invoices`, clean(params))

@@ -232,6 +232,9 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
                           Catalogue: {p.product.productName}
                         </Badge>
                       )}
+                      {p.source === 'supplier_portal' && (
+                        <Badge className="mt-1 bg-indigo-50 text-indigo-700" title="Added by the supplier on the website portal">Added by supplier</Badge>
+                      )}
                       {p.specifications && <p className="mt-1 max-w-xs text-xs text-gray-500 line-clamp-2">{p.specifications}</p>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{p.category || '—'}</td>

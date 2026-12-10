@@ -4,6 +4,7 @@ const { protectAdmin } = require("../middleware/authMiddleware");
 const { requirePermission } = require("../middleware/permissionMiddleware");
 const core = require("../controllers/supplierController");
 const records = require("../controllers/supplierRecordsController");
+const billing = require("../controllers/supplierSubscriptionAdminController");
 
 const router = express.Router();
 
@@ -52,6 +53,7 @@ router.get("/quotations/groups", can("view"), records.listQuotationGroups);
 router.get("/quotations/compare", can("view"), records.compareQuotations);
 router.get("/samples", can("view"), records.listAllSamples);
 router.get("/orders", can("view"), records.listAllOrders);
+router.get("/subscription-invoices", can("view"), billing.listInvoices);
 
 /* ----- Supplier records ----- */
 router.get("/", can("view"), core.listSuppliers);
@@ -65,6 +67,12 @@ router.patch("/:id/restore", can("delete"), core.restoreSupplier);
 router.delete("/:id", can("delete"), core.deleteSupplier); // main admin only (checked in controller)
 router.get("/:id/history", can("view"), core.getHistory);
 router.patch("/:id/portal-access", can("approve"), core.setPortalAccess);
+
+/* ----- Subscription plan & invoices (changes need "approve") ----- */
+router.get("/:id/subscription", can("view"), billing.getSubscription);
+router.post("/:id/subscription", can("approve"), billing.setPlan);
+router.post("/:id/subscription/invoices/:invoiceId/pay", can("approve"), billing.markInvoicePaid);
+router.post("/:id/subscription/invoices/:invoiceId/cancel", can("approve"), billing.cancelInvoice);
 
 /* ----- Sub-records ----- */
 const mountRecords = (segment, handlers, perms = {}) => {

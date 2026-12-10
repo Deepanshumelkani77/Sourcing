@@ -36,6 +36,11 @@ import MiddleEast from './pages/MiddleEast'
 import SoutheastAsia from './pages/SoutheastAsia'
 import Europe from './pages/Europe'
 import Africa from './pages/Africa'
+import SupplierLanding from './pages/supplier/SupplierLanding'
+import SupplierPortal from './pages/supplier/SupplierPortal'
+import SupplierResetPassword from './pages/supplier/SupplierResetPassword'
+import SupplierAuthModal from './components/supplier/SupplierAuthModal'
+import { SupplierAuthProvider } from './context/SupplierAuthProvider'
 import { Routes, Route } from 'react-router-dom'
 import AppContextProvider from './context/AppContext'
 import { AuthProvider } from './context/AuthProvider'
@@ -54,6 +59,7 @@ const ScrollToTop = () => {
 const App = () => {
   return (
     <AuthProvider>
+      <SupplierAuthProvider>
       <AppContextProvider>
         <ScrollToTop />
         <Routes>
@@ -63,6 +69,7 @@ const App = () => {
               <div className="flex flex-col min-h-screen">
                 <Navbar />
                 <Signup />
+                <SupplierAuthModal />
                 <main className="flex-1">
                   <Outlet />
                 </main>
@@ -90,11 +97,16 @@ const App = () => {
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/data-deletion" element={<DataDeletion />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
+            <Route path="/supplier" element={<SupplierLanding />} />
+            <Route path="/become-a-supplier" element={<SupplierLanding />} />
+            <Route path="/supplier/portal" element={<SupplierPortal />} />
+            <Route path="/supplier/reset-password/:token" element={<SupplierResetPassword />} />
           </Route>
           <Route path="/admin/*" element={<AdminRedirect />} />
           <Route path="/admin" element={<AdminRedirect />} />
         </Routes>
       </AppContextProvider>
+      </SupplierAuthProvider>
     </AuthProvider>
   )
 }

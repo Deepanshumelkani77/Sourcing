@@ -21,6 +21,17 @@ const supplierProductSchema = new Schema(
     currency: { type: String, trim: true, default: "USD" },
     customization: { type: Boolean, default: false },
     isPreferred: { type: Boolean, default: false },
+    // Set by the supplier on plans with featured placement (see utils/supplierPlans.js)
+    isFeatured: { type: Boolean, default: false },
+    images: {
+      type: [
+        new Schema(
+          { url: { type: String, required: true }, publicId: { type: String, required: true } },
+          { _id: true, timestamps: false }
+        ),
+      ],
+      default: [],
+    },
     notes: str,
     // Who added the record: the sourcing team (admin panel) or the supplier (website portal)
     source: { type: String, enum: ["admin", "supplier_portal"], default: "admin" },

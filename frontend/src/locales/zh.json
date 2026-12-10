@@ -9,7 +9,9 @@
     "login": "登录",
     "signup": "注册",
     "products": "产品",
-    "reviews": "评论"
+    "reviews": "评论",
+    "forSuppliers": "供应商入驻",
+    "supplierPortal": "供应商中心"
   },
   "home": {
     "hero": {
