@@ -21,7 +21,7 @@ export const AuthProvider = ({ children }) => {
   // so permission changes apply without requiring a fresh login.
   const refreshUser = async () => {
     try {
-      const API_URL = import.meta.env.VITE_API_URL || 'https://sourcing-x379.onrender.com'
+      const API_URL = import.meta.env.VITE_API_URL || 'https://courtly-papayawhip-coyote-22.hostingersite.com'
       const response = await fetch(`${API_URL}/api/admin/auth/me`, {
         credentials: 'include',
       })
@@ -64,7 +64,7 @@ export const AuthProvider = ({ children }) => {
   // Login function
   const login = async (email, password) => {
     try {
-      const API_URL = "https://sourcing-x379.onrender.com"
+      const API_URL = "https://courtly-papayawhip-coyote-22.hostingersite.com"
       const response = await fetch(`${API_URL}/api/admin/auth/login`, {
         method: 'POST',
         headers: {

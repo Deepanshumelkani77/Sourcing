@@ -1,4 +1,4 @@
-const API_BASE = "https://sourcing-x379.onrender.com/api";
+const API_BASE = "https://courtly-papayawhip-coyote-22.hostingersite.com/api";
 
 const getActiveJobs = async () => {
   try {

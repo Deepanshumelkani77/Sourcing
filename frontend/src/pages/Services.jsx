@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { getAllServices } from '../services/serviceApi'
 import { getMe } from '../services/authApi'
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://sourcing-x379.onrender.com'
+const API_URL = import.meta.env.VITE_API_URL || 'https://courtly-papayawhip-coyote-22.hostingersite.com'
 
 /* ------------------------------------------------------------------ */
 /* Data - Will be fetched from API                                    */

@@ -1,10 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 
 // Configure API base URL
-// For production: https://sourcing-x379.onrender.com/api
+// For production: https://courtly-papayawhip-coyote-22.hostingersite.com/api
 // For local development: /api (uses Vite proxy) or http://localhost:5000/api
 const API_BASE_URL =
-  import.meta.env.VITE_CHATBOT_API_URL || 'https://sourcing-x379.onrender.com/api'
+  import.meta.env.VITE_CHATBOT_API_URL || 'https://courtly-papayawhip-coyote-22.hostingersite.com/api'
 
 /* Edit these to match the first questions your visitors ask */
 const DEFAULT_QUICK_ACTIONS = [

@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'https://sourcing-x379.onrender.com';
+const API_URL = import.meta.env.VITE_API_URL || 'https://courtly-papayawhip-coyote-22.hostingersite.com';
 
 // Get all services grouped by phase
 export const getAllServices = async (params = {}) => {

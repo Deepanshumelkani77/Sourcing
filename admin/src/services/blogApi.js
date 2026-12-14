@@ -1,4 +1,4 @@
-const API_URL = "https://sourcing-x379.onrender.com";
+const API_URL = "https://courtly-papayawhip-coyote-22.hostingersite.com";
 
 // Get all blogs (admin)
 export const getAllBlogs = async (params = {}) => {

@@ -1,4 +1,4 @@
-const API_URL = "https://sourcing-x379.onrender.com";
+const API_URL = "https://courtly-papayawhip-coyote-22.hostingersite.com";
 
 // Get auth token from cookies
 const getAuthHeader = () => {
