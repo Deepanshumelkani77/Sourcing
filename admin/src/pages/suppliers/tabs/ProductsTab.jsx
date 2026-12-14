@@ -1,41 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { listRecords, createRecord, updateRecord, deleteRecord, lookupCatalogueProducts, apiError } from '../../../services/supplierApi'
-import { CURRENCIES, PRODUCT_VERIFICATION, WEBSITE_URL, fmtMoney, fmtNumber } from '../../../utils/supplierConstants'
+import { listRecords, createRecord, updateRecord, deleteRecord, lookupCatalogueProducts, getCatalogueCategories, apiError } from '../../../services/supplierApi'
+import { PRODUCT_VERIFICATION, WEBSITE_URL, fmtMoney, fmtNumber } from '../../../utils/supplierConstants'
 import ProductReviewModal from '../../../components/suppliers/ProductReviewModal'
+import SupplierProductForm from '../../../components/suppliers/SupplierProductForm'
 import {
   Card,
   Button,
   Icon,
   Badge,
-  Modal,
   ConfirmModal,
-  Field,
   Input,
-  Select,
-  Textarea,
-  Checkbox,
   EmptyState,
   PageLoader,
   ErrorBanner,
   toast,
   useDebounce
 } from '../../../components/suppliers/ui'
-
-const EMPTY = {
-  product: null,
-  productName: '',
-  category: '',
-  specifications: '',
-  moq: '',
-  moqUnit: 'pcs',
-  monthlyCapacity: '',
-  leadTimeDays: '',
-  indicativePrice: '',
-  currency: 'USD',
-  customization: false,
-  isPreferred: false,
-  notes: ''
-}
 
 const TH = 'px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500'
 
@@ -112,8 +92,8 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null) // null | {} (new) | record
-  const [form, setForm] = useState(EMPTY)
   const [saving, setSaving] = useState(false)
+  const [taxonomy, setTaxonomy] = useState({ categories: [], subCategories: [], tree: {} })
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -136,31 +116,15 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
   }, [id])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    getCatalogueCategories().then((r) => setTaxonomy({ categories: [], subCategories: [], tree: {}, ...(r.data || {}) })).catch(() => {})
+  }, [])
 
-  const openNew = () => { setEditing({}); setForm(EMPTY) }
-  const openEdit = (p) => {
-    setEditing(p)
-    setForm({
-      ...EMPTY,
-      ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, p[k] ?? EMPTY[k]])),
-      product: p.product && typeof p.product === 'object' ? p.product : null
-    })
-  }
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+  const openNew = () => setEditing({})
+  const openEdit = (p) => setEditing(p)
 
-  const pickCatalogue = (p) =>
-    setForm((f) => ({
-      ...f,
-      product: p,
-      productName: p && !f.productName ? p.productName : f.productName,
-      category: p && !f.category ? p.category || '' : f.category
-    }))
-
-  const save = async (e) => {
-    e.preventDefault()
-    if (!form.productName.trim()) return toast('Product name is required', 'error')
+  const save = async (body) => {
     setSaving(true)
-    const body = { ...form, product: form.product?._id || '' }
     try {
       const res = editing?._id ? await updateRecord(id, 'products', editing._id, body) : await createRecord(id, 'products', body)
       toast(res.message || 'Saved')
@@ -228,10 +192,16 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
                 {items.map((p) => (
                   <tr key={p._id} className="align-top hover:bg-gray-50">
                     <td className="px-4 py-3">
+                      <div className="flex gap-3">
+                      <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+                        {p.images?.[0]?.url ? <img src={p.images[0].url} alt="" className="h-full w-full object-cover" /> : <Icon name="box" className="h-5 w-5 text-gray-300" />}
+                      </div>
+                      <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         {p.isPreferred && <span title="Preferred supplier for this product" className="text-amber-400"><Icon name="star" className="h-4 w-4 fill-current" strokeWidth={0} /></span>}
                         <span className="text-sm font-semibold text-gray-900">{p.productName}</span>
                       </div>
+                      {(p.modelNumber || p.brandName) && <p className="text-xs text-gray-500">{[p.brandName, p.modelNumber].filter(Boolean).join(' · ')}</p>}
                       {p.product && typeof p.product === 'object' && (
                         <Badge className="mt-1 bg-emerald-50 text-emerald-700" title={`Catalogue: ${p.product.slug || ''}`}>
                           <Icon name="link" className="h-3 w-3" />
@@ -251,9 +221,14 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
                           View on website ↗
                         </a>
                       )}
-                      {p.specifications && <p className="mt-1 max-w-xs text-xs text-gray-500 line-clamp-2">{p.specifications}</p>}
+                      {(p.shortDescription || p.specifications) && <p className="mt-1 max-w-xs text-xs text-gray-500 line-clamp-2">{p.shortDescription || p.specifications}</p>}
+                      </div>
+                      </div>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{p.category || '—'}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">
+                      {p.category || '—'}
+                      {p.subCategory && <span className="block text-xs text-gray-500">{p.subCategory}</span>}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{p.moq != null ? `${fmtNumber(p.moq)} ${p.moqUnit || ''}` : '—'}</td>
                     <td className="px-4 py-3 text-sm text-gray-700">{p.monthlyCapacity || '—'}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{p.leadTimeDays != null ? `${p.leadTimeDays} days` : '—'}</td>
@@ -281,64 +256,16 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
         )}
       </Card>
 
-      <Modal
+      <SupplierProductForm
         open={editing !== null}
-        title={editing?._id ? 'Edit product' : 'Add product'}
-        subtitle={supplier.companyName}
-        onClose={() => setEditing(null)}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
-            <Button type="submit" form="supplier-product-form" loading={saving}>{editing?._id ? 'Save changes' : 'Add product'}</Button>
-          </>
-        }
-      >
-        <form id="supplier-product-form" onSubmit={save} className="space-y-4">
-          <Field label="Link to catalogue product" hint="Optional. Link when the product is listed on the website.">
-            <CataloguePicker value={form.product} onChange={pickCatalogue} />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Product name" required>
-              <Input value={form.productName} onChange={(e) => set('productName', e.target.value)} placeholder="e.g. LED Panel 600x600" />
-            </Field>
-            <Field label="Category">
-              <Input value={form.category} onChange={(e) => set('category', e.target.value)} placeholder="e.g. LED Lighting" />
-            </Field>
-          </div>
-          <Field label="Specifications">
-            <Textarea rows={2} value={form.specifications} onChange={(e) => set('specifications', e.target.value)} placeholder="Sizes, materials, power, finishes..." />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="MOQ">
-              <Input type="number" min="0" value={form.moq} onChange={(e) => set('moq', e.target.value)} />
-            </Field>
-            <Field label="MOQ unit">
-              <Input value={form.moqUnit} onChange={(e) => set('moqUnit', e.target.value)} placeholder="pcs, sets, kg" />
-            </Field>
-            <Field label="Lead time (days)">
-              <Input type="number" min="0" value={form.leadTimeDays} onChange={(e) => set('leadTimeDays', e.target.value)} />
-            </Field>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Monthly capacity">
-              <Input value={form.monthlyCapacity} onChange={(e) => set('monthlyCapacity', e.target.value)} placeholder="e.g. 50,000 pcs" />
-            </Field>
-            <Field label="Indicative price">
-              <Input type="number" min="0" step="0.0001" value={form.indicativePrice} onChange={(e) => set('indicativePrice', e.target.value)} />
-            </Field>
-            <Field label="Currency">
-              <Select value={form.currency} onChange={(e) => set('currency', e.target.value)} options={CURRENCIES} />
-            </Field>
-          </div>
-          <div className="flex flex-wrap gap-6">
-            <Checkbox label="Customization available" checked={form.customization} onChange={(v) => set('customization', v)} />
-            <Checkbox label="Preferred supplier for this product" checked={form.isPreferred} onChange={(v) => set('isPreferred', v)} />
-          </div>
-          <Field label="Notes">
-            <Textarea rows={2} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
-          </Field>
-        </form>
-      </Modal>
+        initial={editing?._id ? editing : null}
+        supplierName={supplier.companyName}
+        taxonomy={taxonomy}
+        saving={saving}
+        onSave={save}
+        onClose={() => !saving && setEditing(null)}
+        renderLink={(value, onChange) => <CataloguePicker value={value} onChange={onChange} />}
+      />
 
       <ProductReviewModal
         open={!!reviewing}

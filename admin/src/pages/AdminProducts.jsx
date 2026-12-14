@@ -11,8 +11,8 @@ const AdminProducts = () => {
   const [allProducts, setAllProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
-  const [selectedMainCategory, setSelectedMainCategory] = useState('Main Category')
-  const [selectedCategory, setSelectedCategory] = useState('Category')
+  const [selectedCategory, setSelectedCategory] = useState('')
+  const [selectedSubCategory, setSelectedSubCategory] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [showModal, setShowModal] = useState(false)
   const [editingProduct, setEditingProduct] = useState(null)
@@ -21,7 +21,7 @@ const AdminProducts = () => {
 
   useEffect(() => {
     fetchProducts()
-  }, [searchTerm, selectedCategory, selectedMainCategory, statusFilter])
+  }, [searchTerm, selectedCategory, selectedSubCategory, statusFilter])
 
   const fetchProducts = async () => {
     try {
@@ -31,13 +31,13 @@ const AdminProducts = () => {
         const allProductsData = result.products || result
         setAllProducts(allProductsData)
 
-        // Filter products based on selected category, main category, and status
+        // Filter products based on selected category, sub category, and status
         let filtered = allProductsData
-        if (selectedMainCategory && selectedMainCategory !== 'Main Category') {
-          filtered = filtered.filter(p => p.mainCategory === selectedMainCategory)
-        }
-        if (selectedCategory && selectedCategory !== 'Category') {
+        if (selectedCategory) {
           filtered = filtered.filter(p => p.category === selectedCategory)
+        }
+        if (selectedSubCategory) {
+          filtered = filtered.filter(p => p.subCategory === selectedSubCategory)
         }
         if (statusFilter !== 'all') {
           filtered = filtered.filter(p => p.status === statusFilter)
@@ -51,10 +51,10 @@ const AdminProducts = () => {
     }
   }
 
-  // Reset category when main category changes
+  // Reset sub category when category changes
   useEffect(() => {
-    setSelectedCategory('Category')
-  }, [selectedMainCategory])
+    setSelectedSubCategory('')
+  }, [selectedCategory])
 
   const handleEdit = (product) => {
     setEditingProduct(product)
@@ -141,17 +141,18 @@ const AdminProducts = () => {
     })
   }
 
-  // Get unique main categories and their categories from all products
-  const mainCategories = ['Main Category', ...new Set(allProducts.map(p => p.mainCategory).filter(Boolean))]
-
-  // Get categories for selected main category
-  const categoriesForMainCategory = selectedMainCategory && selectedMainCategory !== 'Main Category'
-    ? ['Category', ...new Set(allProducts
-        .filter(p => p.mainCategory === selectedMainCategory)
-        .map(p => p.category)
-        .filter(Boolean)
-      )]
-    : ['Category', ...new Set(allProducts.map(p => p.category).filter(Boolean))]
+  // Category -> sub category tree built from all products (filters + form suggestions)
+  const categoryTree = allProducts.reduce((tree, p) => {
+    if (!p.category) return tree
+    tree[p.category] = tree[p.category] || []
+    if (p.subCategory && !tree[p.category].includes(p.subCategory)) tree[p.category].push(p.subCategory)
+    return tree
+  }, {})
+  const categoryOptions = Object.keys(categoryTree).sort()
+  const subCategoryOptions = (selectedCategory
+    ? categoryTree[selectedCategory] || []
+    : [...new Set(Object.values(categoryTree).flat())]
+  ).slice().sort()
 
   // Count products by status
   const statusCounts = {
@@ -186,24 +187,28 @@ const AdminProducts = () => {
             className="flex-1 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent outline-none"
           />
           <select
-            value={selectedMainCategory || 'Main Category'}
-            onChange={(e) => setSelectedMainCategory(e.target.value === 'Main Category' ? '' : e.target.value)}
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            aria-label="Filter by category"
             className="w-48 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent outline-none bg-white"
           >
-            {mainCategories.map(mainCat => (
-              <option key={mainCat} value={mainCat}>
-                {mainCat}
+            <option value="">All categories</option>
+            {categoryOptions.map(category => (
+              <option key={category} value={category}>
+                {category}
               </option>
             ))}
           </select>
           <select
-            value={selectedCategory || 'Category'}
-            onChange={(e) => setSelectedCategory(e.target.value === 'Category' ? '' : e.target.value)}
+            value={selectedSubCategory}
+            onChange={(e) => setSelectedSubCategory(e.target.value)}
+            aria-label="Filter by sub category"
             className="w-48 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent outline-none bg-white"
           >
-            {categoriesForMainCategory.map(category => (
-              <option key={category} value={category}>
-                {category}
+            <option value="">All sub categories</option>
+            {subCategoryOptions.map(sub => (
+              <option key={sub} value={sub}>
+                {sub}
               </option>
             ))}
           </select>
@@ -286,18 +291,13 @@ const AdminProducts = () => {
                   </span>
                 )}
                 <div className="mb-2">
-                  {product.mainCategory && (
-                    <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider mr-2">
-                      {product.mainCategory}
-                    </span>
-                  )}
                   <span className={`text-xs font-medium uppercase tracking-wider ${
                     product.status === 'inactive' ? 'text-gray-400' : 'text-[#F41703]'
                   }`}>
                     {product.category}
                   </span>
                   {product.subCategory && (
-                    <span className={`text-xs ml-2 ${
+                    <span className={`text-xs ml-2 before:content-['›'] before:mr-2 ${
                       product.status === 'inactive' ? 'text-gray-400' : 'text-gray-500'
                     }`}>
                       {product.subCategory}
@@ -386,6 +386,7 @@ const AdminProducts = () => {
             <div className="p-6">
               <ProductForm 
                 product={editingProduct} 
+                categoryTree={categoryTree}
                 onSubmit={handleFormSubmit}
                 onCancel={() => {
                   setShowModal(false)

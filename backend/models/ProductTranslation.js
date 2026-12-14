@@ -34,15 +34,10 @@ const productTranslationSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Two-level catalogue taxonomy: category -> subCategory -> products
     category: {
       type: String,
       required: true,
-      trim: true,
-    },
-
-    mainCategory: {
-      type: String,
-      default: "",
       trim: true,
     },
 

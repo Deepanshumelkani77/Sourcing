@@ -3,7 +3,7 @@
 const mongoose = require("mongoose");
 const Supplier = require("../models/Supplier");
 const SupplierSubscriptionInvoice = require("../models/SupplierSubscriptionInvoice");
-const { HttpError, handle, escapeRegex } = require("../utils/supplierHelpers");
+const { HttpError, handle, escapeRegex, logAudit } = require("../utils/supplierHelpers");
 const { publicPlans, resolveSubscription, getPlan, PLAN_KEYS } = require("../utils/supplierPlans");
 const subscriptions = require("../services/supplierSubscriptionService");
 const payments = require("../services/supplierPaymentGateway");
@@ -42,6 +42,7 @@ const subscriptionDetail = async (supplier) => {
     plans: publicPlans(),
     paymentMethods: SupplierSubscriptionInvoice.PAYMENT_METHODS,
     paymentsEnabled: payments.paymentsEnabled(),
+    gateway: payments.status(),
   };
 };
 
@@ -89,6 +90,52 @@ exports.cancelInvoice = handle(async (req, res) => {
   res.json({ success: true, message: "Invoice cancelled", data: await subscriptionDetail(supplier) });
 });
 
+// Asks Razorpay for payments on this invoice's orders and applies any that were missed
+exports.syncPayment = handle(async (req, res) => {
+  const invoice = await loadInvoice(req);
+  if (!payments.paymentsEnabled()) throw new HttpError(400, "Online payments are not configured");
+  if (!invoice.gateway?.orderId && !(invoice.paymentAttempts || []).length) throw new HttpError(400, "No online payment was started for this invoice");
+  const result = await payments.reconcileInvoice(invoice, { req });
+  const supplier = await Supplier.findById(req.params.id);
+  const message = {
+    paid: "Payment found and applied. The plan is now active.",
+    already_paid: "This invoice is already paid.",
+    refund_required: "A payment was found for an invoice that can't take it. It is flagged for refund.",
+    failed: "The latest payment attempt failed.",
+  }[result.state] || "No completed payment found on Razorpay yet.";
+  res.json({ success: true, message, data: await subscriptionDetail(supplier) });
+});
+
+// A payment flagged for refund (paid after cancellation / paid twice): refund it through
+// Razorpay, or record that it was handled another way.
+exports.resolvePayment = handle(async (req, res) => {
+  const invoice = await loadInvoice(req);
+  const att = invoice.attention || {};
+  if (!att.reason || att.resolvedAt) throw new HttpError(400, "There is nothing to resolve on this invoice");
+  const action = String(req.body?.action || "");
+  const note = String(req.body?.note || "").trim();
+  if (!["refund", "dismiss"].includes(action)) throw new HttpError(400, "Choose how this payment was handled");
+  if (action === "dismiss" && !note) throw new HttpError(400, "Please describe how the payment was handled");
+
+  let resolution = note;
+  if (action === "refund") {
+    const refund = await payments.refundPayment(att.paymentId, att.amount, { invoiceNumber: invoice.invoiceNumber, reason: att.reason });
+    resolution = `Refunded through Razorpay (refund ${refund.id})${note ? `: ${note}` : ""}`;
+  }
+  invoice.attention.resolvedAt = new Date();
+  invoice.attention.resolvedByName = adminLabel(req.user);
+  invoice.attention.resolution = resolution;
+  await invoice.save();
+  await logAudit(req, {
+    supplier: invoice.supplier,
+    action: "subscription_payment_resolved",
+    entityId: invoice.supplier,
+    summary: `Payment ${att.paymentId} on invoice ${invoice.invoiceNumber}: ${resolution}`,
+  });
+  const supplier = await Supplier.findById(req.params.id);
+  res.json({ success: true, message: action === "refund" ? "Refund started. Razorpay returns the money to the supplier in 5–7 working days." : "Marked as resolved", data: await subscriptionDetail(supplier) });
+});
+
 // All subscription invoices across suppliers, for the billing list
 exports.listInvoices = handle(async (req, res) => {
   const { status, plan, search } = req.query;
@@ -119,12 +166,16 @@ exports.subscriptionStats = async () => {
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const activePaid = { isArchived: false, "subscription.plan": { $in: ["basic", "professional", "enterprise"] }, "subscription.currentPeriodEnd": { $gt: now } };
-  const [planAgg, pendingAgg, revenueAgg, expiringSoon, pendingList] = await Promise.all([
+  const [planAgg, pendingAgg, revenueAgg, expiringSoon, pendingList, needsAttention] = await Promise.all([
     Supplier.aggregate([{ $match: activePaid }, { $group: { _id: "$subscription.plan", count: { $sum: 1 } } }]),
     SupplierSubscriptionInvoice.aggregate([{ $match: { status: "pending" } }, { $group: { _id: null, count: { $sum: 1 }, amount: { $sum: "$amount" } } }]),
     SupplierSubscriptionInvoice.aggregate([{ $match: { status: "paid", paidAt: { $gte: startOfMonth } } }, { $group: { _id: null, amount: { $sum: "$amount" }, count: { $sum: 1 } } }]),
     Supplier.countDocuments({ ...activePaid, "subscription.currentPeriodEnd": { $gt: now, $lte: new Date(now.getTime() + 7 * 864e5) } }),
     SupplierSubscriptionInvoice.find({ status: "pending" }).populate("supplier", "supplierCode companyName").sort({ createdAt: -1 }).limit(6),
+    SupplierSubscriptionInvoice.find({ "attention.reason": { $ne: "" }, "attention.resolvedAt": { $exists: false } })
+      .populate("supplier", "supplierCode companyName")
+      .select("invoiceNumber supplier attention currency")
+      .limit(10),
   ]);
   const byPlan = planAgg.reduce((m, r) => ({ ...m, [r._id]: r.count }), {});
   const totalSuppliers = await Supplier.countDocuments({ isArchived: false });
@@ -142,5 +193,7 @@ exports.subscriptionStats = async () => {
     paymentsThisMonth: revenueAgg[0]?.count || 0,
     expiringSoon,
     pending: pendingList,
+    needsAttention,
+    gateway: payments.status(),
   };
 };

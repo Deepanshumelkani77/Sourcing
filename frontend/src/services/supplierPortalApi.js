@@ -47,6 +47,7 @@ export const submitSupplierProfile = () => data(api.post('/profile/submit'))
 
 /* ---------- products ---------- */
 export const listSupplierProducts = () => data(api.get('/products'))
+export const getProductCategories = () => data(api.get('/products/catalogue-categories'))
 export const createSupplierProduct = (body) => data(api.post('/products', body))
 export const updateSupplierProduct = (id, body) => data(api.put(`/products/${id}`, body))
 export const deleteSupplierProduct = (id) => data(api.delete(`/products/${id}`))
@@ -77,6 +78,8 @@ export const changeSupplierPlan = (plan) => data(api.post('/subscription/change'
 export const resumeSupplierPlan = () => data(api.post('/subscription/resume'))
 export const cancelSupplierInvoice = (id) => data(api.post(`/subscription/invoices/${id}/cancel`))
 export const checkoutSupplierInvoice = (id) => data(api.post(`/subscription/invoices/${id}/checkout`))
+export const verifySupplierPayment = (id, body) => data(api.post(`/subscription/invoices/${id}/verify-payment`, body))
+export const getSupplierPaymentStatus = (id) => data(api.get(`/subscription/invoices/${id}/payment-status`))
 
 /* ---------- brand presentation ---------- */
 const imageForm = (file) => {

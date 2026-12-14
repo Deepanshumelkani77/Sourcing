@@ -1,5 +1,9 @@
 {
   "nav": {
+    "productCategories": "产品类别",
+    "selectSubCategory": "请选择子类别",
+    "noProductsInSubCategory": "该子类别暂无产品",
+    "selectSubCategoryHint": "选择子类别以查看产品",
     "home": "首页",
     "about": "关于我们",
     "services": "服务",

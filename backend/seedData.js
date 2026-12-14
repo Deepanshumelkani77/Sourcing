@@ -21,11 +21,9 @@ const products = [
 
   slug: "cv4-4k-ai-conference-camera",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "4K AI Conference Camera",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "4K conference camera with dual AI-powered microphones, human recognition, beamforming, EPTZ, and 4x electronic zoom for high-quality video conferencing.",
@@ -195,7 +193,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -224,11 +222,9 @@ const products = [
 
   slug: "4k-ai-tracking-usb-conference-camera-series",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "4K AI Tracking PTZ Camera",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "4K AI tracking PTZ conference camera series with 3x or 10x optical zoom, 4K video output, smooth PTZ control, multiple connectivity options, and up to 255 preset positions.",
@@ -497,7 +493,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -529,11 +525,9 @@ const products = [
 
   slug: "ce-4k612-4k-ultra-hd-ai-tracking-conference-camera",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "4K AI Tracking PTZ Camera",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "Professional 4K AI tracking PTZ conference camera with 12x optical zoom, 16x digital zoom, 4K 60fps output, multiple professional interfaces, and advanced human tracking.",
@@ -905,7 +899,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -939,11 +933,9 @@ const products = [
 
   slug: "ce-4k625-4k-ultra-hd-ai-tracking-conference-camera",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "4K AI Tracking PTZ Camera",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "Professional 4K AI tracking PTZ conference camera with 25x optical zoom, 16x digital zoom, 4K 60fps output, advanced human tracking, and comprehensive professional interfaces.",
@@ -1323,7 +1315,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -1356,11 +1348,9 @@ const products = [
 
   slug: "ce-4k631-4k-ultra-hd-ai-tracking-conference-camera",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "4K AI Tracking PTZ Camera",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "Professional 4K AI tracking PTZ conference camera with 31x optical zoom, 16x digital zoom, 4K 60fps output, advanced human tracking, and comprehensive professional interfaces.",
@@ -1742,7 +1732,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -1773,11 +1763,9 @@ const products = [
 
   slug: "ce-4k210-4k-high-definition-ai-tracking-hdmi-conference-camera",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "4K AI Tracking PTZ Camera",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "4K AI tracking PTZ conference camera featuring a 10x optical zoom lens, 12x digital zoom, USB 3.0, HDMI and IP video output, smooth PTZ control and multiple network control protocols.",
@@ -2100,7 +2088,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -2133,11 +2121,9 @@ const products = [
 
   slug: "ce-4k220s-4k-high-definition-ai-tracking-multi-interface-conference-camera",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "4K AI Tracking PTZ Camera",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "4K AI tracking PTZ conference camera with 20x optical zoom, 12x digital zoom, USB 3.0, HDMI, IP and SDI interfaces, smooth PTZ positioning and multiple network control protocols.",
@@ -2461,7 +2447,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -2494,11 +2480,9 @@ const products = [
 
   slug: "ce-g200-binocular-intelligent-voice-tracking-conference-ptz-camera",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "AI Voice Tracking PTZ Camera",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "Binocular intelligent voice-tracking conference PTZ camera with dual-lens close-up and panoramic imaging, 12x optical zoom, AI speaker tracking and automatic scene switching.",
@@ -2835,7 +2819,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -2869,11 +2853,9 @@ const products = [
 
   slug: "ce-g400-four-eye-intelligent-voice-tracking-camera-system",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "Intelligent Voice Tracking Camera System",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "Four-eye intelligent voice tracking camera system with audio positioning, body detection, intelligent video analysis, automatic speaker framing and seamless switching between close-up and wide-angle views.",
@@ -3157,7 +3139,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -3189,11 +3171,9 @@ const products = [
 
   slug: "chevlen-mic30-ceiling-mount-microphone",
 
-  category: "Conference Audio",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "Ceiling-Mounted Microphone",
+  subCategory: "Conference Audio",
 
   shortDescription:
     "Ceiling-mounted microphone with 5–8m long-distance pickup, supercardioid unidirectional directivity and high speech clarity for conference environments.",
@@ -3330,7 +3310,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -3361,11 +3341,9 @@ const products = [
 
   slug: "ct3-bluetooth-cascade-omnidirectional-microphone",
 
-  category: "Conference Audio",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "Bluetooth Cascade Omnidirectional Microphone",
+  subCategory: "Conference Audio",
 
   shortDescription:
     "Portable USB and Bluetooth omnidirectional conference microphone with 3–5m pickup radius, 360° audio pickup, wireless cascading and built-in speaker.",
@@ -3569,7 +3547,7 @@ const products = [
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -3600,11 +3578,9 @@ status: "active"
 
   slug: "ct9-set-wired-cascaded-omnidirectional-microphone",
 
-  category: "Conference Audio",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "Wired Cascaded Omnidirectional Microphone",
+  subCategory: "Conference Audio",
 
   shortDescription:
     "Wired cascaded omnidirectional conference microphone system with an audio gateway, 360° pickup, 3–5m pickup radius and support for up to 8 cascaded microphones.",
@@ -3810,7 +3786,7 @@ status: "active"
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -3842,11 +3818,9 @@ status: "active"
 
   slug: "ct10d-interactive-omnidirectional-audio-acquisition-system",
 
-  category: "Conference Audio",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "Ceiling Microphone Audio Acquisition System",
+  subCategory: "Conference Audio",
 
   shortDescription:
     "USB-connected interactive audio acquisition system with two ceiling-mounted spherical microphones, 10m pickup radius, 24-bit/48kHz audio and adaptive audio processing.",
@@ -4121,7 +4095,7 @@ status: "active"
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -4152,11 +4126,9 @@ status: "active"
 
   slug: "ct20-seamless-local-omnidirectional-audio-capture-and-amplification-system",
 
-  category: "Conference Audio",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "Ceiling Microphone",
+  subCategory: "Conference Audio",
 
   shortDescription:
     "Local sound reinforcement and 360° omnidirectional audio capture system with built-in audio processing, USB power and 3.5mm speaker connectivity.",
@@ -4317,7 +4289,7 @@ status: "active"
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -4348,11 +4320,9 @@ status: "active"
 
   slug: "cv3-wide-angle-usb-2-0-hd-camera",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "USB Conference Camera",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "1080P USB 2.0 HD conference camera with 120° wide-angle lens, mechanically adjustable shooting angles and plug-and-play operation.",
@@ -4526,7 +4496,7 @@ status: "active"
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -4557,11 +4527,9 @@ status: "active"
 
   slug: "cv5-multi-interface-hd-optical-zoom-live-streaming-camera",
 
-  category: "Conference Cameras",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "Live Streaming Camera",
+  subCategory: "Conference Cameras",
 
   shortDescription:
     "Professional 1080P live streaming camera with 18x optical zoom, up to 60fps, USB, HDMI and RJ45 interfaces, and UVC/NDI video transmission.",
@@ -4732,7 +4700,7 @@ status: "active"
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -4764,11 +4732,9 @@ status: "active"
 
   slug: "chevlen-mic40-desktop-digital-interface-microphone",
 
-  category: "Conference Audio",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "Desktop Digital Microphone",
+  subCategory: "Conference Audio",
 
   shortDescription:
     "Compact omnidirectional desktop digital interface microphone designed for meetings, teaching, interviews, speeches and broadcasting.",
@@ -4903,7 +4869,7 @@ status: "active"
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -4935,11 +4901,9 @@ status: "active"
 
   slug: "m100-byod-wireless-conferencing-system",
 
-  category: "Wireless Conferencing",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "BYOD Wireless Presentation System",
+  subCategory: "Wireless Conferencing",
 
   shortDescription:
     "Wireless BYOD conferencing and presentation system with 4-screen split display, 100m transmission, 4K@60Hz output and USB, Type-C and HDMI connectivity.",
@@ -5207,7 +5171,7 @@ status: "active"
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -5238,11 +5202,9 @@ status: "active"
 
   slug: "chevlen-dm80-wired-digital-encrypted-conference-system",
 
-  category: "Conference Systems",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "Wired Digital Conference System",
+  subCategory: "Conference Systems",
 
   shortDescription:
     "Fully digital wired conference system with multiple speaking modes, intelligent camera tracking, up to 60 microphone units per central processor and expandable capacity up to 512 units.",
@@ -5489,7 +5451,7 @@ status: "active"
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {
@@ -5522,11 +5484,9 @@ status: "active"
 
   slug: "chevlen-wm60-wireless-digital-encrypted-conference-system",
 
-  category: "Conference Systems",
+  category: "Conference Device",
 
-  mainCategory: "Conference Device",
-
-  subCategory: "Wireless Digital Conference System",
+  subCategory: "Conference Systems",
 
   shortDescription:
     "UHF-band digital wireless encrypted conference system with multiple speaking modes, 6 simultaneous speakers, automatic frequency scanning and video tracking support.",
@@ -5754,7 +5714,7 @@ status: "active"
 
   enquiry: {
     enabled: true,
-    buttonText: "Request a Quote"
+    buttonText: "Request a Product"
   },
 
   seo: {

@@ -12,7 +12,8 @@ const getProductSuggestions = async (query) => {
       $or: [
         { name: searchRegex },
         { description: searchRegex },
-        { category: searchRegex }
+        { category: searchRegex },
+        { subCategory: searchRegex }
       ]
     }).limit(5);
 

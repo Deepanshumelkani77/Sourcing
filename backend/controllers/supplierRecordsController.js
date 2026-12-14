@@ -13,6 +13,7 @@ const SupplierActivity = require("../models/SupplierActivity");
 const { cloudinary } = require("../config/cloudinary");
 const { EVALUATION_MEASURES } = require("../utils/supplierConstants");
 const { HttpError, handle, escapeRegex, pick, diffChanges, toPlain, logAudit } = require("../utils/supplierHelpers");
+const { SUPPLIER_EDITABLE_FIELDS, sanitizeSupplierProduct, assertRequired } = require("../utils/supplierProductFields");
 
 const USER_FIELDS = "firstName lastName email";
 const SUPPLIER_SUMMARY = "supplierCode companyName companyNameChinese status supplierType province city rating isArchived";
@@ -81,11 +82,11 @@ const recomputeRating = async (supplierId) => {
  * Builds list/create/update/remove handlers for a supplier sub-record.
  * Every write is recorded in the supplier audit trail.
  */
-const makeRecordHandlers = ({ Model, entityType, label, fields, refFields = [], populate = [], sort, describe, beforeSave, afterChange }) => {
+const makeRecordHandlers = ({ Model, entityType, label, fields, refFields = [], populate = [], sort, describe, beforeSave, afterChange, sanitize }) => {
   // Works for both queries and documents (document.populate returns a promise)
   const applyPopulate = (target) => (populate.length ? target.populate(populate) : target);
 
-  const prepare = (body) => blankToNull(pick(body, fields), refFields);
+  const prepare = sanitize || ((body) => blankToNull(pick(body, fields), refFields));
 
   return {
     list: handle(async (req, res) => {
@@ -157,28 +158,42 @@ const makeRecordHandlers = ({ Model, entityType, label, fields, refFields = [], 
 /* Products & capabilities                                             */
 /* ------------------------------------------------------------------ */
 
+// The team can edit everything a supplier can (except their own "featured" choice),
+// plus the internal preferred flag and images.
+const ADMIN_PRODUCT_FIELDS = [
+  ...SUPPLIER_EDITABLE_FIELDS.filter((k) => k !== "isFeatured"),
+  "isPreferred",
+  "images",
+];
+
 exports.products = makeRecordHandlers({
   Model: SupplierProduct,
   entityType: "product",
   label: "product",
-  fields: [
-    "product", "productName", "category", "specifications", "moq", "moqUnit", "monthlyCapacity",
-    "leadTimeDays", "indicativePrice", "currency", "customization", "isPreferred", "notes",
-  ],
-  refFields: ["product", "moq", "leadTimeDays", "indicativePrice"],
+  sanitize: (body) => {
+    const data = sanitizeSupplierProduct(body, ADMIN_PRODUCT_FIELDS);
+    if ("product" in body) {
+      if (body.product && !mongoose.isValidObjectId(body.product)) throw new HttpError(400, "Invalid catalogue product");
+      data.product = body.product || null;
+    }
+    return data;
+  },
   populate: [
-    { path: "product", select: "productName slug category mainCategory subCategory status images" },
+    { path: "product", select: "productName slug category subCategory status images" },
     { path: "verification.reviewedBy", select: "firstName lastName email" },
   ],
   sort: { isPreferred: -1, productName: 1 },
   describe: (d) => d.productName,
   beforeSave: async (doc) => {
-    if (doc.product && (!doc.productName || !doc.category)) {
-      const p = await Product.findById(doc.product).select("productName category");
+    // A product linked to the catalogue borrows its listing details where the form left them empty
+    if (doc.product && (!doc.productName || !doc.category || !doc.subCategory || !doc.shortDescription)) {
+      const p = await Product.findById(doc.product).select("productName category subCategory shortDescription");
       if (!p) throw new HttpError(400, "Linked catalogue product not found");
-      if (!doc.productName) doc.productName = p.productName;
-      if (!doc.category) doc.category = p.category;
+      ["productName", "category", "subCategory", "shortDescription"].forEach((k) => {
+        if (!doc[k]) doc[k] = p[k];
+      });
     }
+    assertRequired(toPlain(doc));
   },
 });
 
@@ -730,7 +745,7 @@ exports.lookupCatalogueProducts = handle(async (req, res) => {
   const { search } = req.query;
   const filter = {};
   if (search && String(search).trim()) filter.productName = { $regex: escapeRegex(String(search).trim()), $options: "i" };
-  const products = await Product.find(filter).select("productName slug category").sort({ productName: 1 }).limit(20);
+  const products = await Product.find(filter).select("productName slug category subCategory").sort({ productName: 1 }).limit(20);
   res.json({ success: true, data: products });
 });
 

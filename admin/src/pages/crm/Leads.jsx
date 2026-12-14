@@ -711,48 +711,44 @@ const ConfirmDialog = ({ dialog, onCancel }) =>
   )
 
 /* ------------------------------------------------------------------ */
-/* Cascading product picker (main category → sub category → product)  */
+/* Cascading product picker (category → sub category → product)       */
 /* ------------------------------------------------------------------ */
 const buildProductTree = (products) => {
   const tree = {}
   ;(products || []).forEach((p) => {
-    const main = p.mainCategory || 'Uncategorised'
-    const cat = p.category || 'General'
+    const cat = p.category || 'Uncategorised'
     const sub = p.subCategory || 'General'
-    if (!tree[main]) tree[main] = {}
-    if (!tree[main][cat]) tree[main][cat] = {}
-    if (!tree[main][cat][sub]) tree[main][cat][sub] = []
-    tree[main][cat][sub].push({ id: p._id, name: p.productName })
+    if (!tree[cat]) tree[cat] = {}
+    if (!tree[cat][sub]) tree[cat][sub] = []
+    tree[cat][sub].push({ id: p._id, name: p.productName })
   })
+  Object.values(tree).forEach((subs) => Object.values(subs).forEach((list) => list.sort((a, b) => a.name.localeCompare(b.name))))
   return tree
 }
 
 const CatalogPicker = ({ f, form, update, products }) => {
   const tree = useMemo(() => buildProductTree(products), [products])
-  const [main, setMain] = useState('')
   const [cat, setCat] = useState('')
   const [sub, setSub] = useState('')
+  const [prod, setProd] = useState('')
 
   // Reflect saved values back into the dropdowns (edit mode)
   useEffect(() => {
     if (!products.length) return
     const interest = (form.productInterest || '').toLowerCase()
-    for (const m of Object.keys(tree)) {
-      for (const c of Object.keys(tree[m])) {
-        for (const s of Object.keys(tree[m][c])) {
-          const hit = tree[m][c][s].some((p) => p.id === form.productId) ||
-            (interest && (s.toLowerCase() === interest || `${c} / ${s}`.toLowerCase() === interest))
-          if (hit) { setMain(m); setCat(c); setSub(s); return }
-        }
+    for (const c of Object.keys(tree)) {
+      for (const s of Object.keys(tree[c])) {
+        const hit = tree[c][s].find((p) => (form.productId && p.id === form.productId) || (interest && p.name.toLowerCase() === interest))
+        if (hit) { setCat(c); setSub(s); setProd(hit.id); return }
       }
     }
-    if (!form.productId && form.productInterest) setSub('__custom')
+    if (!form.productId && form.productInterest) setProd('__custom')
   }, [form.productId, form.productInterest, products]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const mains = Object.keys(tree).sort()
-  const cats = main ? Object.keys(tree[main] || {}).sort() : []
-  const subs = cat ? Object.keys((tree[main] || {})[cat] || {}).sort() : []
-  const showCustom = sub === '__custom' || sub === '__other' || (!form.productId && !!form.productInterest && sub !== '')
+  const cats = Object.keys(tree).sort()
+  const subs = cat ? Object.keys(tree[cat] || {}).sort() : []
+  const items = cat && sub ? (tree[cat] || {})[sub] || [] : []
+  const showCustom = prod === '__custom' || prod === '__other' || (!form.productId && !!form.productInterest && prod !== '')
 
   const selCls = 'w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-900 outline-none focus:border-[#F41703] focus:ring-1 focus:ring-[#F41703]/30'
 
@@ -762,24 +758,25 @@ const CatalogPicker = ({ f, form, update, products }) => {
         {f.label} <span className="text-[#F41703]">*</span>
       </label>
       <div className="grid grid-cols-3 gap-2">
-        <select value={main} onChange={(e) => { setMain(e.target.value); setCat(''); setSub(''); update('productId', '') }} className={selCls}>
-          <option value="">Main category</option>
-          {mains.map((m) => <option key={m} value={m}>{m}</option>)}
-        </select>
-        <select value={cat} disabled={!main} onChange={(e) => { setCat(e.target.value); setSub(''); update('productId', '') }} className={`${selCls} disabled:bg-gray-50 disabled:text-gray-400`}>
+        <select value={cat} onChange={(e) => { setCat(e.target.value); setSub(''); setProd(''); update('productId', '') }} className={selCls}>
           <option value="">Category</option>
           {cats.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-        <select value={sub} disabled={!cat} onChange={(e) => {
-          const s = e.target.value
-          setSub(s)
-          if (s === '__other') { update('productId', ''); update('productInterest', ''); return }
-          update('productId', '')
-          update('productInterest', s)
-          update('productCategory', `${cat} / ${s}`)
-        }} className={`${selCls} disabled:bg-gray-50 disabled:text-gray-400`}>
+        <select value={sub} disabled={!cat} onChange={(e) => { setSub(e.target.value); setProd(''); update('productId', '') }} className={`${selCls} disabled:bg-gray-50 disabled:text-gray-400`}>
           <option value="">Sub category</option>
           {subs.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select value={prod} disabled={!sub} onChange={(e) => {
+          const id = e.target.value
+          setProd(id)
+          if (id === '__other') { update('productId', ''); update('productInterest', ''); return }
+          const p = items.find((x) => x.id === id)
+          update('productId', p ? p.id : '')
+          update('productInterest', p ? p.name : '')
+          update('productCategory', `${cat} / ${sub}`)
+        }} className={`${selCls} disabled:bg-gray-50 disabled:text-gray-400`}>
+          <option value="">Product</option>
+          {items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           <option value="__other">Other / not listed</option>
         </select>
       </div>

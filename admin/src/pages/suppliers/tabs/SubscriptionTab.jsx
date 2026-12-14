@@ -4,7 +4,9 @@ import {
   cancelSubscriptionInvoice,
   getSupplierSubscription,
   markSubscriptionInvoicePaid,
-  setSupplierPlan
+  resolveSubscriptionPayment,
+  setSupplierPlan,
+  syncSubscriptionPayment
 } from '../../../services/supplierApi'
 import {
   INVOICE_KIND,
@@ -21,6 +23,77 @@ import { Badge, Button, Card, ConfirmModal, EmptyState, ErrorBanner, Field, Icon
 const METHOD_OPTIONS = Object.entries(PAYMENT_METHODS)
   .filter(([k]) => k !== 'online_gateway')
   .map(([value, label]) => ({ value, label }))
+
+const RZP_METHOD = { card: 'Card', upi: 'UPI', netbanking: 'Net banking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later' }
+const ATTENTION_REASON = {
+  paid_after_cancel: 'paid after the invoice was cancelled',
+  duplicate_payment: 'paid twice (the invoice was already paid)'
+}
+const razorpayUrl = (paymentId) => `https://dashboard.razorpay.com/app/payments/${paymentId}`
+
+// Online payment provider status, shown to the team
+const GatewayStatus = ({ gateway }) => {
+  if (!gateway) return null
+  if (!gateway.enabled) return <Badge className="bg-gray-100 text-gray-600" title="Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET on the server to accept online payments">Online payments off</Badge>
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <Badge className={gateway.mode === 'live' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}>Razorpay · {gateway.mode === 'live' ? 'Live' : 'Test mode'}</Badge>
+      {!gateway.webhookConfigured && <Badge className="bg-red-50 text-red-700" title="Set RAZORPAY_WEBHOOK_SECRET and add the webhook in the Razorpay dashboard so payments confirm even if the supplier closes the browser">Webhook not set</Badge>}
+    </span>
+  )
+}
+
+/* ---------------- resolve a payment flagged for refund ---------------- */
+const ResolvePaymentModal = ({ invoice, gatewayEnabled, busy, onSubmit, onClose }) => {
+  const [action, setAction] = useState('refund')
+  const [note, setNote] = useState('')
+  useEffect(() => {
+    if (invoice) { setAction(gatewayEnabled ? 'refund' : 'dismiss'); setNote('') }
+  }, [invoice, gatewayEnabled])
+  const att = invoice?.attention
+  return (
+    <Modal
+      open={!!invoice}
+      size="sm"
+      title="Payment needs attention"
+      subtitle={invoice ? `${invoice.invoiceNumber} · ${invoice.planName}` : ''}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant={action === 'refund' ? 'danger' : 'primary'} loading={busy} disabled={action === 'dismiss' && !note.trim()} onClick={() => onSubmit({ action, note })}>
+            {action === 'refund' ? `Refund ${fmtINR(att?.amount, invoice?.currency)}` : 'Mark as resolved'}
+          </Button>
+        </>
+      }
+    >
+      {att && (
+        <div className="space-y-4 text-sm">
+          <p className="text-gray-700">
+            The supplier {ATTENTION_REASON[att.reason] || 'made a payment that could not be applied'}: <b>{fmtINR(att.amount, invoice.currency)}</b>,
+            Razorpay payment{' '}
+            <a href={razorpayUrl(att.paymentId)} target="_blank" rel="noopener noreferrer" className="font-mono text-blue-600 hover:underline">{att.paymentId}</a>.
+          </p>
+          <div className="space-y-2">
+            {gatewayEnabled && (
+              <label className="flex items-start gap-2">
+                <input type="radio" checked={action === 'refund'} onChange={() => setAction('refund')} className="mt-1 text-[#F41703] focus:ring-[#F41703]" />
+                <span><b>Refund through Razorpay</b><span className="block text-xs text-gray-500">The full amount goes back to the supplier's original payment method in 5–7 working days.</span></span>
+              </label>
+            )}
+            <label className="flex items-start gap-2">
+              <input type="radio" checked={action === 'dismiss'} onChange={() => setAction('dismiss')} className="mt-1 text-[#F41703] focus:ring-[#F41703]" />
+              <span><b>Handled another way</b><span className="block text-xs text-gray-500">e.g. refunded from the Razorpay dashboard, or the plan was set manually with "Set plan".</span></span>
+            </label>
+          </div>
+          <Field label={action === 'refund' ? 'Note (optional)' : 'How was it handled?'} required={action === 'dismiss'}>
+            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        </div>
+      )}
+    </Modal>
+  )
+}
 
 const LIMIT_LABELS = [
   ['products', 'Product listings'],
@@ -169,6 +242,7 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
   const [paying, setPaying] = useState(null)
   const [cancelling, setCancelling] = useState(null)
   const [changing, setChanging] = useState(false)
+  const [resolving, setResolving] = useState(null)
 
   const canManage = perms.approve && !readOnly
 
@@ -203,12 +277,26 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
 
   if (!info) return error ? <ErrorBanner message={error} onRetry={load} /> : <PageLoader />
 
-  const { subscription: sub, invoices, plans } = info
+  const { subscription: sub, invoices, plans, gateway } = info
   const pending = sub.pendingInvoice
+  const attention = invoices.filter((i) => i.attention?.reason && !i.attention.resolvedAt)
+  const hasOnline = (i) => !!i.gateway?.orderId || (i.paymentAttempts || []).length > 0
   const paid = sub.plan !== 'free'
 
   return (
     <div className="space-y-6">
+      {attention.map((i) => (
+        <div key={i._id} className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 md:flex-row md:items-center md:justify-between">
+          <div className="text-sm text-red-800">
+            <p className="font-semibold">Payment needs a refund or manual activation</p>
+            <p className="mt-0.5">
+              {fmtINR(i.attention.amount, i.currency)} for <span className="font-mono">{i.invoiceNumber}</span> ({i.planName}) was {ATTENTION_REASON[i.attention.reason] || 'received but not applied'} · {fmtDate(i.attention.at)}
+            </p>
+          </div>
+          {canManage && <Button size="sm" variant="danger" onClick={() => setResolving(i)}>Resolve</Button>}
+        </div>
+      ))}
+
       <div className="grid gap-6 lg:grid-cols-3">
         <Card
           className="lg:col-span-2"
@@ -284,10 +372,26 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
               {pending.credit > 0 && ` (after ${fmtINR(pending.credit, pending.currency)} credit)`} · requested {fmtDate(pending.createdAt)}
               {pending.requestedByName ? ` by ${pending.requestedByName}` : ''} · due {fmtDate(pending.dueDate)}
             </p>
-            <p className="mt-1 text-xs text-gray-500">Contact the supplier with payment details, then record the payment here to activate the plan.</p>
+            <p className="mt-1 text-xs text-gray-500">
+              {gateway?.enabled
+                ? 'The supplier can pay online with Razorpay from their portal; the plan then activates automatically. For a bank transfer or other offline payment, record it here.'
+                : 'Contact the supplier with payment details, then record the payment here to activate the plan.'}
+            </p>
+            {(() => {
+              const detail = invoices.find((x) => x._id === pending._id)
+              const failed = (detail?.paymentAttempts || []).filter((a) => a.status === 'failed')
+              return failed.length > 0 && (
+                <p className="mt-1 text-xs text-red-700">
+                  {failed.length} failed online attempt{failed.length > 1 ? 's' : ''} · last: {failed[failed.length - 1].errorDescription || 'declined'} ({fmtDate(failed[failed.length - 1].at)})
+                </p>
+              )
+            })()}
           </div>
           {canManage && (
-            <div className="flex flex-shrink-0 gap-2">
+            <div className="flex flex-shrink-0 flex-wrap gap-2">
+              {gateway?.enabled && hasOnline(invoices.find((x) => x._id === pending._id) || {}) && (
+                <Button variant="secondary" icon="refresh" loading={busy} onClick={() => run(() => syncSubscriptionPayment(supplier._id, pending._id), () => {})}>Check Razorpay</Button>
+              )}
               <Button variant="secondary" onClick={() => setCancelling(pending)}>Cancel invoice</Button>
               <Button variant="success" icon="check" onClick={() => setPaying(pending)}>Record payment</Button>
             </div>
@@ -295,7 +399,7 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
         </div>
       )}
 
-      <Card title="Invoices" subtitle="Plan purchases, renewals and payments" noBody>
+      <Card title="Invoices" subtitle="Plan purchases, renewals and payments" actions={<GatewayStatus gateway={gateway} />} noBody>
         {invoices.length === 0 ? (
           <EmptyState compact icon="doc" title="No invoices yet" message="Invoices appear here when the supplier chooses a plan or the team sets one." />
         ) : (
@@ -329,8 +433,14 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
                       <td className="px-4 py-3 text-gray-600">
                         {i.status === 'paid' ? (
                           <>
-                            <p>{PAYMENT_METHODS[i.paymentMethod] || i.paymentMethod} · {fmtDate(i.paidAt)}</p>
-                            {i.paymentReference && <p className="text-xs text-gray-500">Ref {i.paymentReference}</p>}
+                            <p>
+                              {i.gateway?.paymentId && i.paymentMethod === 'online_gateway'
+                                ? `Razorpay${i.gateway.method ? ` · ${RZP_METHOD[i.gateway.method] || i.gateway.method}` : ''}`
+                                : PAYMENT_METHODS[i.paymentMethod] || i.paymentMethod} · {fmtDate(i.paidAt)}
+                            </p>
+                            {i.gateway?.paymentId && i.paymentMethod === 'online_gateway' ? (
+                              <a href={razorpayUrl(i.gateway.paymentId)} target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-blue-600 hover:underline">{i.gateway.paymentId} ↗</a>
+                            ) : i.paymentReference && <p className="text-xs text-gray-500">Ref {i.paymentReference}</p>}
                             <p className="text-xs text-gray-500">{fmtDate(i.periodStart)} – {fmtDate(i.periodEnd)}{i.recordedBy ? ` · by ${userName(i.recordedBy)}` : ''}</p>
                           </>
                         ) : i.status === 'cancelled' ? (
@@ -338,6 +448,12 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
                         ) : (
                           <p className="text-xs">Due {fmtDate(i.dueDate)}</p>
                         )}
+                        {(i.paymentAttempts || []).filter((a) => a.status !== 'created').length > 0 && (
+                          <p className="mt-0.5 text-[11px] text-gray-400" title={(i.paymentAttempts || []).filter((a) => a.status !== 'created').map((a) => `${fmtDate(a.at)} · ${a.status}${a.method ? ` · ${a.method}` : ''}${a.errorDescription ? ` · ${a.errorDescription}` : ''}`).join('\n')}>
+                            {(i.paymentAttempts || []).filter((a) => a.status !== 'created').length} online attempt(s)
+                          </p>
+                        )}
+                        {i.attention?.resolvedAt && <p className="mt-0.5 text-[11px] text-gray-500">Extra payment resolved: {i.attention.resolution}</p>}
                       </td>
                       <td className="whitespace-nowrap px-6 py-3 text-right">
                         {canManage && i.status === 'pending' && (
@@ -369,6 +485,13 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
         reasonRequired
         onConfirm={(reason) => run(() => cancelSubscriptionInvoice(supplier._id, cancelling._id, reason), () => setCancelling(null))}
         onClose={() => setCancelling(null)}
+      />
+      <ResolvePaymentModal
+        invoice={resolving}
+        gatewayEnabled={!!gateway?.enabled}
+        busy={busy}
+        onClose={() => setResolving(null)}
+        onSubmit={(body) => run(() => resolveSubscriptionPayment(supplier._id, resolving._id, body), () => setResolving(null))}
       />
       <ChangePlanModal
         open={changing}

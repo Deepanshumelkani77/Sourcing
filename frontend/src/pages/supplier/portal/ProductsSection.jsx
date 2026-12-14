@@ -6,42 +6,26 @@ import {
   createSupplierProduct,
   deleteSupplierProduct,
   deleteSupplierProductImage,
+  getProductCategories,
   listSupplierProducts,
   updateSupplierProduct
 } from '../../../services/supplierPortalApi'
-import { CATEGORY_SUGGESTIONS, CURRENCIES, MOQ_UNITS } from '../../../utils/supplierOptions'
+import { CATEGORY_SUGGESTIONS, CURRENCIES, INCOTERMS, MOQ_UNITS } from '../../../utils/supplierOptions'
+import { BIS_OPTIONS, EMPTY_PRODUCT, sectionOf, toProductBody, toProductForm, validateProduct } from '../../../utils/supplierProductForm'
 import {
   Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, ICONS, Icon, Input, LockedFeature, Modal, Select,
   Spinner, Textarea, Toggle, UsageMeter, cx, toast
 } from './ui'
 
-const EMPTY = {
-  productName: '',
-  category: '',
-  specifications: '',
-  moq: '',
-  moqUnit: 'pcs',
-  monthlyCapacity: '',
-  leadTimeDays: '',
-  indicativePrice: '',
-  currency: 'USD',
-  customization: false,
-  isFeatured: false,
-  notes: ''
-}
-
-const toForm = (p) => {
-  const out = { ...EMPTY }
-  Object.keys(EMPTY).forEach((k) => {
-    if (p[k] !== undefined && p[k] !== null) out[k] = typeof EMPTY[k] === 'string' ? String(p[k]) : p[k]
-  })
-  return out
-}
-
 const fmtPrice = (p) =>
   p.indicativePrice === null || p.indicativePrice === undefined
     ? '—'
     : `${p.currency || 'USD'} ${Number(p.indicativePrice).toLocaleString('en-US', { maximumFractionDigits: 4 })}`
+
+// Older products may predate the required listing fields
+const missingKeys = (p) => Object.keys(validateProduct(toProductForm(p)))
+const missingCount = (p) => missingKeys(p).length
+const firstMissing = (p) => missingKeys(p)[0]
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
@@ -121,28 +105,84 @@ const ProductImages = ({ product, limit, onChange }) => {
 }
 
 /* ---------------- add / edit form ---------------- */
-const ProductForm = ({ open, initial, saving, onSave, onClose, categories, features, limits, featuredFull, onImagesChange, onUpgrade }) => {
-  const [v, setV] = useState(EMPTY)
-  const [error, setError] = useState('')
+const SECTIONS = [
+  { key: 'basic', label: 'Product details' },
+  { key: 'supply', label: 'Supply & pricing' },
+  { key: 'specs', label: 'Features & specs' },
+  { key: 'compliance', label: 'Customization & BIS' },
+  { key: 'images', label: 'Images' },
+  { key: 'zh', label: '中文 Chinese' }
+]
+
+const RemoveButton = ({ onClick, label = 'Remove' }) => (
+  <button type="button" onClick={onClick} aria-label={label} className="flex-shrink-0 rounded-lg px-2 text-gray-400 transition hover:bg-gray-100 hover:text-red-600">
+    <Icon d={ICONS.trash} className="h-4 w-4" />
+  </button>
+)
+
+const ListEditor = ({ value, onChange, placeholder, addLabel, max = 30 }) => (
+  <div className="space-y-2">
+    {value.map((item, i) => (
+      <div key={i} className="flex gap-2">
+        <Input value={item} onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))} placeholder={placeholder} maxLength={300} />
+        <RemoveButton onClick={() => onChange(value.filter((_, j) => j !== i))} />
+      </div>
+    ))}
+    {value.length < max && <Button size="sm" variant="secondary" icon="plus" onClick={() => onChange([...value, ''])}>{addLabel}</Button>}
+  </div>
+)
+
+const SpecEditor = ({ value, onChange, disabled, labelPlaceholder = 'e.g. Power', valuePlaceholder = 'e.g. 2 kW' }) => (
+  <div className="space-y-2">
+    {value.map((s, i) => (
+      <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2">
+        <Input value={s.label} disabled={disabled} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder={labelPlaceholder} maxLength={80} aria-label="Specification name" />
+        <Input value={s.value} disabled={disabled} onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} placeholder={valuePlaceholder} maxLength={500} aria-label="Specification value" />
+        {!disabled && <RemoveButton label="Remove specification" onClick={() => onChange(value.filter((_, j) => j !== i))} />}
+      </div>
+    ))}
+    {!disabled && value.length < 40 && <Button size="sm" variant="secondary" icon="plus" onClick={() => onChange([...value, { label: '', value: '' }])}>Add specification</Button>}
+  </div>
+)
+
+const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, taxonomy, supplierCountry, features, limits, featuredFull, onImagesChange, onUpgrade }) => {
+  const [v, setV] = useState(EMPTY_PRODUCT)
+  const [section, setSection] = useState('basic')
+  const [errors, setErrors] = useState({})
   // Reset only when a different product opens, so adding images doesn't wipe unsaved edits
   useEffect(() => {
     if (open) {
-      setV(initial ? toForm(initial) : EMPTY)
-      setError('')
+      setV(toProductForm(initial, { countryOfOrigin: supplierCountry || '' }))
+      setSection(initialSection || 'basic')
+      setErrors({})
     }
   }, [open, initial?._id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const set = (k, val) => setV((s) => ({ ...s, [k]: val }))
+
+  const set = (k, val) => {
+    setV((s) => ({ ...s, [k]: val }))
+    if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }))
+  }
+  const setGroup = (g, k, val) => setV((s) => ({ ...s, [g]: { ...s[g], [k]: val } }))
+  const setZh = (k, val) => setGroup('translationZh', k, val)
   const specsLocked = !features.productSpecifications
+  const subOptions = (v.category && taxonomy.tree?.[v.category]) || taxonomy.subCategories || []
+  const errorSections = new Set(Object.keys(errors).filter((k) => errors[k]).map(sectionOf))
 
   const submit = (e) => {
     e?.preventDefault()
-    if (!v.productName.trim()) return setError('Product name is required')
-    for (const [k, label] of [['moq', 'MOQ'], ['leadTimeDays', 'Lead time'], ['indicativePrice', 'Price']]) {
-      if (v[k] !== '' && (Number.isNaN(Number(v[k])) || Number(v[k]) < 0)) return setError(`${label} must be a positive number`)
+    const errs = validateProduct(v)
+    setErrors(errs)
+    const first = Object.keys(errs)[0]
+    if (first) {
+      setSection(sectionOf(first))
+      return toast(`Please complete the required fields (${Object.keys(errs).length} missing)`, 'error')
     }
-    const body = { ...v }
+    const body = toProductBody(v)
     if (!features.featuredPlacement) delete body.isFeatured
-    if (specsLocked) delete body.specifications
+    if (specsLocked) {
+      delete body.specs
+      delete body.translationZh.specs
+    }
     onSave(body)
   }
 
@@ -151,94 +191,258 @@ const ProductForm = ({ open, initial, saving, onSave, onClose, categories, featu
       open={open}
       onClose={onClose}
       title={initial ? 'Edit product' : 'Add product'}
-      subtitle="Indicative details help our team match you with buyer requests."
+      subtitle="Complete listings are verified faster and match more buyer requests."
       size="lg"
       footer={
         <>
+          <span className="mr-auto hidden text-xs text-gray-500 sm:block"><span className="text-[#F41703]">*</span> Required</span>
           <Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button icon="check" loading={saving} onClick={submit}>{initial ? 'Save product' : 'Add product'}</Button>
         </>
       }
     >
-      <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
+      <form onSubmit={submit} className="space-y-5" noValidate>
         {initial?.verification?.status === 'rejected' && initial.verification.notes && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 sm:col-span-2">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             <p className="font-semibold">Our team asked for changes</p>
             <p className="mt-0.5">{initial.verification.notes}</p>
             <p className="mt-1 text-xs text-red-700">Saving your changes sends the product back for review.</p>
           </div>
         )}
         {initial?.verification?.status === 'verified' && (
-          <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 sm:col-span-2">
-            Changing the name, category, specifications, MOQ, customization or images sends this product back for review.
+          <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+            Changing listing details (name, categories, descriptions, features, specifications, MOQ, customization, BIS or images) sends this product back for review.
             {initial.listing?.live ? ' Your website listing stays online meanwhile.' : ''}
           </p>
         )}
-        <Field label="Product name" required className="sm:col-span-2">
-          <Input value={v.productName} onChange={(e) => set('productName', e.target.value)} placeholder="e.g. Automatic liquid filling machine" maxLength={200} autoFocus />
-        </Field>
-        <Field label="Category">
-          <Input value={v.category} onChange={(e) => set('category', e.target.value)} list="portal-product-categories" placeholder="e.g. Packaging Machinery" />
-        </Field>
-        <Field label="Monthly capacity">
-          <Input value={v.monthlyCapacity} onChange={(e) => set('monthlyCapacity', e.target.value)} placeholder="e.g. 30 sets / month" />
-        </Field>
-        <div className="grid grid-cols-[1fr_110px] gap-2">
-          <Field label="MOQ"><Input type="number" min={0} inputMode="numeric" value={v.moq} onChange={(e) => set('moq', e.target.value)} /></Field>
-          <Field label="Unit"><Select value={v.moqUnit} onChange={(e) => set('moqUnit', e.target.value)} options={MOQ_UNITS} /></Field>
-        </div>
-        <Field label="Lead time (days)">
-          <Input type="number" min={0} inputMode="numeric" value={v.leadTimeDays} onChange={(e) => set('leadTimeDays', e.target.value)} />
-        </Field>
-        <div className="grid grid-cols-[110px_1fr] gap-2">
-          <Field label="Currency"><Select value={v.currency} onChange={(e) => set('currency', e.target.value)} options={CURRENCIES} /></Field>
-          <Field label="Indicative unit price" hint="Optional, FOB or EXW"><Input type="number" min={0} step="any" inputMode="decimal" value={v.indicativePrice} onChange={(e) => set('indicativePrice', e.target.value)} /></Field>
-        </div>
-        <div className="flex items-center">
-          <Toggle checked={v.customization} onChange={(val) => set('customization', val)} label="Customization available" hint="Size, voltage, branding, packaging" />
+
+        <div className="-mx-1 overflow-x-auto border-b border-gray-200 px-1">
+          <nav className="-mb-px flex min-w-max gap-1" role="tablist" aria-label="Product form sections">
+            {SECTIONS.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                role="tab"
+                aria-selected={section === s.key}
+                onClick={() => setSection(s.key)}
+                className={cx(
+                  'flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition-colors',
+                  section === s.key ? 'border-[#F41703] text-[#F41703]' : 'border-transparent text-gray-500 hover:text-gray-800'
+                )}
+              >
+                {s.label}
+                {errorSections.has(s.key) && <span className="h-1.5 w-1.5 rounded-full bg-red-500" title="Missing required fields" />}
+              </button>
+            ))}
+          </nav>
         </div>
 
-        <Field label="Key specifications" className="sm:col-span-2" hint={specsLocked ? 'Product specifications are included from the Basic plan.' : undefined}>
-          <Textarea
-            rows={4}
-            value={v.specifications}
-            onChange={(e) => set('specifications', e.target.value)}
-            disabled={specsLocked}
-            placeholder={specsLocked ? 'Upgrade to Basic to add specifications' : 'Model, capacity, dimensions, materials, power, certifications...'}
-          />
-        </Field>
-
-        {features.featuredPlacement && (
-          <div className="sm:col-span-2">
-            <Toggle
-              checked={v.isFeatured}
-              onChange={(val) => set('isFeatured', val)}
-              disabled={!v.isFeatured && featuredFull && !initial?.isFeatured}
-              label="Feature this product"
-              hint={!v.isFeatured && featuredFull && !initial?.isFeatured ? `You've used all ${limits.featuredProducts} featured slots. Unfeature another product first.` : `Featured products get priority placement (${limits.featuredProducts} slots on your plan).`}
-            />
+        {section === 'basic' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Product name" required error={errors.productName} className="sm:col-span-2">
+              <Input value={v.productName} onChange={(e) => set('productName', e.target.value)} placeholder="e.g. Automatic liquid filling machine" maxLength={200} autoFocus />
+            </Field>
+            <Field label="Category" required error={errors.category} hint="Choose from the list or type your own">
+              <Input value={v.category} onChange={(e) => set('category', e.target.value)} list="portal-product-categories" placeholder="e.g. Packaging Machinery" maxLength={120} autoComplete="off" />
+            </Field>
+            <Field label="Sub category" required error={errors.subCategory} hint="The product type within the category">
+              <Input value={v.subCategory} onChange={(e) => set('subCategory', e.target.value)} list="portal-product-sub-categories" placeholder="e.g. Filling Machines" maxLength={120} autoComplete="off" />
+            </Field>
+            <Field label="Model number">
+              <Input value={v.modelNumber} onChange={(e) => set('modelNumber', e.target.value)} placeholder="e.g. GF-4H" maxLength={120} />
+            </Field>
+            <Field label="Brand">
+              <Input value={v.brandName} onChange={(e) => set('brandName', e.target.value)} placeholder="Your brand, or OEM" maxLength={120} />
+            </Field>
+            <Field label="Short description" required error={errors.shortDescription} hint={`${v.shortDescription.length}/500 · one or two sentences about what it is and who it is for`} className="sm:col-span-2">
+              <Textarea rows={2} value={v.shortDescription} onChange={(e) => set('shortDescription', e.target.value)} maxLength={500} />
+            </Field>
+            <Field label="Detailed description" hint="Materials, how it works, quality standards, what makes it better" className="sm:col-span-2">
+              <Textarea rows={5} value={v.description} onChange={(e) => set('description', e.target.value)} maxLength={5000} />
+            </Field>
+            <datalist id="portal-product-categories">{taxonomy.categories.map((c) => <option key={c} value={c} />)}</datalist>
+            <datalist id="portal-product-sub-categories">{subOptions.map((c) => <option key={c} value={c} />)}</datalist>
           </div>
         )}
 
-        <Field label="Notes" className="sm:col-span-2">
-          <Textarea value={v.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Anything else our sourcing team should know" />
-        </Field>
+        {section === 'supply' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-[1fr_130px] gap-2">
+              <Field label="MOQ" required error={errors.moq} hint="Minimum order quantity">
+                <Input type="number" min={0} inputMode="numeric" value={v.moq} onChange={(e) => set('moq', e.target.value)} />
+              </Field>
+              <Field label="MOQ unit" required error={errors.moqUnit}>
+                <Select value={v.moqUnit} onChange={(e) => set('moqUnit', e.target.value)} options={MOQ_UNITS.includes(v.moqUnit) ? MOQ_UNITS : [v.moqUnit, ...MOQ_UNITS]} />
+              </Field>
+            </div>
+            <Field label="Monthly capacity" required error={errors.monthlyCapacity} hint="How much you can produce per month">
+              <Input value={v.monthlyCapacity} onChange={(e) => set('monthlyCapacity', e.target.value)} placeholder="e.g. 30 sets / month" maxLength={120} />
+            </Field>
+            <Field label="Lead time (days)" required error={errors.leadTimeDays} hint="From order confirmation to ready for shipment">
+              <Input type="number" min={0} inputMode="numeric" value={v.leadTimeDays} onChange={(e) => set('leadTimeDays', e.target.value)} />
+            </Field>
+            <div className="grid grid-cols-[110px_1fr] gap-2">
+              <Field label="Currency"><Select value={v.currency} onChange={(e) => set('currency', e.target.value)} options={CURRENCIES} /></Field>
+              <Field label="Indicative unit price" error={errors.indicativePrice} hint="Optional"><Input type="number" min={0} step="any" inputMode="decimal" value={v.indicativePrice} onChange={(e) => set('indicativePrice', e.target.value)} /></Field>
+            </div>
+            <Field label="Price terms (Incoterm)">
+              <Select value={v.incoterm} onChange={(e) => set('incoterm', e.target.value)} options={INCOTERMS} placeholder="Not specified" />
+            </Field>
+            <Field label="Port of loading">
+              <Input value={v.portOfLoading} onChange={(e) => set('portOfLoading', e.target.value)} placeholder="e.g. Ningbo, Shenzhen" maxLength={120} />
+            </Field>
+            <Field label="HS code" hint="Customs tariff code, if known">
+              <Input value={v.hsCode} onChange={(e) => set('hsCode', e.target.value)} placeholder="e.g. 8422.30" maxLength={20} />
+            </Field>
+            <Field label="Warranty">
+              <Input value={v.warranty} onChange={(e) => set('warranty', e.target.value)} placeholder="e.g. 12 months, spare parts included" maxLength={300} />
+            </Field>
+            <div className="space-y-3">
+              <Toggle checked={v.sampleAvailable} onChange={(val) => set('sampleAvailable', val)} label="Samples available" hint="Buyers can order a sample before bulk production" />
+              {v.sampleAvailable && (
+                <Field label={`Sample cost (${v.currency})`} error={errors.sampleCost} hint="Leave empty if samples are free">
+                  <Input type="number" min={0} step="any" value={v.sampleCost} onChange={(e) => set('sampleCost', e.target.value)} />
+                </Field>
+              )}
+            </div>
+            <Field label="Packaging details">
+              <Textarea rows={2} value={v.packagingDetails} onChange={(e) => set('packagingDetails', e.target.value)} placeholder="e.g. Wooden case, 1 set per case, 180 × 90 × 160 cm" maxLength={1000} />
+            </Field>
+            {features.featuredPlacement && (
+              <div className="sm:col-span-2">
+                <Toggle
+                  checked={v.isFeatured}
+                  onChange={(val) => set('isFeatured', val)}
+                  disabled={!v.isFeatured && featuredFull && !initial?.isFeatured}
+                  label="Feature this product"
+                  hint={!v.isFeatured && featuredFull && !initial?.isFeatured ? `You've used all ${limits.featuredProducts} featured slots. Unfeature another product first.` : `Featured products get priority placement (${limits.featuredProducts} slots on your plan).`}
+                />
+              </div>
+            )}
+            <Field label="Notes for our sourcing team" className="sm:col-span-2">
+              <Textarea value={v.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Anything else we should know (not shown on the website)" maxLength={2000} />
+            </Field>
+          </div>
+        )}
 
-        <div className="sm:col-span-2">
-          <p className="mb-1.5 text-sm font-medium text-gray-700">Product images</p>
-          {!features.productImages ? (
-            <LockedFeature compact title="Product images" message="Show buyers what you make." plan="Basic" onUpgrade={onUpgrade} />
-          ) : initial ? (
-            <ProductImages product={initial} limit={limits.imagesPerProduct} onChange={onImagesChange} />
-          ) : (
-            <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">Save the product first, then open it again to add up to {limits.imagesPerProduct} images.</p>
-          )}
-        </div>
+        {section === 'specs' && (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Key features" hint="Short selling points, one per line" className="sm:col-span-2">
+              <ListEditor value={v.features} onChange={(val) => set('features', val)} placeholder="e.g. 4 filling heads, ±0.5% accuracy" addLabel="Add feature" />
+            </Field>
+            <div className="sm:col-span-2">
+              <p className="mb-1.5 text-sm font-medium text-gray-700">Technical specifications</p>
+              {specsLocked ? (
+                <LockedFeature compact title="Product specifications" message="Add a full specification table to your products." plan="Basic" onUpgrade={onUpgrade} />
+              ) : (
+                <SpecEditor value={v.specs} onChange={(val) => set('specs', val)} />
+              )}
+            </div>
+            <Field label="Applications" hint="Industries or uses">
+              <ListEditor value={v.applications} onChange={(val) => set('applications', val)} placeholder="e.g. Edible oil bottling" addLabel="Add application" />
+            </Field>
+            <Field label="Package contents" hint="What the buyer receives">
+              <ListEditor value={v.packageContents} onChange={(val) => set('packageContents', val)} placeholder="e.g. Main machine, spare parts kit" addLabel="Add item" />
+            </Field>
+          </div>
+        )}
 
-        <datalist id="portal-product-categories">
-          {categories.map((c) => <option key={c} value={c} />)}
-        </datalist>
-        {error && <p role="alert" className="text-sm text-red-600 sm:col-span-2">{error}</p>}
+        {section === 'compliance' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Toggle checked={v.customization} onChange={(val) => set('customization', val)} label="Customization available (OEM / ODM)" hint="Size, voltage, logo, colour, packaging" />
+            </div>
+            {v.customization && (
+              <Field label="Customization details" className="sm:col-span-2">
+                <Input value={v.customizationDetails} onChange={(e) => set('customizationDetails', e.target.value)} placeholder="e.g. Logo printing, custom voltage (110/220/380 V), colour on request" maxLength={500} />
+              </Field>
+            )}
+            <Field label="Country of origin">
+              <Input value={v.countryOfOrigin} onChange={(e) => set('countryOfOrigin', e.target.value)} placeholder="e.g. China" maxLength={80} />
+            </Field>
+            <div className="border-t border-gray-100 pt-4 sm:col-span-2">
+              <p className="text-sm font-semibold text-gray-900">BIS certification (India)</p>
+              <p className="text-xs text-gray-500">Many products sold in India need a Bureau of Indian Standards licence. Tell us if yours is covered.</p>
+              <div className="mt-3 inline-flex flex-wrap rounded-lg border border-gray-200 bg-gray-50 p-1" role="radiogroup" aria-label="BIS certification">
+                {BIS_OPTIONS.map((o) => (
+                  <button
+                    key={o.value || 'none'}
+                    type="button"
+                    role="radio"
+                    aria-checked={v.bis.status === o.value}
+                    onClick={() => setGroup('bis', 'status', o.value)}
+                    className={cx('rounded-md px-3 py-1.5 text-sm font-medium transition', v.bis.status === o.value ? 'bg-white text-gray-900 shadow-sm ring-1 ring-gray-200' : 'text-gray-600 hover:text-gray-900')}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {v.bis.status === 'applicable' && (
+              <>
+                <Field label="Indian Standard (IS) number" required error={errors.bisStandard}>
+                  <Input value={v.bis.standard} onChange={(e) => { setGroup('bis', 'standard', e.target.value); setErrors((x) => ({ ...x, bisStandard: undefined })) }} placeholder="e.g. IS 13252 (Part 1):2010" maxLength={120} />
+                </Field>
+                <Field label="BIS licence number" hint="If you already hold one">
+                  <Input value={v.bis.licenseNumber} onChange={(e) => setGroup('bis', 'licenseNumber', e.target.value)} placeholder="e.g. R-41001234" maxLength={80} />
+                </Field>
+              </>
+            )}
+            {v.bis.status && (
+              <Field label="BIS note" className="sm:col-span-2">
+                <Input value={v.bis.note} onChange={(e) => setGroup('bis', 'note', e.target.value)} maxLength={500} />
+              </Field>
+            )}
+          </div>
+        )}
+
+        {section === 'images' && (
+          <div>
+            {!features.productImages ? (
+              <LockedFeature compact title="Product images" message="Show buyers what you make." plan="Basic" onUpgrade={onUpgrade} />
+            ) : initial ? (
+              <>
+                <p className="mb-3 text-sm text-gray-600">Clear photos of the actual product on a plain background are verified fastest. The first image is the cover.</p>
+                <ProductImages product={initial} limit={limits.imagesPerProduct} onChange={onImagesChange} />
+              </>
+            ) : (
+              <p className="rounded-lg bg-gray-50 px-3 py-3 text-sm text-gray-600">Add the product first. The images step opens right after, so you can upload up to {limits.imagesPerProduct} photos.</p>
+            )}
+          </div>
+        )}
+
+        {section === 'zh' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 sm:col-span-2">Optional. 填写中文信息，网站中文版将使用这些内容。</p>
+            <Field label="产品名称 Product name" className="sm:col-span-2">
+              <Input value={v.translationZh.productName} onChange={(e) => setZh('productName', e.target.value)} maxLength={200} />
+            </Field>
+            <Field label="类别 Category"><Input value={v.translationZh.category} onChange={(e) => setZh('category', e.target.value)} maxLength={120} /></Field>
+            <Field label="子类别 Sub category"><Input value={v.translationZh.subCategory} onChange={(e) => setZh('subCategory', e.target.value)} maxLength={120} /></Field>
+            <Field label="简短描述 Short description" className="sm:col-span-2">
+              <Textarea rows={2} value={v.translationZh.shortDescription} onChange={(e) => setZh('shortDescription', e.target.value)} maxLength={500} />
+            </Field>
+            <Field label="详细描述 Description" className="sm:col-span-2">
+              <Textarea rows={4} value={v.translationZh.description} onChange={(e) => setZh('description', e.target.value)} maxLength={5000} />
+            </Field>
+            <Field label="产品特点 Key features" className="sm:col-span-2">
+              <ListEditor value={v.translationZh.features} onChange={(val) => setZh('features', val)} addLabel="添加 Add feature" />
+            </Field>
+            {!specsLocked && (
+              <div className="sm:col-span-2">
+                <p className="mb-1.5 text-sm font-medium text-gray-700">技术规格 Specifications</p>
+                <SpecEditor value={v.translationZh.specs} onChange={(val) => setZh('specs', val)} labelPlaceholder="例如 功率" valuePlaceholder="例如 2 kW" />
+              </div>
+            )}
+            <Field label="应用 Applications"><ListEditor value={v.translationZh.applications} onChange={(val) => setZh('applications', val)} addLabel="添加 Add" /></Field>
+            <Field label="包装内容 Package contents"><ListEditor value={v.translationZh.packageContents} onChange={(val) => setZh('packageContents', val)} addLabel="添加 Add" /></Field>
+            {v.customization && (
+              <Field label="定制说明 Customization details" className="sm:col-span-2">
+                <Input value={v.translationZh.customizationDetails} onChange={(e) => setZh('customizationDetails', e.target.value)} maxLength={500} />
+              </Field>
+            )}
+          </div>
+        )}
         <button type="submit" className="hidden" />
       </form>
     </Modal>
@@ -246,15 +450,24 @@ const ProductForm = ({ open, initial, saving, onSave, onClose, categories, featu
 }
 
 /* ---------------- bulk upload (Enterprise) ---------------- */
-const CSV_COLUMNS = ['productName', 'category', 'specifications', 'moq', 'moqUnit', 'monthlyCapacity', 'leadTimeDays', 'indicativePrice', 'currency', 'customization', 'notes']
+// List columns (features, applications, packageContents) take several values separated by "|"
+const CSV_COLUMNS = [
+  'productName', 'category', 'subCategory', 'shortDescription', 'description', 'modelNumber', 'brandName',
+  'features', 'specifications', 'applications', 'packageContents',
+  'moq', 'moqUnit', 'monthlyCapacity', 'leadTimeDays', 'indicativePrice', 'currency', 'incoterm', 'portOfLoading', 'hsCode',
+  'sampleAvailable', 'sampleCost', 'customization', 'customizationDetails', 'countryOfOrigin', 'packagingDetails', 'warranty', 'notes'
+]
+const BOOLEAN_COLUMNS = ['customization', 'sampleAvailable']
 const HEADER_ALIASES = {
-  productname: 'productName', product: 'productName', name: 'productName',
-  category: 'category', specifications: 'specifications', specs: 'specifications',
-  moq: 'moq', moqunit: 'moqUnit', unit: 'moqUnit',
-  monthlycapacity: 'monthlyCapacity', capacity: 'monthlyCapacity',
-  leadtimedays: 'leadTimeDays', leadtime: 'leadTimeDays',
-  indicativeprice: 'indicativePrice', price: 'indicativePrice', unitprice: 'indicativePrice',
-  currency: 'currency', customization: 'customization', customizable: 'customization', notes: 'notes'
+  ...Object.fromEntries(CSV_COLUMNS.map((c) => [c.toLowerCase(), c])),
+  product: 'productName', name: 'productName',
+  subcategory: 'subCategory', sub: 'subCategory',
+  shortdesc: 'shortDescription', summary: 'shortDescription',
+  model: 'modelNumber', brand: 'brandName',
+  specs: 'specifications', unit: 'moqUnit',
+  capacity: 'monthlyCapacity', leadtime: 'leadTimeDays',
+  price: 'indicativePrice', unitprice: 'indicativePrice',
+  customizable: 'customization', samples: 'sampleAvailable', origin: 'countryOfOrigin', packaging: 'packagingDetails'
 }
 
 // Small RFC 4180 parser: quoted fields, escaped quotes, commas and newlines inside quotes
@@ -290,7 +503,7 @@ const rowsFromCsv = (text) => {
     keys.forEach((k, i) => {
       if (!k) return
       const val = String(cells[i] ?? '').trim()
-      if (k === 'customization') o[k] = /^(yes|y|true|1)$/i.test(val)
+      if (BOOLEAN_COLUMNS.includes(k)) o[k] = /^(yes|y|true|1)$/i.test(val)
       else if (val !== '') o[k] = val
     })
     return o
@@ -298,7 +511,15 @@ const rowsFromCsv = (text) => {
   return { rows, unknown: header.filter((h, i) => !keys[i]) }
 }
 
-const TEMPLATE = `${CSV_COLUMNS.join(',')}\nAutomatic liquid filling machine,Packaging Machinery,"4 heads, 2 kW, SUS304",1,sets,30 sets / month,25,6800,USD,yes,\n`
+const TEMPLATE_ROW = [
+  'Automatic liquid filling machine', 'Packaging Machinery', 'Filling Machines',
+  'Servo-driven 4-head filler for oils and sauces, 500-2,000 bottles per hour.', '', 'GF-4H', '',
+  '4 filling heads|±0.5% accuracy|Touch-screen PLC', 'Power: 2 kW; Material: SUS304', 'Edible oil|Sauces', 'Main machine|Spare parts kit',
+  '1', 'sets', '30 sets / month', '25', '6800', 'USD', 'FOB', 'Ningbo', '8422.30',
+  'yes', '500', 'yes', 'Voltage and nozzle size on request', 'China', 'Wooden case', '12 months', ''
+]
+const csvCell = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
+const TEMPLATE = `${CSV_COLUMNS.join(',')}\n${TEMPLATE_ROW.map(csvCell).join(',')}\n`
 
 const BulkUpload = ({ open, onClose, remaining, onDone }) => {
   const [parsed, setParsed] = useState(null)
@@ -369,7 +590,8 @@ const BulkUpload = ({ open, onClose, remaining, onDone }) => {
       <div className="space-y-4 text-sm">
         <ol className="list-decimal space-y-1 pl-5 text-gray-600">
           <li>Download the template and fill in one product per row (Excel: <i>Save as → CSV UTF-8</i>).</li>
-          <li>Only <b>productName</b> is required. Use yes/no for <b>customization</b>.</li>
+          <li>Required: <b>productName, category, subCategory, shortDescription, moq, moqUnit, monthlyCapacity, leadTimeDays</b>.</li>
+          <li>Separate several features, applications or package contents with <b>|</b>, and specifications with <b>;</b> (<i>Power: 2 kW; Weight: 80 kg</i>). Use yes/no for <b>customization</b> and <b>sampleAvailable</b>.</li>
           <li>Upload the file and review the result. Add images to each product afterwards.</li>
         </ol>
         <div className="flex flex-wrap gap-2">
@@ -385,7 +607,7 @@ const BulkUpload = ({ open, onClose, remaining, onDone }) => {
               {parsed.rows.slice(0, 20).map((r, i) => (
                 <li key={i} className="flex justify-between gap-3 px-4 py-2">
                   <span className={cx('truncate', r.productName ? 'text-gray-800' : 'text-red-600')}>{r.productName || 'Missing product name'}</span>
-                  <span className="flex-shrink-0 text-xs text-gray-400">{r.category || ''}</span>
+                  <span className="flex-shrink-0 text-xs text-gray-400">{[r.category, r.subCategory].filter(Boolean).join(' › ')}</span>
                 </li>
               ))}
             </ul>
@@ -417,6 +639,8 @@ const ProductsSection = ({ profile, reload, goTo }) => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null) // null | 'new' | product
+  const [openSection, setOpenSection] = useState('basic')
+  const [catalogue, setCatalogue] = useState({ categories: [], subCategories: [], tree: {} })
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -437,16 +661,23 @@ const ProductsSection = ({ profile, reload, goTo }) => {
   }, [])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    getProductCategories().then((r) => setCatalogue({ categories: [], subCategories: [], tree: {}, ...(r.data || {}) })).catch(() => {})
+  }, [])
 
-  const categories = useMemo(
-    () => [...new Set([...(profile.supplier.capabilities?.categories || []), ...CATEGORY_SUGGESTIONS])],
-    [profile.supplier.capabilities?.categories]
+  // Website catalogue categories first, then the supplier's own and common suggestions
+  const taxonomy = useMemo(
+    () => ({
+      ...catalogue,
+      categories: [...new Set([...catalogue.categories, ...(profile.supplier.capabilities?.categories || []), ...CATEGORY_SUGGESTIONS])]
+    }),
+    [catalogue, profile.supplier.capabilities?.categories]
   )
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return items
-    return items.filter((p) => `${p.productName} ${p.category} ${p.specifications}`.toLowerCase().includes(q))
+    return items.filter((p) => `${p.productName} ${p.category} ${p.subCategory || ''} ${p.modelNumber || ''} ${p.specifications}`.toLowerCase().includes(q))
   }, [items, query])
 
   const atLimit = usage ? usage.listed >= usage.limit : false
@@ -464,13 +695,21 @@ const ProductsSection = ({ profile, reload, goTo }) => {
       if (editing === 'new') {
         const res = await createSupplierProduct(values)
         setItems((list) => [res.data, ...list])
-        toast('Product added')
+        // Straight on to photos, which need a saved product
+        if (features.productImages) {
+          toast('Product added. Now add some photos.')
+          setOpenSection('images')
+          setEditing(res.data)
+        } else {
+          toast('Product added')
+          setEditing(null)
+        }
       } else {
         const res = await updateSupplierProduct(editing._id, values)
         replaceItem(res.data)
-        toast('Product updated')
+        toast(res.message || 'Product updated')
+        setEditing(null)
       }
-      setEditing(null)
       load()
       reload()
     } catch (err) {
@@ -496,8 +735,13 @@ const ProductsSection = ({ profile, reload, goTo }) => {
     }
   }
 
+  const openForm = (p, sectionKey = 'basic') => {
+    setOpenSection(sectionKey)
+    setEditing(p)
+  }
+
   const addButton = (
-    <Button icon="plus" onClick={() => setEditing('new')} disabled={atLimit} title={atLimit ? 'Plan limit reached' : undefined}>Add product</Button>
+    <Button icon="plus" onClick={() => openForm('new')} disabled={atLimit} title={atLimit ? 'Plan limit reached' : undefined}>Add product</Button>
   )
 
   return (
@@ -539,7 +783,7 @@ const ProductsSection = ({ profile, reload, goTo }) => {
             icon="box"
             title="No products yet"
             message="Add your main products so our sourcing team can match you with buyer requests."
-            action={<Button icon="plus" onClick={() => setEditing('new')}>Add your first product</Button>}
+            action={<Button icon="plus" onClick={() => openForm('new')}>Add your first product</Button>}
           />
         ) : (
           <>
@@ -585,7 +829,7 @@ const ProductsSection = ({ profile, reload, goTo }) => {
                                 </a>
                               )}
                               {p.isFeatured && <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Icon d={ICONS.star} className="h-3 w-3" strokeWidth={2.2} />Featured</Badge>}
-                              {p.category && <span className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">{p.category}</span>}
+                              {p.category && <span className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">{[p.category, p.subCategory].filter(Boolean).join(' › ')}</span>}
                               {p.customization && <span className="rounded bg-blue-50 px-2 py-0.5 text-xs text-blue-700">Customizable</span>}
                               {p.images?.length > 1 && <span className="text-xs text-gray-400">{p.images.length} images</span>}
                               {!p.editable && <Badge className="bg-gray-50 text-gray-500 ring-gray-200">Added by IndoChinaBridge</Badge>}
@@ -593,7 +837,12 @@ const ProductsSection = ({ profile, reload, goTo }) => {
                             {p.verification?.status === 'rejected' && p.verification.notes && (
                               <p className="mt-1.5 max-w-md text-xs text-red-700"><b>Changes needed:</b> {p.verification.notes}</p>
                             )}
-                            {p.specifications && <p className="mt-1.5 line-clamp-2 max-w-md text-xs text-gray-500">{p.specifications}</p>}
+                            {(p.shortDescription || p.specifications) && <p className="mt-1.5 line-clamp-2 max-w-md text-xs text-gray-500">{p.shortDescription || p.specifications}</p>}
+                            {p.editable && missingCount(p) > 0 && (
+                              <button type="button" onClick={() => openForm(p, sectionOf(firstMissing(p)))} className="mt-1.5 text-xs font-semibold text-amber-700 hover:underline">
+                                {missingCount(p)} required field{missingCount(p) > 1 ? 's' : ''} missing · complete listing
+                              </button>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -604,7 +853,7 @@ const ProductsSection = ({ profile, reload, goTo }) => {
                       <td className="whitespace-nowrap px-6 py-4 text-right">
                         {p.editable ? (
                           <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="sm" icon="edit" onClick={() => setEditing(p)}>Edit</Button>
+                            <Button variant="ghost" size="sm" icon="edit" onClick={() => openForm(p)}>Edit</Button>
                             <Button variant="ghost" size="sm" icon="trash" onClick={() => setDeleting(p)} aria-label={`Remove ${p.productName}`} />
                           </div>
                         ) : (
@@ -630,10 +879,12 @@ const ProductsSection = ({ profile, reload, goTo }) => {
       <ProductForm
         open={!!editing}
         initial={editing && editing !== 'new' ? editing : null}
+        initialSection={openSection}
         saving={saving}
         onSave={save}
         onClose={() => !saving && setEditing(null)}
-        categories={categories}
+        taxonomy={taxonomy}
+        supplierCountry={profile.supplier.country}
         features={features}
         limits={limits}
         featuredFull={featuredFull}

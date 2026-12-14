@@ -58,7 +58,12 @@ app.use(
   })
 );
 
-app.use(express.json());
+// Keep the raw body: the Razorpay webhook signature is computed over the exact bytes received
+app.use(express.json({
+  verify: (req, res, buf) => {
+    if (req.originalUrl.startsWith("/api/supplier-portal/payments/")) req.rawBody = buf.toString("utf8");
+  },
+}));
 
 app.use(express.urlencoded({
   extended: true,

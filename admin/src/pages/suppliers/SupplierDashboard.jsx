@@ -214,9 +214,25 @@ const SupplierDashboard = () => {
       {subscriptions && (
         <Card
           title="Supplier subscriptions"
-          subtitle="Paid plans and invoices awaiting payment"
+          subtitle={subscriptions.gateway?.enabled
+            ? `Paid plans and invoices awaiting payment · online payments via Razorpay (${subscriptions.gateway.mode === 'live' ? 'live' : 'test mode'})`
+            : 'Paid plans and invoices awaiting payment · online payments are off'}
           actions={<Link to="/suppliers/directory?plan=paid&sort=plan" className="text-sm font-semibold text-[#F41703] hover:underline">Paid suppliers →</Link>}
         >
+          {subscriptions.needsAttention?.length > 0 && (
+            <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              <p className="font-semibold">{subscriptions.needsAttention.length} online payment{subscriptions.needsAttention.length > 1 ? 's' : ''} need a refund or manual activation</p>
+              <ul className="mt-1 space-y-0.5">
+                {subscriptions.needsAttention.map((i) => (
+                  <li key={i._id}>
+                    <Link to={i.supplier ? `/suppliers/${i.supplier._id}?tab=subscription` : '#'} className="hover:underline">
+                      {i.supplier?.companyName || 'Supplier'} · <span className="font-mono">{i.invoiceNumber}</span> · {fmtINR(i.attention?.amount, i.currency)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

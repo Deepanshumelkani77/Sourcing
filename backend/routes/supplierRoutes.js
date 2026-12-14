@@ -76,6 +76,8 @@ router.get("/:id/subscription", can("view"), billing.getSubscription);
 router.post("/:id/subscription", can("approve"), billing.setPlan);
 router.post("/:id/subscription/invoices/:invoiceId/pay", can("approve"), billing.markInvoicePaid);
 router.post("/:id/subscription/invoices/:invoiceId/cancel", can("approve"), billing.cancelInvoice);
+router.post("/:id/subscription/invoices/:invoiceId/sync-payment", can("view"), billing.syncPayment);
+router.post("/:id/subscription/invoices/:invoiceId/resolve-payment", can("approve"), billing.resolvePayment);
 
 /* ----- Sub-records ----- */
 const mountRecords = (segment, handlers, perms = {}) => {

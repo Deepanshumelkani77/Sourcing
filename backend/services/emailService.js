@@ -280,6 +280,36 @@ const sendSampleRequestReceivedEmail = (email, { name, requestNumber, productNam
 `,
   });
 
+const METHOD_LABEL = { card: "Card", upi: "UPI", netbanking: "Net banking", wallet: "Wallet", emi: "EMI", paylater: "Pay later" };
+const receiptDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "");
+
+const sendSupplierPaymentReceiptEmail = (to, { name, companyName, invoiceNumber, planName, amount, currency, paymentId, method, paidAt, periodStart, periodEnd, portalUrl }) => {
+  const row = (label, value, first) =>
+    `<tr><td style="padding:9px 0;color:#888;${first ? "" : "border-top:1px solid #eee;"}">${label}</td><td style="padding:9px 0;color:#222;text-align:right;${first ? "" : "border-top:1px solid #eee;"}">${value}</td></tr>`;
+  const money = `${escapeHtml(currency || "INR")} ${Number(amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return sendOrThrow({
+    to: Array.isArray(to) ? to : [to],
+    subject: `Payment received · ${planName} activated (${invoiceNumber})`,
+    html: supplierEmailLayout(`
+      <h2 style="margin:0 0 10px;color:#222;">Thank you, your payment was successful</h2>
+      <p style="color:#666;font-size:15px;">Hi ${escapeHtml(name)}, we have received your payment${companyName ? ` for <b>${escapeHtml(companyName)}</b>` : ""}. Your <b>${escapeHtml(planName)}</b> is now active.</p>
+      <table style="width:100%;border-collapse:collapse;margin:22px 0;font-size:14px;">
+        ${row("Invoice", `<b>${escapeHtml(invoiceNumber)}</b>`, true)}
+        ${row("Plan", escapeHtml(planName))}
+        ${row("Amount paid", `<b>${money}</b>`)}
+        ${row("Paid on", escapeHtml(receiptDate(paidAt)))}
+        ${method ? row("Payment method", escapeHtml(METHOD_LABEL[method] || method)) : ""}
+        ${paymentId ? row("Razorpay payment ID", `<span style="font-family:monospace;">${escapeHtml(paymentId)}</span>`) : ""}
+        ${periodStart && periodEnd ? row("Plan period", `${escapeHtml(receiptDate(periodStart))} – ${escapeHtml(receiptDate(periodEnd))}`) : ""}
+      </table>
+      <div style="text-align:center;margin:28px 0;">
+        <a href="${escapeHtml(portalUrl)}" style="display:inline-block;background:#F41703;color:#ffffff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:bold;">Open supplier portal</a>
+      </div>
+      <p style="color:#777;font-size:13px;">Keep this email as your payment confirmation. For billing questions, reply to this email or write to info@indochinabridge.com.</p>
+    `),
+  });
+};
+
 module.exports = {
   sendSampleRequestReceivedEmail,
   sendSignupOTPEmail,
@@ -288,4 +318,5 @@ module.exports = {
   sendSupplierOTPEmail,
   sendSupplierPasswordResetEmail,
   sendSupplierWelcomeEmail,
+  sendSupplierPaymentReceiptEmail,
 };

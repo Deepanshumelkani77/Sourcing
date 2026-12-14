@@ -133,15 +133,10 @@ const productSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Two-level catalogue taxonomy: category -> subCategory -> products
     category: {
       type: String,
       required: true,
-      trim: true,
-    },
-
-    mainCategory: {
-      type: String,
-      default: "",
       trim: true,
     },
 
@@ -334,7 +329,6 @@ productSchema.methods.getLocalizedData = function (language = "en") {
       shortDescription: translation.shortDescription,
       description: translation.description,
       category: translation.category,
-      mainCategory: translation.mainCategory,
       subCategory: translation.subCategory,
       features: translation.features,
       specifications: translation.specifications,

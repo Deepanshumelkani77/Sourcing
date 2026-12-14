@@ -94,6 +94,9 @@ export const getSupplierSubscription = (id) => get(`${BASE}/${id}/subscription`)
 export const setSupplierPlan = (id, body) => post(`${BASE}/${id}/subscription`, body)
 export const markSubscriptionInvoicePaid = (id, invoiceId, body) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/pay`, body)
 export const cancelSubscriptionInvoice = (id, invoiceId, reason) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/cancel`, { reason })
+// Razorpay: look up missed payments; refund or resolve a payment flagged for refund
+export const syncSubscriptionPayment = (id, invoiceId) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/sync-payment`)
+export const resolveSubscriptionPayment = (id, invoiceId, body) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/resolve-payment`, body)
 export const listSubscriptionInvoices = (params) => get(`${BASE}/subscription-invoices`, clean(params))
 
 /* ---------- verification of supplier-added products ---------- */

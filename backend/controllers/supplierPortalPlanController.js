@@ -7,6 +7,7 @@ const mongoose = require("mongoose");
 
 const Supplier = require("../models/Supplier");
 const SupplierProduct = require("../models/SupplierProduct");
+const { missingRequired, parseSpecifications } = require("../utils/supplierProductFields");
 const SupplierDocument = require("../models/SupplierDocument");
 const SupplierQuotation = require("../models/SupplierQuotation");
 const SupplierSample = require("../models/SupplierSample");
@@ -58,6 +59,13 @@ exports.listPlans = handle(async (req, res) => {
   res.json({ success: true, data: publicPlans(), paymentsEnabled: payments.paymentsEnabled() });
 });
 
+// Latest failed online attempt on a pending invoice, so the supplier knows why
+const lastPaymentError = (i) => {
+  if (i.status !== "pending") return null;
+  const failed = [...(i.paymentAttempts || [])].reverse().find((a) => a.status === "failed");
+  return failed ? { description: failed.errorDescription || "The payment did not go through", at: failed.at } : null;
+};
+
 const invoiceView = (i) => ({
   _id: i._id,
   invoiceNumber: i.invoiceNumber,
@@ -73,6 +81,8 @@ const invoiceView = (i) => ({
   dueDate: i.dueDate,
   paidAt: i.paidAt,
   paymentMethod: i.paymentMethod,
+  onlinePayment: i.status === "paid" && i.gateway?.paymentId ? { provider: i.gateway.provider, paymentId: i.gateway.paymentId, method: i.gateway.method } : null,
+  lastPaymentError: lastPaymentError(i),
   periodStart: i.periodStart,
   periodEnd: i.periodEnd,
   cancelledAt: i.cancelledAt,
@@ -116,6 +126,7 @@ exports.getSubscription = handle(async (req, res) => {
       nextReviewAt,
       renewalWindowDays: RENEWAL_WINDOW_DAYS,
       paymentsEnabled: payments.paymentsEnabled(),
+      paymentMode: payments.paymentsEnabled() ? payments.mode() : null,
     },
   });
 });
@@ -154,15 +165,57 @@ exports.cancelInvoice = handle(async (req, res) => {
   res.json({ success: true, message: "Plan request cancelled" });
 });
 
-// Online payment hand-off. Returns 503 until a gateway is connected (see services/supplierPaymentGateway.js).
+// Online payment: opens Razorpay Checkout for a pending invoice
 exports.checkoutInvoice = handle(async (req, res) => {
   const invoice = await loadOwnInvoice(req);
   if (invoice.status !== "pending") throw new HttpError(400, "This invoice is not awaiting payment");
-  const checkout = payments.paymentsEnabled() ? await payments.createCheckout(invoice, req.supplier) : null;
+  const checkout = payments.paymentsEnabled() ? await payments.createCheckout(invoice, req.supplier, req.supplierAccount) : null;
   if (!checkout) {
     throw new HttpError(503, "Online payment isn't available yet. Our team will contact you with payment details for this invoice.");
   }
+  if (checkout.alreadyPaid) {
+    return res.json({ success: true, message: "This invoice has already been paid. Your plan is active.", data: { alreadyPaid: true, subscription: await subscriptionSummary(await Supplier.findById(req.supplier._id)) } });
+  }
   res.json({ success: true, data: checkout });
+});
+
+const PAYMENT_MESSAGES = {
+  paid: "Payment successful. Your plan is now active.",
+  already_paid: "Payment successful. Your plan is now active.",
+  pending: "We're confirming your payment with the bank. This usually takes a moment.",
+  failed: "The payment did not go through. No money was taken; please try again.",
+  refund_required: "We received your payment, but this invoice was no longer open. Our team will refund or apply it and contact you.",
+};
+
+// Result of Razorpay Checkout: verify the signature, then confirm the payment with Razorpay
+exports.verifyPayment = handle(async (req, res) => {
+  const invoice = await loadOwnInvoice(req);
+  const orderId = String(req.body.razorpay_order_id || "");
+  const paymentId = String(req.body.razorpay_payment_id || "");
+  const signature = String(req.body.razorpay_signature || "");
+  if (!payments.paymentsEnabled()) throw new HttpError(503, "Online payment isn't available");
+  if (!orderId || !paymentId || !signature) throw new HttpError(400, "Payment details are missing");
+  if (!payments.verifyCheckoutSignature({ orderId, paymentId, signature })) {
+    await logAudit(req, { supplier: req.supplier._id, action: "subscription_payment_signature_invalid", entityId: req.supplier._id, summary: `Invalid Razorpay signature for invoice ${invoice.invoiceNumber} (payment ${paymentId})`, actorName: actorName(req.supplierAccount) });
+    throw new HttpError(400, "We couldn't verify this payment. If money was deducted, it will be confirmed automatically or refunded.");
+  }
+  const payment = await payments.fetchPayment(paymentId);
+  if (payment.order_id !== orderId) throw new HttpError(400, "This payment does not match the order");
+  const result = await payments.settlePayment(invoice, payment, { source: "checkout", req });
+  const supplier = await Supplier.findById(req.supplier._id);
+  res.json({ success: ["paid", "already_paid", "pending"].includes(result.state), message: PAYMENT_MESSAGES[result.state], data: { state: result.state, subscription: await subscriptionSummary(supplier) } });
+});
+
+// Polled by the website after checkout: picks up payments confirmed by webhook or still settling
+exports.paymentStatus = handle(async (req, res) => {
+  let invoice = await loadOwnInvoice(req);
+  let state = invoice.status === "paid" ? "paid" : invoice.status === "cancelled" ? "cancelled" : "pending";
+  if (state === "pending" && invoice.gateway?.orderId && payments.paymentsEnabled()) {
+    const result = await payments.reconcileInvoice(invoice, { req });
+    invoice = result.invoice;
+    state = result.state === "already_paid" ? "paid" : result.state;
+  }
+  res.json({ success: true, data: { state, invoiceStatus: invoice.status, message: PAYMENT_MESSAGES[state] || "", lastPaymentError: lastPaymentError(invoice) } });
 });
 
 /* ------------------------------------------------------------------ */
@@ -329,14 +382,22 @@ exports.bulkCreateProducts = handle(async (req, res) => {
   const errors = [];
   const valid = [];
   rows.forEach((row, i) => {
-    const data = productInput({ ...row, isFeatured: false });
     const line = i + 2; // header is line 1
-    if (!data.productName) return errors.push({ line, message: "Product name is missing" });
-    for (const k of ["moq", "leadTimeDays", "indicativePrice"]) {
-      if (data[k] !== null && data[k] !== undefined && (Number.isNaN(Number(data[k])) || Number(data[k]) < 0)) {
-        return errors.push({ line, message: `${k} must be a positive number` });
-      }
+    // In a CSV cell, list items (features, applications, package contents) are separated by "|"
+    const input = { ...row, isFeatured: false };
+    ["features", "applications", "packageContents"].forEach((k) => {
+      if (typeof input[k] === "string") input[k] = input[k].split("|");
+    });
+    let data;
+    try {
+      data = productInput(input);
+    } catch (error) {
+      return errors.push({ line, message: error.message });
     }
+    const missing = missingRequired(data);
+    if (missing.length) return errors.push({ line, message: `Missing ${missing.join(", ")}` });
+    if (!data.countryOfOrigin) data.countryOfOrigin = req.supplier.country || "";
+    if (data.specifications && !(data.specs || []).length) data.specs = parseSpecifications(data.specifications);
     valid.push({ ...data, supplier: req.supplier._id, source: "supplier_portal", verification: { status: "pending", submittedAt: new Date() } });
   });
 
@@ -374,7 +435,9 @@ exports.bulkCreateProducts = handle(async (req, res) => {
 
 const productQuality = (p) => {
   const checks = [
-    ["Category", !!p.category],
+    ["Category", !!p.category && !!p.subCategory],
+    ["Description", !!String(p.description || "").trim()],
+    ["Key features", (p.features || []).length > 0],
     ["Specifications", !!String(p.specifications || "").trim()],
     ["Images", (p.images || []).length > 0],
     ["MOQ", p.moq !== null && p.moq !== undefined],

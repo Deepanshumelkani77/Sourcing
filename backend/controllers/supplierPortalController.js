@@ -29,6 +29,13 @@ const {
 } = require("../services/emailService");
 const { TOKEN_TYPE } = require("../middleware/supplierAuthMiddleware");
 const { resolveSubscription, requiredPlanFor, getPlan } = require("../utils/supplierPlans");
+const {
+  SUPPLIER_EDITABLE_FIELDS,
+  REVIEW_FIELDS,
+  sanitizeSupplierProduct,
+  assertRequired,
+  catalogueTaxonomy,
+} = require("../utils/supplierProductFields");
 const SupplierSubscriptionInvoice = require("../models/SupplierSubscriptionInvoice");
 
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -615,26 +622,11 @@ exports.submitForReview = handle(async (req, res) => {
 /* Product catalogue                                                   */
 /* ------------------------------------------------------------------ */
 
-const PRODUCT_FIELDS = [
-  "productName", "category", "specifications", "moq", "moqUnit", "monthlyCapacity",
-  "leadTimeDays", "indicativePrice", "currency", "customization", "notes", "isFeatured",
-];
-const PRODUCT_NUMBERS = ["moq", "leadTimeDays", "indicativePrice"];
-
-const productInput = (body) => {
-  const data = pick(body, PRODUCT_FIELDS);
-  PRODUCT_NUMBERS.forEach((k) => {
-    if (k in data && (data[k] === "" || data[k] === null || data[k] === undefined)) data[k] = null;
-  });
-  if ("productName" in data) data.productName = String(data.productName || "").trim();
-  if ("customization" in data) data.customization = data.customization === true || data.customization === "true";
-  if ("isFeatured" in data) data.isFeatured = data.isFeatured === true || data.isFeatured === "true";
-  return data;
-};
+// Field rules (incl. the required fields) are shared with the admin panel: utils/supplierProductFields.js
+const productInput = (body) => sanitizeSupplierProduct(body, SUPPLIER_EDITABLE_FIELDS);
 
 // Products the team added stay visible to the supplier but read-only, without internal notes
 // Changes to these fields send a verified product back for review
-const REVIEW_FIELDS = ["productName", "category", "specifications", "moq", "moqUnit", "customization"];
 const changedForReview = (before, after) =>
   REVIEW_FIELDS.some((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
 
@@ -708,9 +700,15 @@ const productUsage = async (supplier, sub = resolveSubscription(supplier)) => {
 // Plan checks shared by create and update
 const checkProductEntitlements = async (req, data, existing) => {
   const sub = resolveSubscription(req.supplier);
-  const specs = String(data.specifications ?? "").trim();
-  if ("specifications" in data && specs && specs !== String(existing?.specifications || "").trim()) {
-    requireFeature(req.supplier, "productSpecifications");
+  // Specifications (structured, plain text or translated) are a paid-plan feature
+  const specsText = (d) => JSON.stringify([d?.specs || [], String(d?.specifications || "").trim(), d?.translationZh?.specs || []]);
+  const touchesSpecs = ["specs", "specifications", "translationZh"].some((k) => k in data);
+  if (touchesSpecs) {
+    const after = { ...toPlain(existing || {}), ...data };
+    const hasSpecs = (after.specs || []).length || String(after.specifications || "").trim() || (after.translationZh?.specs || []).length;
+    if (hasSpecs && specsText(after) !== specsText(existing ? toPlain(existing) : {})) {
+      requireFeature(req.supplier, "productSpecifications");
+    }
   }
   if (data.isFeatured && !existing?.isFeatured) {
     requireFeature(req.supplier, "featuredPlacement");
@@ -728,6 +726,11 @@ const destroyImageUnlessPublished = async (img) => {
   if (await Product.exists({ images: img.url })) return;
   cloudinary.uploader.destroy(img.publicId).catch(() => {});
 };
+
+// Website catalogue categories, so suppliers file products where buyers will look for them
+exports.catalogueCategories = handle(async (req, res) => {
+  res.json({ success: true, data: await catalogueTaxonomy({ activeOnly: true }) });
+});
 
 exports.listProducts = handle(async (req, res) => {
   const sub = resolveSubscription(req.supplier);
@@ -751,7 +754,8 @@ exports.createProduct = handle(async (req, res) => {
   }
 
   const data = productInput(req.body);
-  if (!data.productName) throw new HttpError(400, "Product name is required");
+  assertRequired(data);
+  if (!data.countryOfOrigin) data.countryOfOrigin = req.supplier.country || "";
   await checkProductEntitlements(req, data, null);
   const doc = await SupplierProduct.create({
     ...data,
@@ -776,10 +780,14 @@ exports.createProduct = handle(async (req, res) => {
 exports.updateProduct = handle(async (req, res) => {
   const doc = await loadOwnProduct(req);
   const data = productInput(req.body);
-  if ("productName" in data && !data.productName) throw new HttpError(400, "Product name is required");
+  // A form without the (plan-locked) Chinese specifications keeps the ones already saved
+  if (data.translationZh && !Array.isArray(req.body.translationZh?.specs)) {
+    data.translationZh.specs = toPlain(doc).translationZh?.specs || [];
+  }
   const sub = await checkProductEntitlements(req, data, doc);
   const before = toPlain(doc);
   doc.set(data);
+  assertRequired(toPlain(doc));
   // Rejected products go back to review on any edit; verified ones when key details change
   const status = doc.verification?.status;
   const resubmitted =

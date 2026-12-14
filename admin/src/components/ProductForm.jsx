@@ -8,12 +8,13 @@ const BIS_OPTIONS = [
   { value: '', label: 'Not specified', active: 'bg-white text-gray-900 shadow-sm ring-1 ring-gray-200' }
 ]
 
-const ProductForm = ({ product, onSubmit, onCancel }) => {
+// formId / hideActions let another screen (e.g. supplier product verification) embed this form
+// and submit it from its own buttons. submitLabel overrides the submit button text.
+const ProductForm = ({ product, onSubmit, onCancel, categoryTree = {}, formId, hideActions = false, submitLabel }) => {
   const [formData, setFormData] = useState({
     productName: '',
     slug: '',
     category: '',
-    mainCategory: '',
     subCategory: '',
     shortDescription: '',
     description: '',
@@ -57,7 +58,6 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
     shortDescription: '',
     description: '',
     category: '',
-    mainCategory: '',
     subCategory: '',
     features: [''],
     specifications: [],
@@ -92,7 +92,6 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
         productName: product.productName || '',
         slug: product.slug || '',
         category: product.category || '',
-        mainCategory: product.mainCategory || '',
         subCategory: product.subCategory || '',
         shortDescription: product.shortDescription || '',
         description: product.description || '',
@@ -119,7 +118,6 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
             shortDescription: zhTrans.shortDescription || '',
             description: zhTrans.description || '',
             category: zhTrans.category || '',
-            mainCategory: zhTrans.mainCategory || '',
             subCategory: zhTrans.subCategory || '',
             features: zhTrans.features || [''],
             specifications: zhTrans.specifications || [],
@@ -241,7 +239,6 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
         shortDescription: zhTranslation.shortDescription,
         description: zhTranslation.description,
         category: zhTranslation.category,
-        mainCategory: zhTranslation.mainCategory,
         subCategory: zhTranslation.subCategory,
         features: zhTranslation.features.filter(f => f.trim()),
         specifications: zhTranslation.specifications.filter(s => s.label.trim() || s.value.trim()),
@@ -331,7 +328,7 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
   ]
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form id={formId} onSubmit={handleSubmit} className="space-y-6">
       {/* Tabs */}
       <div className="flex border-b border-gray-200 overflow-x-auto">
         {tabs.map(tab => (
@@ -392,44 +389,51 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Main Category
-                </label>
-                <input
-                  type="text"
-                  name="mainCategory"
-                  value={formData.mainCategory}
-                  onChange={handleChange}
-                  placeholder="e.g., Conference Device"
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="pf-category" className="block text-sm font-medium text-gray-700 mb-1">
                   Category *
                 </label>
                 <input
+                  id="pf-category"
                   type="text"
                   name="category"
+                  list="pf-category-options"
                   value={formData.category}
                   onChange={handleChange}
                   required
+                  autoComplete="off"
+                  placeholder="e.g., Conference Device"
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
                 />
+                <datalist id="pf-category-options">
+                  {Object.keys(categoryTree).sort().map((c) => <option key={c} value={c} />)}
+                </datalist>
+                <p className="mt-1 text-xs text-gray-500">Top-level group in the website Products menu</p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Sub Category
+                <label htmlFor="pf-sub-category" className="block text-sm font-medium text-gray-700 mb-1">
+                  Sub Category *
                 </label>
                 <input
+                  id="pf-sub-category"
                   type="text"
                   name="subCategory"
+                  list="pf-sub-category-options"
                   value={formData.subCategory}
                   onChange={handleChange}
+                  required
+                  autoComplete="off"
+                  placeholder="e.g., Conference Cameras"
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
                 />
+                <datalist id="pf-sub-category-options">
+                  {(categoryTree[formData.category] || [...new Set(Object.values(categoryTree).flat())])
+                    .slice()
+                    .sort()
+                    .map((c) => <option key={c} value={c} />)}
+                </datalist>
+                <p className="mt-1 text-xs text-gray-500">This product is listed under it in the menu</p>
               </div>
             </div>
 
@@ -494,15 +498,6 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
                     type="text"
                     value={zhTranslation.category}
                     onChange={(e) => setZhTranslation(prev => ({ ...prev, category: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm text-gray-600 mb-1">Main Category (主类别)</label>
-                  <input
-                    type="text"
-                    value={zhTranslation.mainCategory}
-                    onChange={(e) => setZhTranslation(prev => ({ ...prev, mainCategory: e.target.value }))}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
                   />
                 </div>
@@ -1438,6 +1433,7 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
         )}
 
         {/* Actions */}
+        {!hideActions && (
         <div className="flex justify-end gap-3 pt-4 border-t">
           <button
             type="button"
@@ -1450,9 +1446,10 @@ const ProductForm = ({ product, onSubmit, onCancel }) => {
             type="submit"
             className="px-4 py-2 bg-gradient-to-r from-[#F41703] to-[#F97316] text-white rounded-lg hover:opacity-90 transition-opacity font-medium"
           >
-            {product ? 'Update Product' : 'Create Product'}
+            {submitLabel || (product ? 'Update Product' : 'Create Product')}
           </button>
         </div>
+        )}
       </div>
     </form>
   )

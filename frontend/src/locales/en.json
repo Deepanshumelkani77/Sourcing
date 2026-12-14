@@ -1,5 +1,9 @@
 {
   "nav": {
+    "productCategories": "Categories",
+    "selectSubCategory": "Select a sub category",
+    "noProductsInSubCategory": "No products in this sub category",
+    "selectSubCategoryHint": "Select a sub category to view products",
     "home": "Home",
     "about": "About",
     "services": "Services",

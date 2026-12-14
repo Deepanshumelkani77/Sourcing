@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useContext } from 'react'
 import { AppContext } from '../context/AppContext'
@@ -57,11 +57,31 @@ const Navbar = () => {
   const [showProductsDropdown, setShowProductsDropdown] = useState(false)
   const [showMobileMenu, setShowMobileMenu] = useState(false)
   const [showMobileProductsDropdown, setShowMobileProductsDropdown] = useState(false)
-  const [mobileSelectedMainCategory, setMobileSelectedMainCategory] = useState(null)
-  const [mobileSelectedCategory, setMobileSelectedCategory] = useState(null)
+  const [mobileOpenCategory, setMobileOpenCategory] = useState(null)
+  const [mobileOpenSubCategory, setMobileOpenSubCategory] = useState(null)
   const [products, setProducts] = useState([])
-  const [selectedCategory, setSelectedCategory] = useState(null)
-  const [expandedMainCategory, setExpandedMainCategory] = useState(null)
+  // Products menu: category -> sub category -> products (alphabetical)
+  const productTree = useMemo(() => {
+    const byName = (a, b) => a.localeCompare(b)
+    const tree = {}
+    products.forEach((product) => {
+      const category = product.category || 'Other'
+      const subCategory = product.subCategory || 'General'
+      tree[category] = tree[category] || {}
+      tree[category][subCategory] = tree[category][subCategory] || []
+      tree[category][subCategory].push(product)
+    })
+    const sorted = {}
+    Object.keys(tree).sort(byName).forEach((c) => {
+      sorted[c] = {}
+      Object.keys(tree[c]).sort(byName).forEach((sc) => {
+        sorted[c][sc] = tree[c][sc].slice().sort((a, b) => byName(a.productName || '', b.productName || ''))
+      })
+    })
+    return sorted
+  }, [products])
+  const [selectedSubCategory, setSelectedSubCategory] = useState(null)
+  const [expandedCategory, setExpandedCategory] = useState(null)
   const languageTriggerRef = useRef(null)
   const languageDropdownRef = useRef(null)
   const mobileLanguageTriggerRef = useRef(null)
@@ -138,10 +158,10 @@ const Navbar = () => {
         setShowProductsDropdown(false)
         setShowMobileMenu(false)
         setShowMobileProductsDropdown(false)
-        setMobileSelectedMainCategory(null)
-        setMobileSelectedCategory(null)
-        setExpandedMainCategory(null)
-        setSelectedCategory(null)
+        setMobileOpenCategory(null)
+        setMobileOpenSubCategory(null)
+        setExpandedCategory(null)
+        setSelectedSubCategory(null)
       }
     }
     document.addEventListener('mousedown', onClickOutside)
@@ -191,36 +211,25 @@ const Navbar = () => {
   }, [showProductsDropdown])
 
   useEffect(() => {
-    if (showProductsDropdown && products.length > 0 && !expandedMainCategory) {
-      // Auto-expand first main category when dropdown opens
-      const groupedByMain = products.reduce((acc, product) => {
-        const mainCategory = product.mainCategory || 'Uncategorized'
-        if (!acc[mainCategory]) {
-          acc[mainCategory] = {}
-        }
-        const category = product.category || 'Uncategorized'
-        if (!acc[mainCategory][category]) {
-          acc[mainCategory][category] = []
-        }
-        acc[mainCategory][category].push(product)
-        return acc
-      }, {})
-      const mainCategories = Object.keys(groupedByMain)
-      if (mainCategories.length > 0) {
-        setExpandedMainCategory(mainCategories[0])
-        // Auto-select first category under that main category
-        const categories = Object.keys(groupedByMain[mainCategories[0]])
+    if (showProductsDropdown && products.length > 0 && !expandedCategory) {
+      // Auto-expand the first category when the dropdown opens
+      const menuTree = productTree
+      const categoryNames = Object.keys(menuTree)
+      if (categoryNames.length > 0) {
+        setExpandedCategory(categoryNames[0])
+        // Auto-select its first sub category
+        const categories = Object.keys(menuTree[categoryNames[0]])
         if (categories.length > 0) {
-          setSelectedCategory(categories[0])
+          setSelectedSubCategory(categories[0])
         }
       }
     }
     // Reset selections when dropdown closes
     if (!showProductsDropdown) {
-      setExpandedMainCategory(null)
-      setSelectedCategory(null)
+      setExpandedCategory(null)
+      setSelectedSubCategory(null)
     }
-  }, [showProductsDropdown, products, expandedMainCategory, selectedCategory])
+  }, [showProductsDropdown, products, expandedCategory, selectedSubCategory])
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -333,57 +342,46 @@ const Navbar = () => {
                     <div className="py-1.5">
                       {products.length > 0 ? (
                         (() => {
-                          // Group products by main category and category
-                          const groupedByMain = products.reduce((acc, product) => {
-                            const mainCategory = product.mainCategory || 'Uncategorized'
-                            if (!acc[mainCategory]) {
-                              acc[mainCategory] = {}
-                            }
-                            const category = product.category || 'Uncategorized'
-                            if (!acc[mainCategory][category]) {
-                              acc[mainCategory][category] = []
-                            }
-                            acc[mainCategory][category].push(product)
-                            return acc
-                          }, {})
+                          // Products grouped by category and sub category
+                          const menuTree = productTree
 
-                          const mainCategories = Object.keys(groupedByMain)
-                          const categories = expandedMainCategory ? Object.keys(groupedByMain[expandedMainCategory]) : []
-                          const selectedProducts = selectedCategory ? groupedByMain[expandedMainCategory]?.[selectedCategory] || [] : []
+                          const categoryNames = Object.keys(menuTree)
+                          const categories = expandedCategory ? Object.keys(menuTree[expandedCategory]) : []
+                          const selectedProducts = selectedSubCategory ? menuTree[expandedCategory]?.[selectedSubCategory] || [] : []
 
                           return (
                             <div className="grid grid-cols-3 gap-0 h-full">
-                              {/* Column 1: Main Categories with inline expansion */}
+                              {/* Column 1: Categories with their sub categories inline */}
                               <div className="border-r border-gray-100 w-80 bg-gray-50">
                                 <div className="px-4 py-3 bg-gradient-to-r from-gray-100 to-gray-50 font-semibold text-sm text-gray-800 uppercase tracking-wide border-b border-gray-200">
-                                  Main Categories
+                                  {t('nav.productCategories', 'Categories')}
                                 </div>
                                 <div className="py-2">
-                                  {mainCategories.map((mainCat) => (
-                                    <div key={mainCat}>
+                                  {categoryNames.map((categoryName) => (
+                                    <div key={categoryName}>
                                       <button
                                         onClick={() => {
-                                          if (expandedMainCategory === mainCat) {
-                                            setExpandedMainCategory(null)
-                                            setSelectedCategory(null)
+                                          if (expandedCategory === categoryName) {
+                                            setExpandedCategory(null)
+                                            setSelectedSubCategory(null)
                                           } else {
-                                            setExpandedMainCategory(mainCat)
-                                            // Auto-select first category under this main category
-                                            const cats = Object.keys(groupedByMain[mainCat])
+                                            setExpandedCategory(categoryName)
+                                            // Auto-select the first sub category
+                                            const cats = Object.keys(menuTree[categoryName])
                                             if (cats.length > 0) {
-                                              setSelectedCategory(cats[0])
+                                              setSelectedSubCategory(cats[0])
                                             }
                                           }
                                         }}
                                         className={`w-full px-4 py-2.5 text-sm text-left transition-colors duration-150 flex items-center justify-between ${
-                                          expandedMainCategory === mainCat
+                                          expandedCategory === categoryName
                                             ? 'bg-[#F41703] text-white font-medium'
                                             : 'text-gray-700 hover:bg-red-50 hover:text-[#F41703]'
                                         }`}
                                       >
-                                        <span>{mainCat}</span>
+                                        <span>{categoryName}</span>
                                         <svg
-                                          className={`w-3.5 h-3.5 transition-transform duration-200 ${expandedMainCategory === mainCat ? 'rotate-180' : ''}`}
+                                          className={`w-3.5 h-3.5 transition-transform duration-200 ${expandedCategory === categoryName ? 'rotate-180' : ''}`}
                                           fill="none"
                                           stroke="currentColor"
                                           strokeWidth={2}
@@ -394,14 +392,14 @@ const Navbar = () => {
                                       </button>
                                       
                                       {/* Expanded categories shown inline */}
-                                      {expandedMainCategory === mainCat && (
+                                      {expandedCategory === categoryName && (
                                         <div className="ml-4 mt-1 space-y-1">
                                           {categories.map((category) => (
                                             <button
                                               key={category}
-                                              onClick={() => setSelectedCategory(category)}
+                                              onClick={() => setSelectedSubCategory(category)}
                                               className={`w-full px-4 py-2 text-sm text-left transition-colors duration-150 block ${
-                                                selectedCategory === category
+                                                selectedSubCategory === category
                                                   ? 'bg-red-100 text-[#F41703] font-medium'
                                                   : 'text-gray-600 hover:bg-gray-100 hover:text-[#F41703]'
                                               }`}
@@ -416,10 +414,10 @@ const Navbar = () => {
                                 </div>
                               </div>
 
-                              {/* Column 2: Products for selected category */}
+                              {/* Column 2: Products in the selected sub category */}
                               <div className="border-r border-gray-100 flex-1">
                                 <div className="px-4 py-3 bg-gradient-to-r from-white to-gray-50 font-semibold text-sm text-gray-800 uppercase tracking-wide border-b border-gray-100">
-                                  {selectedCategory || 'Select a Category'}
+                                  {selectedSubCategory || t('nav.selectSubCategory', 'Select a sub category')}
                                 </div>
                                 <div className="py-2 max-h-[400px] overflow-y-auto">
                                   {selectedProducts.length > 0 ? (
@@ -429,8 +427,8 @@ const Navbar = () => {
                                         to={`/product/${product.slug}`}
                                         onClick={() => {
                                           setShowProductsDropdown(false)
-                                          setExpandedMainCategory(null)
-                                          setSelectedCategory(null)
+                                          setExpandedCategory(null)
+                                          setSelectedSubCategory(null)
                                         }}
                                         className="w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-red-50 hover:text-[#F41703] transition-colors duration-150 block"
                                       >
@@ -439,7 +437,7 @@ const Navbar = () => {
                                     ))
                                   ) : (
                                     <div className="px-4 py-8 text-sm text-gray-500 text-center">
-                                      {selectedCategory ? 'No products in this category' : 'Select a category to view products'}
+                                      {selectedSubCategory ? t('nav.noProductsInSubCategory', 'No products in this sub category') : t('nav.selectSubCategoryHint', 'Select a sub category to view products')}
                                     </div>
                                   )}
                                 </div>
@@ -732,8 +730,8 @@ const Navbar = () => {
                             setShowMobileUserDropdown(false)
                             setShowMobileMenu(false)
                             setShowMobileProductsDropdown(false)
-                            setMobileSelectedMainCategory(null)
-                setMobileSelectedCategory(null)
+                            setMobileOpenCategory(null)
+                setMobileOpenSubCategory(null)
                           }}
                           className="w-full px-4 py-2.5 flex items-center gap-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors duration-150"
                         >
@@ -748,8 +746,8 @@ const Navbar = () => {
                             setShowMobileUserDropdown(false)
                             setShowMobileMenu(false)
                             setShowMobileProductsDropdown(false)
-                            setMobileSelectedMainCategory(null)
-                setMobileSelectedCategory(null)
+                            setMobileOpenCategory(null)
+                setMobileOpenSubCategory(null)
                             window.location.reload()
                           }}
                           className="w-full px-4 py-2.5 flex items-center gap-3 text-sm text-red-600 hover:bg-red-50 transition-colors duration-150"
@@ -788,8 +786,8 @@ const Navbar = () => {
               onClick={() => {
                 setShowMobileMenu(false)
                 setShowMobileProductsDropdown(false)
-                setMobileSelectedMainCategory(null)
-                setMobileSelectedCategory(null)
+                setMobileOpenCategory(null)
+                setMobileOpenSubCategory(null)
               }}
               className={`block px-4 py-2 rounded-lg text-lg font-medium ${location.pathname === '/' ? 'text-[#F41703] bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
             >
@@ -800,8 +798,8 @@ const Navbar = () => {
               onClick={() => {
                 setShowMobileMenu(false)
                 setShowMobileProductsDropdown(false)
-                setMobileSelectedMainCategory(null)
-                setMobileSelectedCategory(null)
+                setMobileOpenCategory(null)
+                setMobileOpenSubCategory(null)
               }}
               className={`block px-4 py-2 rounded-lg text-lg font-medium ${location.pathname === '/about' ? 'text-[#F41703] bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
             >
@@ -812,8 +810,8 @@ const Navbar = () => {
               onClick={() => {
                 setShowMobileMenu(false)
                 setShowMobileProductsDropdown(false)
-                setMobileSelectedMainCategory(null)
-                setMobileSelectedCategory(null)
+                setMobileOpenCategory(null)
+                setMobileOpenSubCategory(null)
               }}
               className={`block px-4 py-2 rounded-lg text-lg font-medium ${location.pathname === '/services' ? 'text-[#F41703] bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
             >
@@ -842,37 +840,26 @@ const Navbar = () => {
                 <div className="mt-3 ml-2 space-y-1">
                   {products.length > 0 ? (
                     (() => {
-                      const groupedByMain = products.reduce((acc, product) => {
-                        const mainCategory = product.mainCategory || 'Uncategorized'
-                        if (!acc[mainCategory]) {
-                          acc[mainCategory] = {}
-                        }
-                        const category = product.category || 'Uncategorized'
-                        if (!acc[mainCategory][category]) {
-                          acc[mainCategory][category] = []
-                        }
-                        acc[mainCategory][category].push(product)
-                        return acc
-                      }, {})
+                      const menuTree = productTree
                       
-                      const mainCategories = Object.keys(groupedByMain)
+                      const categoryNames = Object.keys(menuTree)
                       
                       return (
                         <>
-                          {mainCategories.map((mainCat) => (
-                            <div key={mainCat} className="border border-gray-200 rounded-lg overflow-hidden">
+                          {categoryNames.map((categoryName) => (
+                            <div key={categoryName} className="border border-gray-200 rounded-lg overflow-hidden">
                               <button
                                 onClick={() => {
-                                  if (mobileSelectedMainCategory === mainCat) {
-                                    setMobileSelectedMainCategory(null)
-                                    setMobileSelectedCategory(null)
+                                  if (mobileOpenCategory === categoryName) {
+                                    setMobileOpenCategory(null)
+                                    setMobileOpenSubCategory(null)
                                   } else {
-                                    setMobileSelectedMainCategory(mainCat)
-                                    setMobileSelectedCategory(null)
+                                    setMobileOpenCategory(categoryName)
+                                    setMobileOpenSubCategory(null)
                                   }
                                 }}
                                 className={`w-full flex items-center justify-between px-4 py-3 text-sm font-semibold transition-all duration-200 ${
-                                  mobileSelectedMainCategory === mainCat
+                                  mobileOpenCategory === categoryName
                                     ? 'bg-[#F41703] text-white'
                                     : 'bg-white text-gray-700 hover:bg-gray-50'
                                 }`}
@@ -881,10 +868,10 @@ const Navbar = () => {
                                   <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                                   </svg>
-                                  {mainCat}
+                                  {categoryName}
                                 </span>
                                 <svg
-                                  className={`w-4 h-4 transition-transform duration-200 ${mobileSelectedMainCategory === mainCat ? 'rotate-180' : ''}`}
+                                  className={`w-4 h-4 transition-transform duration-200 ${mobileOpenCategory === categoryName ? 'rotate-180' : ''}`}
                                   fill="none"
                                   stroke="currentColor"
                                   strokeWidth={2}
@@ -894,20 +881,20 @@ const Navbar = () => {
                                 </svg>
                               </button>
                               
-                              {mobileSelectedMainCategory === mainCat && (
+                              {mobileOpenCategory === categoryName && (
                                 <div className="bg-gray-50 border-t border-gray-200">
-                                  {Object.keys(groupedByMain[mainCat]).map((category) => (
+                                  {Object.keys(menuTree[categoryName]).map((category) => (
                                     <div key={category} className="border-b border-gray-200 last:border-b-0">
                                       <button
                                         onClick={() => {
-                                          if (mobileSelectedCategory === category) {
-                                            setMobileSelectedCategory(null)
+                                          if (mobileOpenSubCategory === category) {
+                                            setMobileOpenSubCategory(null)
                                           } else {
-                                            setMobileSelectedCategory(category)
+                                            setMobileOpenSubCategory(category)
                                           }
                                         }}
                                         className={`w-full flex items-center justify-between px-5 py-3 text-sm font-medium transition-all duration-200 ${
-                                          mobileSelectedCategory === category
+                                          mobileOpenSubCategory === category
                                             ? 'bg-red-50 text-[#F41703]'
                                             : 'bg-transparent text-gray-600 hover:bg-gray-100'
                                         }`}
@@ -919,7 +906,7 @@ const Navbar = () => {
                                           {category}
                                         </span>
                                         <svg
-                                          className={`w-3.5 h-3.5 transition-transform duration-200 ${mobileSelectedCategory === category ? 'rotate-180' : ''}`}
+                                          className={`w-3.5 h-3.5 transition-transform duration-200 ${mobileOpenSubCategory === category ? 'rotate-180' : ''}`}
                                           fill="none"
                                           stroke="currentColor"
                                           strokeWidth={2}
@@ -929,17 +916,17 @@ const Navbar = () => {
                                         </svg>
                                       </button>
                                       
-                                      {mobileSelectedCategory === category && (
+                                      {mobileOpenSubCategory === category && (
                                         <div className="bg-white border-t border-gray-200">
-                                          {groupedByMain[mainCat][category].map((product) => (
+                                          {menuTree[categoryName][category].map((product) => (
                                             <Link
                                               key={product._id}
                                               to={`/product/${product.slug}`}
                                               onClick={() => {
                                                 setShowMobileMenu(false)
                                                 setShowMobileProductsDropdown(false)
-                                                setMobileSelectedMainCategory(null)
-                                                setMobileSelectedCategory(null)
+                                                setMobileOpenCategory(null)
+                                                setMobileOpenSubCategory(null)
                                               }}
                                               className="block px-6 py-3 text-sm text-gray-700 hover:text-[#F41703] hover:bg-red-50 transition-colors duration-150 border-b border-gray-100 last:border-b-0"
                                             >
@@ -971,8 +958,8 @@ const Navbar = () => {
               onClick={() => {
                 setShowMobileMenu(false)
                 setShowMobileProductsDropdown(false)
-                setMobileSelectedMainCategory(null)
-                setMobileSelectedCategory(null)
+                setMobileOpenCategory(null)
+                setMobileOpenSubCategory(null)
               }}
               className={`block px-4 py-2 rounded-lg text-lg font-medium ${location.pathname === '/blog' ? 'text-[#F41703] bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
             >
@@ -983,8 +970,8 @@ const Navbar = () => {
               onClick={() => {
                 setShowMobileMenu(false)
                 setShowMobileProductsDropdown(false)
-                setMobileSelectedMainCategory(null)
-                setMobileSelectedCategory(null)
+                setMobileOpenCategory(null)
+                setMobileOpenSubCategory(null)
               }}
               className={`block px-4 py-2 rounded-lg text-lg font-medium ${location.pathname === '/contact' ? 'text-[#F41703] bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
             >
@@ -995,8 +982,8 @@ const Navbar = () => {
               onClick={() => {
                 setShowMobileMenu(false)
                 setShowMobileProductsDropdown(false)
-                setMobileSelectedMainCategory(null)
-                setMobileSelectedCategory(null)
+                setMobileOpenCategory(null)
+                setMobileOpenSubCategory(null)
               }}
               className={`block px-4 py-2 rounded-lg text-lg font-medium ${location.pathname === '/career' ? 'text-[#F41703] bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
             >
@@ -1007,8 +994,8 @@ const Navbar = () => {
               onClick={() => {
                 setShowMobileMenu(false)
                 setShowMobileProductsDropdown(false)
-                setMobileSelectedMainCategory(null)
-                setMobileSelectedCategory(null)
+                setMobileOpenCategory(null)
+                setMobileOpenSubCategory(null)
               }}
               className={`block px-4 py-2 rounded-lg text-lg font-medium ${location.pathname === '/reviews' ? 'text-[#F41703] bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
             >
@@ -1019,8 +1006,8 @@ const Navbar = () => {
               onClick={() => {
                 setShowMobileMenu(false)
                 setShowMobileProductsDropdown(false)
-                setMobileSelectedMainCategory(null)
-                setMobileSelectedCategory(null)
+                setMobileOpenCategory(null)
+                setMobileOpenSubCategory(null)
               }}
               className={`block px-4 py-2 rounded-lg text-lg font-medium ${location.pathname.startsWith('/supplier') ? 'text-[#F41703] bg-red-50' : 'text-gray-700 hover:bg-gray-50'}`}
             >
@@ -1032,7 +1019,7 @@ const Navbar = () => {
                   openSignup()
                   setShowMobileMenu(false)
                   setShowMobileProductsDropdown(false)
-                  setMobileSelectedCategory(null)
+                  setMobileOpenSubCategory(null)
                 }}
                 className="w-full bg-[#F41703] text-white px-4 py-2 rounded-lg hover:bg-[#d10f02] transition-colors duration-200 font-medium"
               >

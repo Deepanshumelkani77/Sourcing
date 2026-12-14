@@ -86,7 +86,7 @@ export const Badge = ({ className, children }) => (
   <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset', className)}>{children}</span>
 )
 
-export const Field = ({ label, required, hint, children, className, locked }) => {
+export const Field = ({ label, required, hint, error, children, className, locked }) => {
   const id = useId()
   const child = React.isValidElement(children) && !children.props.id ? React.cloneElement(children, { id }) : children
   return (
@@ -103,7 +103,7 @@ export const Field = ({ label, required, hint, children, className, locked }) =>
         </label>
       )}
       {child}
-      {hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
+      {error ? <p role="alert" className="mt-1 text-xs font-medium text-red-600">{error}</p> : hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
     </div>
   )
 }

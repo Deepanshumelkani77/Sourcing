@@ -4,10 +4,13 @@ import {
   cancelSupplierInvoice,
   changeSupplierPlan,
   checkoutSupplierInvoice,
+  getSupplierPaymentStatus,
   getSupplierSubscription,
   quoteSupplierPlan,
-  resumeSupplierPlan
+  resumeSupplierPlan,
+  verifySupplierPayment
 } from '../../../services/supplierPortalApi'
+import { PAYMENT_METHOD_LABEL, openRazorpayCheckout } from '../../../utils/razorpay'
 import { fmtDate } from '../../../utils/supplierOptions'
 import { INVOICE_KIND, INVOICE_STATUS, PAYMENT_METHOD, formatMoney } from '../../../utils/supplierPlans'
 import PlanTable from '../../../components/supplier/PlanTable'
@@ -22,6 +25,9 @@ const ACTION_TITLE = {
   resume: 'Keep current plan'
 }
 
+const ONLINE_ACTIONS = ['subscribe', 'upgrade', 'renewal']
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
 const SubscriptionSection = ({ reload }) => {
   const [info, setInfo] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -32,6 +38,9 @@ const SubscriptionSection = ({ reload }) => {
   const [confirming, setConfirming] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [paying, setPaying] = useState(false)
+  // null | { stage: 'confirming' | 'success' | 'failed' | 'refund', message, planName }
+  const [payResult, setPayResult] = useState(null)
 
   const load = useCallback(async () => {
     setError('')
@@ -68,9 +77,15 @@ const SubscriptionSection = ({ reload }) => {
     setConfirming(true)
     try {
       const res = await changeSupplierPlan(quote.plan)
-      toast(res.message || 'Plan updated')
       setQuote(null)
-      await refresh()
+      const invoice = res.data?.invoice
+      if (invoice && invoice.amount > 0 && info?.paymentsEnabled) {
+        await refresh()
+        await startPayment(invoice)
+      } else {
+        toast(res.message || 'Plan updated')
+        await refresh()
+      }
     } catch (err) {
       toast(apiError(err, 'Could not change your plan'), 'error')
     } finally {
@@ -105,23 +120,71 @@ const SubscriptionSection = ({ reload }) => {
     }
   }
 
-  const pay = async () => {
-    setBusy(true)
+  // After checkout: the server may still be confirming with the bank, so poll briefly
+  const confirmPayment = async (invoice, first) => {
+    let state = first?.state
+    let message = first?.message
+    for (let i = 0; state === 'pending' && i < 10; i += 1) {
+      await wait(3000)
+      try {
+        const res = await getSupplierPaymentStatus(invoice._id)
+        state = res.data.state
+        message = res.data.message || message
+      } catch {
+        // keep polling; the webhook confirms the payment server-side anyway
+      }
+    }
+    if (state === 'paid' || state === 'already_paid') setPayResult({ stage: 'success', planName: invoice.planName, message })
+    else if (state === 'refund_required') setPayResult({ stage: 'refund', planName: invoice.planName, message })
+    else if (state === 'pending') setPayResult({ stage: 'pending', planName: invoice.planName, message: 'Your bank is taking longer than usual to confirm. If money was deducted, your plan activates automatically within a few minutes and you will receive an email receipt.' })
+    else setPayResult({ stage: 'failed', planName: invoice.planName, message: message || 'The payment did not go through. No money was taken.' })
+    await refresh()
+  }
+
+  const startPayment = async (invoice) => {
+    if (!invoice) return
+    setPaying(true)
     try {
-      const res = await checkoutSupplierInvoice(info.subscription.pendingInvoice._id)
-      if (res.data?.url) window.location.assign(res.data.url)
+      const res = await checkoutSupplierInvoice(invoice._id)
+      if (res.data?.alreadyPaid) {
+        toast(res.message || 'This invoice is already paid')
+        await refresh()
+        return
+      }
+      const result = await openRazorpayCheckout(res.data)
+      if (result.status === 'success') {
+        setPayResult({ stage: 'confirming', planName: invoice.planName })
+        let first
+        try {
+          first = (await verifySupplierPayment(invoice._id, result.response)).data
+        } catch (err) {
+          first = { state: 'pending', message: apiError(err) }
+        }
+        await confirmPayment(invoice, first)
+      } else {
+        // Closed the window: it may still have been paid (e.g. UPI approved on the phone)
+        const status = await getSupplierPaymentStatus(invoice._id).then((r) => r.data).catch(() => null)
+        if (status?.state === 'paid') {
+          setPayResult({ stage: 'success', planName: invoice.planName, message: status.message })
+          await refresh()
+        } else {
+          toast(result.lastError ? `Payment not completed: ${result.lastError}` : 'Payment cancelled. You can pay any time from this page.', result.lastError ? 'error' : 'success')
+          await load()
+        }
+      }
     } catch (err) {
-      toast(apiError(err, 'Online payment is not available right now'), 'error')
+      toast(apiError(err, err?.message || 'Online payment is not available right now'), 'error')
     } finally {
-      setBusy(false)
+      setPaying(false)
     }
   }
 
   if (loading) return <div className="flex h-64 items-center justify-center"><Spinner /></div>
   if (!info) return <ErrorBanner message={error || 'Could not load your subscription'} onRetry={load} />
 
-  const { subscription: sub, plans, invoices, usage, support, accountManager, nextReviewAt, paymentsEnabled } = info
+  const { subscription: sub, plans, invoices, usage, support, accountManager, nextReviewAt, paymentsEnabled, paymentMode } = info
   const pending = sub.pendingInvoice
+  const pendingDetail = pending ? invoices.find((i) => i._id === pending._id) || pending : null
   const paid = sub.plan !== 'free'
 
   const actionFor = (p) => {
@@ -261,17 +324,32 @@ const SubscriptionSection = ({ reload }) => {
                 </p>
                 <p className="mt-0.5 text-sm text-gray-700">
                   <b>{formatMoney(pending.amount, pending.currency)}</b> due by {fmtDate(pending.dueDate)}
+                  {pending.credit > 0 && <span className="text-emerald-700"> · includes {formatMoney(pending.credit, pending.currency)} credit</span>}
                 </p>
                 <p className="mt-1 text-sm text-gray-600">
                   {paymentsEnabled
-                    ? 'Pay online to activate your plan straight away.'
+                    ? 'Pay securely online and your plan activates instantly.'
                     : 'Our team will contact you with payment details. Your plan starts as soon as the payment is confirmed.'}
                 </p>
+                {pendingDetail?.lastPaymentError && (
+                  <p className="mt-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-700">
+                    Last attempt failed: {pendingDetail.lastPaymentError.description}. No money was taken; please try again.
+                  </p>
+                )}
+                {paymentsEnabled && (
+                  <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
+                    <Icon d={ICONS.lock} className="h-3.5 w-3.5" strokeWidth={2.2} />
+                    Secured by Razorpay · UPI, cards, net banking and wallets
+                    {paymentMode === 'test' && <Badge className="bg-amber-100 text-amber-800 ring-amber-300">Test mode</Badge>}
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex flex-shrink-0 gap-2">
-              <Button variant="secondary" onClick={() => setCancelling(true)} disabled={busy}>Cancel request</Button>
-              {paymentsEnabled && <Button icon="card" loading={busy} onClick={pay}>Pay now</Button>}
+              <Button variant="secondary" onClick={() => setCancelling(true)} disabled={busy || paying}>Cancel request</Button>
+              {paymentsEnabled && pending.amount > 0 && (
+                <Button icon="card" loading={paying} onClick={() => startPayment(pending)}>Pay {formatMoney(pending.amount, pending.currency)}</Button>
+              )}
             </div>
           </div>
         </section>
@@ -322,7 +400,13 @@ const SubscriptionSection = ({ reload }) => {
                         {i.status === 'paid' ? (
                           <>
                             <p>{fmtDate(i.periodStart)} – {fmtDate(i.periodEnd)}</p>
-                            <p className="text-xs text-gray-400">Paid {fmtDate(i.paidAt)}{i.paymentMethod ? ` · ${PAYMENT_METHOD[i.paymentMethod] || i.paymentMethod}` : ''}</p>
+                            <p className="text-xs text-gray-400">
+                              Paid {fmtDate(i.paidAt)}
+                              {i.onlinePayment
+                                ? ` · Razorpay${i.onlinePayment.method ? ` (${PAYMENT_METHOD_LABEL[i.onlinePayment.method] || i.onlinePayment.method})` : ''}`
+                                : i.paymentMethod ? ` · ${PAYMENT_METHOD[i.paymentMethod] || i.paymentMethod}` : ''}
+                            </p>
+                            {i.onlinePayment?.paymentId && <p className="font-mono text-[11px] text-gray-400">{i.onlinePayment.paymentId}</p>}
                           </>
                         ) : i.status === 'pending' ? (
                           <p>Due {fmtDate(i.dueDate)}</p>
@@ -349,7 +433,9 @@ const SubscriptionSection = ({ reload }) => {
           <>
             <Button variant="secondary" onClick={() => setQuote(null)} disabled={confirming}>Back</Button>
             <Button icon="check" loading={confirming} onClick={confirmChange}>
-              {quote && ['subscribe', 'upgrade', 'renewal'].includes(quote.action) ? 'Confirm and get invoice' : 'Confirm'}
+              {quote && ONLINE_ACTIONS.includes(quote.action)
+                ? paymentsEnabled && quote.amount > 0 ? `Continue to pay ${formatMoney(quote.amount, quote.currency)}` : 'Confirm and get invoice'
+                : 'Confirm'}
             </Button>
           </>
         }
@@ -372,9 +458,53 @@ const SubscriptionSection = ({ reload }) => {
                 </div>
               </dl>
             )}
+            {paymentsEnabled && ONLINE_ACTIONS.includes(quote.action) && quote.amount > 0 && (
+              <p className="flex items-center gap-1.5 text-xs text-gray-500">
+                <Icon d={ICONS.lock} className="h-3.5 w-3.5" strokeWidth={2.2} />
+                You'll pay securely with Razorpay (UPI, cards, net banking, wallets). Your plan activates as soon as the payment succeeds.
+              </p>
+            )}
             {pending && ['subscribe', 'upgrade', 'renewal', 'downgrade', 'downgrade_free'].includes(quote.action) && (
               <p className={cx('rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800')}>This replaces your pending request for the {pending.planName} (invoice {pending.invoiceNumber}).</p>
             )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Payment result */}
+      <Modal
+        open={!!payResult}
+        size="sm"
+        title={payResult ? { confirming: 'Confirming your payment', success: 'Payment successful', failed: 'Payment not completed', pending: 'Payment processing', refund: 'Payment received' }[payResult.stage] : ''}
+        onClose={() => payResult?.stage !== 'confirming' && setPayResult(null)}
+        footer={payResult && payResult.stage !== 'confirming' && (
+          <>
+            {payResult.stage === 'failed' && pending && <Button variant="secondary" onClick={() => { setPayResult(null); startPayment(pending) }}>Try again</Button>}
+            <Button onClick={() => setPayResult(null)}>{payResult.stage === 'success' ? 'Done' : 'Close'}</Button>
+          </>
+        )}
+      >
+        {payResult && (
+          <div className="flex flex-col items-center py-2 text-center">
+            {payResult.stage === 'confirming' ? (
+              <Spinner className="h-12 w-12" />
+            ) : (
+              <span className={cx('flex h-14 w-14 items-center justify-center rounded-full', {
+                success: 'bg-emerald-50 text-emerald-600',
+                failed: 'bg-red-50 text-red-600',
+                pending: 'bg-amber-50 text-amber-600',
+                refund: 'bg-sky-50 text-sky-600'
+              }[payResult.stage])}>
+                <Icon d={payResult.stage === 'success' ? ICONS.check : ICONS.info} className="h-7 w-7" strokeWidth={2.2} />
+              </span>
+            )}
+            <p className="mt-4 text-sm text-gray-700">
+              {payResult.stage === 'confirming'
+                ? 'Please keep this page open while we confirm your payment with Razorpay.'
+                : payResult.stage === 'success'
+                  ? <>Your <b>{payResult.planName}</b> is now active. A receipt has been sent to your email.</>
+                  : payResult.message}
+            </p>
           </div>
         )}
       </Modal>

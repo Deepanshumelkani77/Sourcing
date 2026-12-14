@@ -35,10 +35,49 @@ const invoiceSchema = new Schema(
     paidAt: Date,
     paymentMethod: { type: String, enum: [...PAYMENT_METHODS, ""], default: "" },
     paymentReference: str,
+    // Online payment (Razorpay). orderId is the open checkout order; paymentId the captured payment.
     gateway: {
       provider: str,
       orderId: str,
+      orderAmount: { type: Number, min: 0 }, // in the smallest unit (paise)
+      orderCreatedAt: Date,
       paymentId: str,
+      method: str, // card, upi, netbanking, wallet, emi...
+      email: str,
+      contact: str,
+      capturedAt: Date,
+      claimedAt: Date, // a payment is being applied (guards against double activation)
+    },
+    // Every online payment attempt, successful or not (from checkout and webhooks)
+    paymentAttempts: {
+      type: [
+        new Schema(
+          {
+            provider: { type: String, default: "razorpay" },
+            orderId: str,
+            paymentId: str,
+            status: { type: String, enum: ["created", "authorized", "captured", "failed", "refund_required"], default: "created" },
+            amount: Number, // paise
+            method: str,
+            errorCode: str,
+            errorDescription: str,
+            source: { type: String, enum: ["checkout", "webhook", "system"], default: "checkout" },
+            at: { type: Date, default: Date.now },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
+    // Set when money arrived for an invoice that can no longer be paid (e.g. it was cancelled)
+    attention: {
+      reason: { type: String, enum: ["", "paid_after_cancel", "duplicate_payment"], default: "" },
+      paymentId: str,
+      amount: Number, // rupees
+      at: Date,
+      resolvedAt: Date,
+      resolvedByName: str,
+      resolution: str,
     },
     recordedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
     periodStart: Date,
@@ -54,6 +93,9 @@ const invoiceSchema = new Schema(
 
 invoiceSchema.index({ supplier: 1, createdAt: -1 });
 invoiceSchema.index({ status: 1, paidAt: -1 });
+invoiceSchema.index({ "gateway.orderId": 1 });
+invoiceSchema.index({ "paymentAttempts.orderId": 1 });
+invoiceSchema.index({ "attention.reason": 1 });
 
 invoiceSchema.pre("validate", async function () {
   if (!this.invoiceNumber) {

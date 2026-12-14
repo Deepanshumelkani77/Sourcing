@@ -2,6 +2,7 @@ const express = require("express");
 const multer = require("multer");
 const portal = require("../controllers/supplierPortalController");
 const plans = require("../controllers/supplierPortalPlanController");
+const paymentWebhook = require("../controllers/supplierPaymentWebhookController");
 const { ALLOWED_DOCUMENT_TYPES } = require("../controllers/supplierRecordsController");
 const { protectSupplier, rateLimit } = require("../middleware/supplierAuthMiddleware");
 
@@ -11,6 +12,7 @@ const MINUTE = 60 * 1000;
 const loginLimiter = rateLimit({ windowMs: 15 * MINUTE, max: 10, message: "Too many sign-in attempts. Please try again in a few minutes." });
 const otpLimiter = rateLimit({ windowMs: 15 * MINUTE, max: 8, message: "Too many verification requests. Please try again later." });
 const signupLimiter = rateLimit({ windowMs: 60 * MINUTE, max: 10, message: "Too many registrations from this network. Please try again later." });
+const paymentLimiter = rateLimit({ windowMs: 15 * MINUTE, max: 60, message: "Too many payment requests. Please wait a moment and try again.", key: (req) => String(req.supplier?._id || req.ip) });
 const resetLimiter = rateLimit({ windowMs: 15 * MINUTE, max: 5, message: "Too many reset requests. Please try again later." });
 
 const upload = multer({
@@ -52,6 +54,8 @@ const uploadImage = (req, res, next) =>
 
 /* ----- Public: plans, registration & sign-in ----- */
 router.get("/plans", plans.listPlans);
+// Razorpay calls this server-to-server; it is authenticated by its signature (see server.js for the raw body)
+router.post("/payments/razorpay/webhook", paymentWebhook.razorpayWebhook);
 router.post("/auth/send-otp", otpLimiter, portal.sendOtp);
 router.post("/auth/verify-otp", otpLimiter, portal.verifyOtp);
 router.post("/auth/signup", signupLimiter, portal.signup);
@@ -72,6 +76,7 @@ router.put("/profile", portal.updateProfile);
 router.post("/profile/submit", portal.submitForReview);
 
 router.get("/products", portal.listProducts);
+router.get("/products/catalogue-categories", portal.catalogueCategories);
 router.post("/products", portal.createProduct);
 router.put("/products/:productId", portal.updateProduct);
 router.delete("/products/:productId", portal.deleteProduct);
@@ -84,7 +89,9 @@ router.get("/subscription/quote", plans.quotePlan);
 router.post("/subscription/change", plans.changePlan);
 router.post("/subscription/resume", plans.resumePlan);
 router.post("/subscription/invoices/:invoiceId/cancel", plans.cancelInvoice);
-router.post("/subscription/invoices/:invoiceId/checkout", plans.checkoutInvoice);
+router.post("/subscription/invoices/:invoiceId/checkout", paymentLimiter, plans.checkoutInvoice);
+router.post("/subscription/invoices/:invoiceId/verify-payment", paymentLimiter, plans.verifyPayment);
+router.get("/subscription/invoices/:invoiceId/payment-status", paymentLimiter, plans.paymentStatus);
 
 router.put("/branding", plans.updateBranding);
 router.post("/branding/:kind", uploadImage, plans.uploadBrandingImage);

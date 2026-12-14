@@ -11,9 +11,11 @@ const Supplier = require("../models/Supplier");
 const SupplierProduct = require("../models/SupplierProduct");
 const { HttpError, handle, escapeRegex, logAudit } = require("../utils/supplierHelpers");
 const { hasPermission } = require("../middleware/permissionMiddleware");
+const { parseSpecifications, cleanList, cleanSpecs, cleanBis, catalogueTaxonomy, saveZhTranslation } = require("../utils/supplierProductFields");
+const ProductTranslation = require("../models/ProductTranslation");
 
 const USER_FIELDS = "firstName lastName email";
-const LISTING_FIELDS = "productName slug category mainCategory status images";
+const LISTING_FIELDS = "productName slug category subCategory status images";
 
 const loadPortalProduct = async (req) => {
   const { id, recordId } = req.params;
@@ -43,23 +45,9 @@ const uniqueSlug = async (wanted) => {
   return slug;
 };
 
-// "Power: 2 kW" lines become label/value pairs; other lines are kept as general specifications
-const parseSpecifications = (text) =>
-  String(text || "")
-    .split(/\r?\n|;/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const m = line.match(/^([^:：]{1,60})[:：]\s*(.+)$/);
-      return m ? { label: m[1].trim(), value: m[2].trim() } : { label: "Specification", value: line };
-    })
-    .slice(0, 40);
-
-const cleanList = (v, max = 30) =>
-  (Array.isArray(v) ? v : String(v || "").split("\n"))
-    .map((x) => String(x || "").trim())
-    .filter(Boolean)
-    .slice(0, max);
+const text = (v, max = 5000) => String(v ?? "").trim().slice(0, max);
+const moqText = (doc) => (doc.moq !== null && doc.moq !== undefined ? `${doc.moq} ${doc.moqUnit || ""}`.trim() : "");
+const supplierSpecs = (doc) => ((doc.specs || []).length ? cleanSpecs(doc.specs) : parseSpecifications(doc.specifications));
 
 /* ------------------------------------------------------------------ */
 /* Queue & lookups                                                     */
@@ -91,17 +79,7 @@ exports.listReviewQueue = handle(async (req, res) => {
 
 // Existing catalogue taxonomy, for the publish form
 exports.catalogueCategories = handle(async (req, res) => {
-  const rows = await Product.aggregate([
-    { $group: { _id: { main: "$mainCategory", category: "$category", sub: "$subCategory" } } },
-  ]);
-  const mainCategories = [...new Set(rows.map((r) => r._id.main).filter(Boolean))].sort();
-  const categories = [...new Set(rows.map((r) => r._id.category).filter(Boolean))].sort();
-  const subCategories = [...new Set(rows.map((r) => r._id.sub).filter(Boolean))].sort();
-  const categoryMain = {};
-  rows.forEach((r) => {
-    if (r._id.category && r._id.main && !categoryMain[r._id.category]) categoryMain[r._id.category] = r._id.main;
-  });
-  res.json({ success: true, data: { mainCategories, categories, subCategories, categoryMain } });
+  res.json({ success: true, data: await catalogueTaxonomy() });
 });
 
 /* ------------------------------------------------------------------ */
@@ -126,14 +104,17 @@ exports.verifyProduct = handle(async (req, res) => {
     if (doc.product && (await Product.exists({ _id: doc.product }))) {
       throw new HttpError(400, "This product is already on the website catalogue. Approve the changes instead.");
     }
+    // `listing` is the admin ProductForm payload (every catalogue Product field), pre-filled
+    // from the supplier's submission. Anything left out falls back to the supplier's data.
     const l = req.body.listing || {};
-    const productName = String(l.productName || doc.productName).trim();
-    const category = String(l.category || doc.category || "").trim();
+    const productName = text(l.productName || doc.productName, 200);
+    const category = text(l.category || doc.category, 120);
+    const subCategory = text(l.subCategory ?? doc.subCategory, 120);
     if (!productName) throw new HttpError(400, "Product name is required");
     if (!category) throw new HttpError(400, "Please choose a catalogue category");
-    const status = ["active", "draft"].includes(l.status) ? l.status : "active";
+    const status = ["active", "draft", "inactive"].includes(l.status) ? l.status : "active";
 
-    const slugWanted = String(l.slug || "").trim();
+    const slugWanted = text(l.slug, 120);
     let slug;
     if (slugWanted) {
       slug = slugify(slugWanted);
@@ -142,41 +123,60 @@ exports.verifyProduct = handle(async (req, res) => {
       slug = await uniqueSlug(productName);
     }
 
-    const specifications = Array.isArray(l.specifications)
-      ? l.specifications
-          .map((s) => ({ label: String(s?.label || "").trim(), value: String(s?.value || "").trim() }))
-          .filter((s) => s.label && s.value)
-          .slice(0, 40)
-      : parseSpecifications(doc.specifications);
-    const supplierImages = (doc.images || []).map((i) => i.url);
-    const images = Array.isArray(l.images) ? l.images.filter((u) => /^https?:\/\//.test(String(u))) : supplierImages;
-    const moq = doc.moq !== null && doc.moq !== undefined ? `${doc.moq} ${doc.moqUnit || ""}`.trim() : "";
+    const has = (k) => Object.prototype.hasOwnProperty.call(l, k);
+    const shortDescription = text(has("shortDescription") ? l.shortDescription : doc.shortDescription, 500);
+    const features = cleanList(has("features") ? l.features : doc.features);
+    const images = Array.isArray(l.images)
+      ? l.images.map((u) => String(u || "").trim()).filter((u) => /^https?:\/\//.test(u)).slice(0, 20)
+      : (doc.images || []).map((i) => i.url);
 
     product = await Product.create({
       productName,
       slug,
       category,
-      mainCategory: String(l.mainCategory || "").trim(),
-      subCategory: String(l.subCategory || "").trim(),
-      shortDescription: String(l.shortDescription || "").trim(),
-      description: String(l.description || "").trim(),
+      subCategory,
+      shortDescription,
+      description: text(has("description") ? l.description : doc.description),
       images,
-      features: cleanList(l.features),
-      specifications,
-      applications: cleanList(l.applications),
-      customization: { available: !!doc.customization, details: String(l.customizationDetails || "").trim() },
-      sourcing: {
-        country: String(l.sourcingCountry || supplier.country || "China").trim(),
-        destination: String(l.sourcingDestination || "India").trim(),
-        moq: String(l.moq ?? moq).trim(),
+      features,
+      specifications: Array.isArray(l.specifications) ? cleanSpecs(l.specifications) : supplierSpecs(doc),
+      applications: cleanList(has("applications") ? l.applications : doc.applications),
+      packageContents: cleanList(has("packageContents") ? l.packageContents : doc.packageContents),
+      customization: {
+        available: l.customization ? !!l.customization.available : !!doc.customization,
+        details: text(l.customization ? l.customization.details : doc.customizationDetails, 500),
       },
-      landingPage: { heroTitle: productName, heroSubtitle: String(l.shortDescription || "").trim(), keyBenefits: cleanList(l.features, 8) },
-      seo: { metaTitle: productName, metaDescription: String(l.shortDescription || "").trim().slice(0, 160), keywords: [] },
+      sourcing: {
+        country: text(l.sourcing?.country || doc.countryOfOrigin || supplier.country || "China", 80),
+        destination: text(l.sourcing?.destination || "India", 80),
+        moq: text(l.sourcing && "moq" in l.sourcing ? l.sourcing.moq : moqText(doc), 120),
+      },
+      landingPage: {
+        heroTitle: text(l.landingPage?.heroTitle || productName, 200),
+        heroSubtitle: text(l.landingPage?.heroSubtitle ?? shortDescription, 500),
+        keyBenefits: cleanList(l.landingPage?.keyBenefits ?? features.slice(0, 8), 12),
+      },
+      enquiry: {
+        enabled: l.enquiry ? l.enquiry.enabled !== false : true,
+        buttonText: text(l.enquiry?.buttonText || "Request a Product", 60),
+      },
+      bis: cleanBis(l.bis || doc.bis || {}),
+      seo: {
+        metaTitle: text(l.seo?.metaTitle || productName, 200),
+        metaDescription: text(l.seo?.metaDescription || shortDescription.slice(0, 160), 300),
+        keywords: cleanList(l.seo?.keywords || [], 20, 60),
+      },
       status,
       origin: "supplier_portal",
       sourceSupplier: supplier._id,
       sourceSupplierProduct: doc._id,
     });
+    try {
+      await saveZhTranslation(product, l.translations);
+    } catch (error) {
+      await Product.deleteOne({ _id: product._id }).catch(() => {});
+      throw error;
+    }
     doc.verification.publishMode = "created";
     summary = `Verified supplier product "${doc.productName}" and ${status === "active" ? "published it" : "saved it as a draft"} on the website catalogue (${slug})`;
   } else if (mode === "link") {
@@ -193,12 +193,24 @@ exports.verifyProduct = handle(async (req, res) => {
     if (!product) throw new HttpError(400, "The linked catalogue product no longer exists. Publish or link it again.");
     if (req.body.syncListing) {
       if (!hasPermission(reviewer, "products:edit")) throw new HttpError(403, "You need permission to edit catalogue products to update the listing");
+      // Copies the supplier's latest catalogue details; the team's own copy (descriptions,
+      // landing page, SEO) is left as it is. Empty supplier fields never wipe the listing.
       const images = (doc.images || []).map((i) => i.url);
       if (images.length) product.images = [...new Set([...images, ...(product.images || [])])];
-      const specs = parseSpecifications(doc.specifications);
+      const specs = supplierSpecs(doc);
       if (specs.length) product.specifications = specs;
-      product.customization = { available: !!doc.customization, details: product.customization?.details || "" };
-      if (doc.moq !== null && doc.moq !== undefined) product.sourcing = { ...(product.sourcing?.toObject?.() || {}), moq: `${doc.moq} ${doc.moqUnit || ""}`.trim() };
+      ["features", "applications", "packageContents"].forEach((k) => {
+        if ((doc[k] || []).length) product[k] = cleanList(doc[k]);
+      });
+      product.customization = {
+        available: !!doc.customization,
+        details: doc.customizationDetails || product.customization?.details || "",
+      };
+      if (doc.bis?.status) product.bis = cleanBis(doc.bis);
+      const sourcing = product.sourcing?.toObject?.() || {};
+      if (doc.moq !== null && doc.moq !== undefined) sourcing.moq = moqText(doc);
+      if (doc.countryOfOrigin) sourcing.country = doc.countryOfOrigin;
+      product.sourcing = sourcing;
       await product.save();
     }
     summary = `Approved changes to supplier product "${doc.productName}"${req.body.syncListing ? " and updated the website listing" : ""}`;
@@ -214,7 +226,10 @@ exports.verifyProduct = handle(async (req, res) => {
   try {
     await doc.save();
   } catch (error) {
-    if (mode === "create") await Product.deleteOne({ _id: product._id }).catch(() => {});
+    if (mode === "create") {
+      await Product.deleteOne({ _id: product._id }).catch(() => {});
+      await ProductTranslation.deleteMany({ product: product._id }).catch(() => {});
+    }
     throw error;
   }
 
