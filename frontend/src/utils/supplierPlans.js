@@ -48,6 +48,7 @@ export const FREE_SUBSCRIPTION = {
   scheduledPlan: null,
   canRenew: false,
   pendingInvoice: null,
+  offer: null,
   verifiedBadge: false,
   limits: { products: 1, imagesPerProduct: 0, featuredProducts: 0, brochures: 0, highlights: 0 },
   features: {

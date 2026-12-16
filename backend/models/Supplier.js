@@ -182,6 +182,9 @@ const supplierSchema = new Schema(
       startedAt: Date,
       currentPeriodStart: Date,
       currentPeriodEnd: { type: Date, index: true },
+      // The part of the current period that was free (first-purchase offer)
+      bonusStart: Date,
+      bonusEnd: Date,
       cancelAtPeriodEnd: { type: Boolean, default: false },
       // A lower plan the supplier chose; it is invoiced when the current plan ends
       scheduledPlan: { type: String, enum: [...PLAN_KEYS, null], default: null },

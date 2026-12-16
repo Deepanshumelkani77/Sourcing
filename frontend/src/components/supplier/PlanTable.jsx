@@ -1,5 +1,6 @@
 import React from 'react'
 import { formatMoney } from '../../utils/supplierPlans'
+import { freeMonthsText } from './OfferBanner'
 
 // Subscription plan table, laid out like the approved plan sheet: plan, price and
 // audience on the left, included benefits on the right. Used on the public
@@ -7,6 +8,7 @@ import { formatMoney } from '../../utils/supplierPlans'
 //
 // renderAction(plan) → optional node shown under the plan's price (e.g. a button)
 // currentPlan        → highlights the supplier's current plan
+// offer              → first-purchase offer, shown on the paid plans
 
 const Check = () => (
   <svg viewBox="0 0 20 20" fill="currentColor" className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#b8955a]" aria-hidden="true">
@@ -14,7 +16,7 @@ const Check = () => (
   </svg>
 )
 
-const PlanTable = ({ plans = [], currentPlan, renderAction, title = 'Recommended Subscription Plans', subtitle }) => (
+const PlanTable = ({ plans = [], currentPlan, offer, renderAction, title = 'Recommended Subscription Plans', subtitle }) => (
   <div>
     {title && (
       <div className="mb-5">
@@ -42,6 +44,12 @@ const PlanTable = ({ plans = [], currentPlan, renderAction, title = 'Recommended
                 {formatMoney(p.price, p.currency)}
                 <span className="text-xl font-semibold"> / month</span>
               </p>
+              {offer && p.price > 0 && (
+                <p className="mt-2 text-sm text-[#1d3b5c]">
+                  <span className="mr-1.5 inline-block rounded bg-[#1d3b5c] px-2 py-0.5 text-xs font-semibold text-[#e6cd9c]">+ {freeMonthsText(offer.freeMonths)}</span>
+                  Pay {formatMoney(p.price, p.currency)}, get {offer.freeMonths + 1} months
+                </p>
+              )}
               <p className="mt-3 text-sm italic text-gray-500">{p.audience}</p>
               {renderAction && <div className="mt-auto pt-5">{renderAction(p)}</div>}
             </div>

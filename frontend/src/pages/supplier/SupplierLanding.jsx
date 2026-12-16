@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { useSupplierAuth } from '../../context/SupplierAuthProvider'
 import { getSupplierPlans } from '../../services/supplierPortalApi'
 import PlanTable from '../../components/supplier/PlanTable'
+import OfferBanner, { freeMonthsText } from '../../components/supplier/OfferBanner'
+import OfferPopup from '../../components/supplier/OfferPopup'
+import { fmtDate } from '../../utils/supplierOptions'
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=1800&q=80'
 const SIDE_IMAGE = 'https://images.unsplash.com/photo-1565793298595-6a879b1d9492?auto=format&fit=crop&w=1200&q=80'
@@ -78,6 +81,11 @@ const FAQ = [
   }
 ]
 
+const offerFaq = (offer) => ({
+  q: 'How does the first-purchase offer work?',
+  a: `The first time you pay for a Basic, Professional or Enterprise plan, the same plan continues for ${offer.freeMonths === 1 ? 'one more month' : `${offer.freeMonths} more months`} at no charge. It applies once per supplier and is added automatically when your payment is confirmed. If you upgrade before the free month is over, your new plan starts straight away and the rest of the free month ends.${offer.endsAt ? ` The offer ends on ${fmtDate(offer.endsAt)}.` : ''}`
+})
+
 const FaqItem = ({ q, a }) => {
   const [open, setOpen] = useState(false)
   return (
@@ -107,9 +115,10 @@ const PrimaryCta = ({ supplierAccount, openSupplierAuth, className = '' }) =>
 const SupplierLanding = () => {
   const { supplierAccount, openSupplierAuth } = useSupplierAuth()
   const [plans, setPlans] = useState([])
+  const [offer, setOffer] = useState(null)
 
   useEffect(() => {
-    getSupplierPlans().then((res) => setPlans(res.data)).catch(() => setPlans([]))
+    getSupplierPlans().then((res) => { setPlans(res.data); setOffer(res.offer || null) }).catch(() => setPlans([]))
   }, [])
 
   const planAction = (p) =>
@@ -132,6 +141,8 @@ const SupplierLanding = () => {
 
   return (
     <div className="min-h-screen bg-white pt-16">
+      <OfferPopup offer={offer} onSeePlans={() => document.getElementById('plans')?.scrollIntoView()} />
+
       {/* Hero */}
       <section className="relative overflow-hidden">
         <img src={HERO_IMAGE} alt="Factory production line" className="absolute inset-0 h-full w-full object-cover" />
@@ -158,6 +169,12 @@ const SupplierLanding = () => {
               )}
             </div>
             <p className="mt-5 text-sm text-white/60">Free to join · Takes about 10 minutes · Reviewed by our team</p>
+            {offer && (
+              <a href="#plans" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#e6cd9c] underline-offset-4 hover:underline">
+                New: buy any plan, get {freeMonthsText(offer.freeMonths)}
+                <Svg d="M5 12h14M13 6l6 6-6 6" className="h-4 w-4" />
+              </a>
+            )}
           </div>
         </div>
       </section>
@@ -229,8 +246,20 @@ const SupplierLanding = () => {
       {plans.length > 0 && (
         <section id="plans" className="mx-auto max-w-5xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
           <p className="text-sm font-semibold uppercase tracking-wider text-[#F41703]">Plans & pricing</p>
+          <OfferBanner
+            className="mb-10 mt-4"
+            offer={offer}
+            action={
+              supplierAccount ? (
+                <Link to="/supplier/portal?section=subscription" className="inline-flex items-center justify-center rounded-lg bg-[#F41703] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#d10f02]">Choose a plan</Link>
+              ) : (
+                <button type="button" onClick={() => openSupplierAuth('signup')} className="inline-flex items-center justify-center rounded-lg bg-[#F41703] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#d10f02]">Register to claim</button>
+              )
+            }
+          />
           <PlanTable
             plans={plans}
+            offer={offer}
             renderAction={planAction}
             subtitle="Register free, then choose the plan that fits your business. Prices are per month; change or cancel any time from your supplier portal."
           />
@@ -242,7 +271,7 @@ const SupplierLanding = () => {
         <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-20">
           <h2 className="text-center text-2xl font-bold text-gray-900 sm:text-3xl">Frequently asked questions</h2>
           <div className="mt-8 border-t border-gray-200">
-            {FAQ.map((f) => <FaqItem key={f.q} {...f} />)}
+            {(offer ? [FAQ[0], offerFaq(offer), ...FAQ.slice(1)] : FAQ).map((f) => <FaqItem key={f.q} {...f} />)}
           </div>
         </div>
       </section>

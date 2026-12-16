@@ -7,6 +7,7 @@ const { HttpError, handle, escapeRegex, logAudit } = require("../utils/supplierH
 const { publicPlans, resolveSubscription, getPlan, PLAN_KEYS } = require("../utils/supplierPlans");
 const subscriptions = require("../services/supplierSubscriptionService");
 const payments = require("../services/supplierPaymentGateway");
+const offers = require("../services/supplierOfferService");
 
 const USER_FIELDS = "firstName lastName email";
 const adminLabel = (u) => (u ? `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.email : "Admin");
@@ -31,13 +32,16 @@ const subscriptionDetail = async (supplier) => {
     .populate("recordedBy", USER_FIELDS)
     .sort({ createdAt: -1 })
     .limit(50);
+  const pending = invoices.find((i) => i.status === "pending") || null;
+  if (pending) pending.bonusMonths = await offers.bonusMonthsForInvoice(pending); // shown only, not saved
   return {
     subscription: {
       ...sub,
       scheduledPlanName: sub.scheduledPlan ? getPlan(sub.scheduledPlan).name : null,
       lastPaidPlanName: sub.lastPaidPlan ? getPlan(sub.lastPaidPlan).name : null,
-      pendingInvoice: invoices.find((i) => i.status === "pending") || null,
+      pendingInvoice: pending,
     },
+    offer: await offers.offerForSupplier(supplier._id),
     invoices,
     plans: publicPlans(),
     paymentMethods: SupplierSubscriptionInvoice.PAYMENT_METHODS,
@@ -54,13 +58,13 @@ exports.getSubscription = handle(async (req, res) => {
 // Assign a plan directly: payment received offline, a complimentary plan, or back to Free
 exports.setPlan = handle(async (req, res) => {
   const supplier = await loadSupplier(req.params.id);
-  const { plan, months, amount, paymentMethod, paymentReference, note } = req.body || {};
+  const { plan, months, amount, paymentMethod, paymentReference, note, applyOffer } = req.body || {};
   if (!PLAN_KEYS.includes(plan)) throw new HttpError(400, "Please choose a valid plan");
   if (paymentMethod && !SupplierSubscriptionInvoice.PAYMENT_METHODS.includes(paymentMethod)) {
     throw new HttpError(400, "Please choose a valid payment method");
   }
   if (plan === "free" && !String(note || "").trim()) throw new HttpError(400, "Please give a reason for moving this supplier to the Free plan");
-  await subscriptions.adminSetPlan(supplier, { plan, months, amount, paymentMethod, paymentReference: String(paymentReference || "").trim(), note: String(note || "").trim() }, req);
+  await subscriptions.adminSetPlan(supplier, { plan, months, amount, paymentMethod, paymentReference: String(paymentReference || "").trim(), note: String(note || "").trim(), applyOffer: applyOffer === true }, req);
   const fresh = await Supplier.findById(supplier._id);
   res.json({ success: true, message: plan === "free" ? "Supplier moved to the Free plan" : `${getPlan(plan).name} activated`, data: await subscriptionDetail(fresh) });
 });
@@ -134,6 +138,17 @@ exports.resolvePayment = handle(async (req, res) => {
   });
   const supplier = await Supplier.findById(req.params.id);
   res.json({ success: true, message: action === "refund" ? "Refund started. Razorpay returns the money to the supplier in 5–7 working days." : "Marked as resolved", data: await subscriptionDetail(supplier) });
+});
+
+// First-purchase offer: settings and results
+exports.getOffer = handle(async (req, res) => {
+  res.json({ success: true, data: await offers.adminView() });
+});
+
+exports.updateOffer = handle(async (req, res) => {
+  const { enabled, endsOn } = req.body || {};
+  const data = await offers.updateSettings({ enabled, endsOn }, req);
+  res.json({ success: true, message: enabled ? "The offer is now on" : "The offer is now off", data });
 });
 
 // All subscription invoices across suppliers, for the billing list

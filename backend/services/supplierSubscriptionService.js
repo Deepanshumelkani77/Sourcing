@@ -7,6 +7,9 @@
 // - Free → paid, or paid → higher plan: an invoice is raised. The plan starts
 //   when the invoice is paid, with a new billing period. On upgrades the unused
 //   value of the current plan is credited against the invoice.
+// - First purchase: while the offer runs, the plan continues for a free month
+//   after the paid one (see supplierOfferService.js). Free time has no credit
+//   value, and any of it left over ends when the supplier upgrades.
 // - Same paid plan: renewal, allowed within RENEWAL_WINDOW_DAYS of the end (or
 //   after it lapsed). Paying extends the period from the current end date.
 // - Paid → lower paid plan or Free: takes effect when the current period ends.
@@ -16,6 +19,7 @@
 const Supplier = require("../models/Supplier");
 const SupplierSubscriptionInvoice = require("../models/SupplierSubscriptionInvoice");
 const { HttpError, logAudit } = require("../utils/supplierHelpers");
+const offers = require("./supplierOfferService");
 const {
   CURRENCY,
   BILLING_PERIOD_MONTHS,
@@ -31,26 +35,39 @@ const {
 
 const fmtDate = (d) => new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
-// Unused value of the current paid period, rounded down to whole rupees
+// Unused value of the current paid period, rounded down to whole rupees.
+// Only time that was paid for counts; free months from an offer are left out.
 const unusedCredit = (sub, now = new Date()) => {
   if (!isPaidPlan(sub.plan) || !sub.currentPeriodStart || !sub.currentPeriodEnd) return 0;
   const start = new Date(sub.currentPeriodStart).getTime();
   const end = new Date(sub.currentPeriodEnd).getTime();
   if (end <= now.getTime() || end <= start) return 0;
-  const months = Math.max(Math.round((end - start) / (30 * DAY)), 1);
+  // Length of [from, end] without the free months
+  const paidTime = (from) => {
+    const bonusStart = sub.bonusEnd ? new Date(sub.bonusStart).getTime() : 0;
+    const bonusEnd = sub.bonusEnd ? new Date(sub.bonusEnd).getTime() : 0;
+    const free = Math.max(Math.min(bonusEnd, end) - Math.max(bonusStart, from), 0);
+    return end - from - free;
+  };
+  const total = paidTime(start);
+  if (total <= 0) return 0;
+  const months = Math.max(Math.round(total / (30 * DAY)), 1);
   const value = getPlan(sub.plan).price * months;
-  return Math.floor((value * (end - now.getTime())) / (end - start));
+  return Math.floor((value * paidTime(Math.max(now.getTime(), start))) / total);
 };
 
 /**
  * Works out what choosing `planKey` would do, without changing anything.
- * Returns { action, plan, amount, credit, listPrice, startsAt, message }.
+ * `offer` is the running offer if this supplier can use it (offerForSupplier).
+ * Returns { action, plan, amount, credit, listPrice, bonusMonths, startsAt, message }.
  */
-const quotePlanChange = (supplier, planKey, now = new Date()) => {
+const quotePlanChange = (supplier, planKey, { offer = null, now = new Date() } = {}) => {
   const target = PLANS[planKey];
   if (!target) throw new HttpError(400, "Please choose a valid plan");
   const sub = resolveSubscription(supplier, now);
-  const base = { plan: target.key, planName: target.name, currency: CURRENCY, listPrice: target.price, credit: 0, amount: 0 };
+  const base = { plan: target.key, planName: target.name, currency: CURRENCY, listPrice: target.price, credit: 0, amount: 0, bonusMonths: 0 };
+  const bonusFor = (amount) => (amount > 0 && offer ? offer.freeMonths : 0);
+  const bonusText = (months) => (months ? ` The ${months === 1 ? "month" : `${months} months`} after that ${months === 1 ? "is" : "are"} free.` : "");
 
   // Already on this plan
   if (target.key === sub.plan) {
@@ -63,12 +80,15 @@ const quotePlanChange = (supplier, planKey, now = new Date()) => {
       throw new HttpError(400, `Your ${target.name} is active until ${fmtDate(sub.currentPeriodEnd)}. You can renew it from ${fmtDate(opens)}.`);
     }
     const startsAt = new Date(sub.currentPeriodEnd);
+    const amount = target.price * BILLING_PERIOD_MONTHS;
+    const bonusMonths = bonusFor(amount);
     return {
       ...base,
       action: "renewal",
-      amount: target.price * BILLING_PERIOD_MONTHS,
+      amount,
+      bonusMonths,
       startsAt,
-      message: `Renew your ${target.name} for another month, from ${fmtDate(startsAt)} to ${fmtDate(addMonths(startsAt, BILLING_PERIOD_MONTHS))}.`,
+      message: `Renew your ${target.name} for another month, from ${fmtDate(startsAt)} to ${fmtDate(addMonths(startsAt, BILLING_PERIOD_MONTHS))}.${bonusText(bonusMonths)}`,
     };
   }
 
@@ -89,17 +109,20 @@ const quotePlanChange = (supplier, planKey, now = new Date()) => {
   // Moving up: starts as soon as the invoice is paid
   const listPrice = target.price * BILLING_PERIOD_MONTHS;
   const credit = Math.min(unusedCredit(sub, now), listPrice);
+  const bonusMonths = bonusFor(listPrice - credit);
   return {
     ...base,
     action: sub.plan === "free" ? "subscribe" : "upgrade",
     listPrice,
     credit,
     amount: listPrice - credit,
+    bonusMonths,
     startsAt: null,
     message:
-      sub.plan === "free"
+      (sub.plan === "free"
         ? `Your ${target.name} starts as soon as your payment is confirmed and runs for one month.`
-        : `Your ${target.name} starts as soon as your payment is confirmed, with a new one-month billing period. The unused part of your ${sub.planName} is credited.`,
+        : `Your ${target.name} starts as soon as your payment is confirmed, with a new one-month billing period. The unused paid time on your ${sub.planName} is credited.${sub.bonusEnd ? ` Your free month on the ${sub.planName} ends when you upgrade.` : ""}`) +
+      bonusText(bonusMonths),
   };
 };
 
@@ -117,13 +140,14 @@ const cancelPendingInvoices = async (supplierId, { reason, byName }) => {
   return pending.length;
 };
 
-const createInvoice = async (supplier, { plan, kind, listPrice, credit = 0, amount, via, byName, months = BILLING_PERIOD_MONTHS, notes = "" }) => {
+const createInvoice = async (supplier, { plan, kind, listPrice, credit = 0, amount, bonusMonths = 0, via, byName, months = BILLING_PERIOD_MONTHS, notes = "" }) => {
   const invoice = await SupplierSubscriptionInvoice.create({
     supplier: supplier._id,
     plan: plan.key,
     planName: plan.name,
     kind,
     months,
+    bonusMonths,
     currency: CURRENCY,
     listPrice,
     credit,
@@ -144,7 +168,7 @@ const createInvoice = async (supplier, { plan, kind, listPrice, credit = 0, amou
  * Returns { action, invoice?, message }.
  */
 const requestPlanChange = async (supplier, planKey, actor) => {
-  const quote = quotePlanChange(supplier, planKey);
+  const quote = quotePlanChange(supplier, planKey, { offer: await offers.offerForSupplier(supplier._id) });
   const target = getPlan(planKey);
   const sub = resolveSubscription(supplier);
   const audit = (action, summary, changes = []) =>
@@ -177,12 +201,13 @@ const requestPlanChange = async (supplier, planKey, actor) => {
     listPrice: quote.listPrice || quote.amount,
     credit: quote.credit,
     amount: quote.amount,
+    bonusMonths: quote.bonusMonths,
     via: actor.via,
     byName: actor.name,
   });
   await audit(
     "subscription_requested",
-    `${quote.action === "renewal" ? "Renewal" : "Plan"} requested: ${target.name} · invoice ${invoice.invoiceNumber} (${CURRENCY} ${invoice.amount.toLocaleString("en-IN")})`
+    `${quote.action === "renewal" ? "Renewal" : "Plan"} requested: ${target.name} · invoice ${invoice.invoiceNumber} (${CURRENCY} ${invoice.amount.toLocaleString("en-IN")}${invoice.bonusMonths ? `, ${invoice.bonusMonths} month free` : ""})`
   );
   return {
     action: quote.action,
@@ -222,13 +247,21 @@ const applyPaidPlan = (supplier, invoice, now = new Date()) => {
   if (invoice.plan === sub.plan && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > now) {
     start = new Date(sub.currentPeriodEnd);
   }
-  const end = addMonths(start, invoice.months || BILLING_PERIOD_MONTHS);
+  const months = invoice.months || BILLING_PERIOD_MONTHS;
+  const bonusMonths = invoice.bonusMonths || 0;
+  const end = addMonths(start, months + bonusMonths);
 
   if (invoice.plan !== sub.plan || !isPaidPlan(sub.plan)) {
     s.startedAt = now;
     s.currentPeriodStart = start;
+    s.bonusStart = undefined;
+    s.bonusEnd = undefined;
   } else if (!s.currentPeriodStart) {
     s.currentPeriodStart = start;
+  }
+  if (bonusMonths > 0) {
+    s.bonusStart = addMonths(start, months);
+    s.bonusEnd = end;
   }
   s.plan = plan.key;
   s.status = "active";
@@ -247,7 +280,7 @@ const applyPaidPlan = (supplier, invoice, now = new Date()) => {
  * Marks an invoice paid and activates the plan. Used by the admin panel for
  * offline payments and by the payment gateway webhook for online payments.
  */
-const markInvoicePaid = async (invoice, { method, reference = "", paidAt, recordedBy, gateway, req, actorName } = {}) => {
+const markInvoicePaid = async (invoice, { method, reference = "", paidAt, recordedBy, gateway, applyOffer = true, req, actorName } = {}) => {
   if (invoice.status === "paid") return invoice;
   if (invoice.status === "cancelled") throw new HttpError(400, "This invoice was cancelled and can't be paid");
 
@@ -256,6 +289,7 @@ const markInvoicePaid = async (invoice, { method, reference = "", paidAt, record
 
   const when = paidAt ? new Date(paidAt) : new Date();
   const before = resolveSubscription(supplier);
+  invoice.bonusMonths = applyOffer ? await offers.bonusMonthsForInvoice(invoice) : 0;
   const { start, end } = applyPaidPlan(supplier, invoice, when > new Date() ? new Date() : when);
 
   invoice.status = "paid";
@@ -274,7 +308,7 @@ const markInvoicePaid = async (invoice, { method, reference = "", paidAt, record
     supplier: supplier._id,
     action: "subscription_activated",
     entityId: supplier._id,
-    summary: `${invoice.planName} ${before.plan === invoice.plan && isPaidPlan(before.plan) ? "renewed" : "activated"} until ${fmtDate(end)} · invoice ${invoice.invoiceNumber} paid`,
+    summary: `${invoice.planName} ${before.plan === invoice.plan && isPaidPlan(before.plan) ? "renewed" : "activated"} until ${fmtDate(end)}${invoice.bonusMonths ? ` (includes ${invoice.bonusMonths} month free, first-purchase offer)` : ""} · invoice ${invoice.invoiceNumber} paid`,
     changes: [{ field: "subscription.plan", from: before.plan, to: invoice.plan }],
     actorName,
   });
@@ -301,7 +335,7 @@ const cancelInvoice = async (invoice, { reason, byName, req, actorName }) => {
  * Admin-assigned plan, e.g. a payment received offline without a portal request,
  * a complimentary plan, or moving a supplier back to Free straight away.
  */
-const adminSetPlan = async (supplier, { plan: planKey, months, amount, paymentMethod, paymentReference, note }, req) => {
+const adminSetPlan = async (supplier, { plan: planKey, months, amount, paymentMethod, paymentReference, note, applyOffer }, req) => {
   const plan = PLANS[planKey];
   if (!plan) throw new HttpError(400, "Please choose a valid plan");
   const byName = req.user ? `${req.user.firstName || ""} ${req.user.lastName || ""}`.trim() || req.user.email : "Admin";
@@ -320,6 +354,8 @@ const adminSetPlan = async (supplier, { plan: planKey, months, amount, paymentMe
     }
     s.currentPeriodEnd = undefined;
     s.currentPeriodStart = undefined;
+    s.bonusStart = undefined;
+    s.bonusEnd = undefined;
     s.cancelAtPeriodEnd = false;
     s.scheduledPlan = null;
     s.pendingInvoice = undefined;
@@ -356,6 +392,7 @@ const adminSetPlan = async (supplier, { plan: planKey, months, amount, paymentMe
     method: paymentMethod || (charged === 0 ? "waived" : "bank_transfer"),
     reference: paymentReference,
     recordedBy: req.user?._id,
+    applyOffer: applyOffer === true,
     req,
   });
   return invoice;
@@ -380,6 +417,8 @@ const expireDueSubscriptions = async (now = new Date()) => {
     s.status = s.cancelAtPeriodEnd ? "cancelled" : "expired";
     s.plan = "free";
     s.placementPriority = 0;
+    s.bonusStart = undefined;
+    s.bonusEnd = undefined;
     s.cancelAtPeriodEnd = false;
     s.scheduledPlan = null;
     await supplier.save();

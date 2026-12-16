@@ -19,6 +19,8 @@ const invoiceSchema = new Schema(
     planName: str,
     kind: { type: String, enum: INVOICE_KINDS, default: "subscribe" },
     months: { type: Number, min: 1, max: 36, default: 1 },
+    // Free months added after the paid ones (first-purchase offer)
+    bonusMonths: { type: Number, min: 0, max: 12, default: 0 },
 
     currency: { type: String, default: "INR" },
     listPrice: { type: Number, min: 0, default: 0 },

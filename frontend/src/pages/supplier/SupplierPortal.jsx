@@ -257,6 +257,7 @@ const SupplierPortal = () => {
             <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-amber-800">
                 Your <b>{sub.pendingInvoice.planName}</b> is awaiting payment of <b>{formatMoney(sub.pendingInvoice.amount, sub.pendingInvoice.currency)}</b> (invoice {sub.pendingInvoice.invoiceNumber}).
+                {sub.pendingInvoice.bonusMonths > 0 && <> Your next month is free with this payment.</>}
               </p>
               <Button size="sm" variant="secondary" onClick={() => goTo('subscription')}>View invoice</Button>
             </div>

@@ -140,6 +140,7 @@ const sendReceipt = async (invoice) => {
       paymentId: invoice.gateway?.paymentId,
       method: invoice.gateway?.method,
       paidAt: invoice.paidAt,
+      bonusMonths: invoice.bonusMonths,
       periodStart: invoice.periodStart,
       periodEnd: invoice.periodEnd,
       portalUrl: `${String(process.env.FRONTEND_URL || "https://www.indochinabridge.com").replace(/\/$/, "")}/supplier/portal`,

@@ -14,6 +14,7 @@ import { PAYMENT_METHOD_LABEL, openRazorpayCheckout } from '../../../utils/razor
 import { fmtDate } from '../../../utils/supplierOptions'
 import { INVOICE_KIND, INVOICE_STATUS, PAYMENT_METHOD, formatMoney } from '../../../utils/supplierPlans'
 import PlanTable from '../../../components/supplier/PlanTable'
+import OfferBanner, { freeMonthsText } from '../../../components/supplier/OfferBanner'
 import { Badge, Button, Card, ConfirmDialog, ErrorBanner, ICONS, Icon, Modal, PlanBadge, Spinner, UsageMeter, cx, toast } from './ui'
 
 const ACTION_TITLE = {
@@ -134,7 +135,7 @@ const SubscriptionSection = ({ reload }) => {
         // keep polling; the webhook confirms the payment server-side anyway
       }
     }
-    if (state === 'paid' || state === 'already_paid') setPayResult({ stage: 'success', planName: invoice.planName, message })
+    if (state === 'paid' || state === 'already_paid') setPayResult({ stage: 'success', planName: invoice.planName, bonusMonths: invoice.bonusMonths, message })
     else if (state === 'refund_required') setPayResult({ stage: 'refund', planName: invoice.planName, message })
     else if (state === 'pending') setPayResult({ stage: 'pending', planName: invoice.planName, message: 'Your bank is taking longer than usual to confirm. If money was deducted, your plan activates automatically within a few minutes and you will receive an email receipt.' })
     else setPayResult({ stage: 'failed', planName: invoice.planName, message: message || 'The payment did not go through. No money was taken.' })
@@ -165,7 +166,7 @@ const SubscriptionSection = ({ reload }) => {
         // Closed the window: it may still have been paid (e.g. UPI approved on the phone)
         const status = await getSupplierPaymentStatus(invoice._id).then((r) => r.data).catch(() => null)
         if (status?.state === 'paid') {
-          setPayResult({ stage: 'success', planName: invoice.planName, message: status.message })
+          setPayResult({ stage: 'success', planName: invoice.planName, bonusMonths: invoice.bonusMonths, message: status.message })
           await refresh()
         } else {
           toast(result.lastError ? `Payment not completed: ${result.lastError}` : 'Payment cancelled. You can pay any time from this page.', result.lastError ? 'error' : 'success')
@@ -207,6 +208,8 @@ const SubscriptionSection = ({ reload }) => {
 
   return (
     <div className="space-y-6">
+      {!pending && <OfferBanner offer={sub.offer} />}
+
       {/* Current plan */}
       <Card>
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -224,6 +227,11 @@ const SubscriptionSection = ({ reload }) => {
                 Active until <b className="text-gray-900">{fmtDate(sub.currentPeriodEnd)}</b>
                 {sub.daysLeft !== null && <> · {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left</>}
                 {sub.lastPaymentAt && <> · last payment {fmtDate(sub.lastPaymentAt)}</>}
+                {sub.bonusEnd && (
+                  <span className="mt-1 block font-medium text-emerald-700">
+                    Includes your free month: {fmtDate(sub.bonusStart)} – {fmtDate(sub.bonusEnd)}
+                  </span>
+                )}
               </p>
             ) : sub.status !== 'active' && sub.lastPaidPlanName ? (
               <p className="mt-3 text-sm text-gray-600">
@@ -326,6 +334,9 @@ const SubscriptionSection = ({ reload }) => {
                   <b>{formatMoney(pending.amount, pending.currency)}</b> due by {fmtDate(pending.dueDate)}
                   {pending.credit > 0 && <span className="text-emerald-700"> · includes {formatMoney(pending.credit, pending.currency)} credit</span>}
                 </p>
+                {pending.bonusMonths > 0 && (
+                  <p className="mt-1 text-sm font-medium text-emerald-700">First-purchase offer: {freeMonthsText(pending.bonusMonths)} included after your paid month</p>
+                )}
                 <p className="mt-1 text-sm text-gray-600">
                   {paymentsEnabled
                     ? 'Pay securely online and your plan activates instantly.'
@@ -360,6 +371,7 @@ const SubscriptionSection = ({ reload }) => {
         <PlanTable
           plans={plans}
           currentPlan={sub.plan}
+          offer={sub.offer}
           renderAction={actionFor}
           subtitle="Prices are per month. Upgrades start once payment is confirmed; downgrades take effect when your current billing period ends."
         />
@@ -390,7 +402,9 @@ const SubscriptionSection = ({ reload }) => {
                         <p className="font-mono font-medium text-gray-900">{i.invoiceNumber}</p>
                         <p className="text-xs text-gray-500">{fmtDate(i.createdAt)} · {INVOICE_KIND[i.kind] || 'Plan'}</p>
                       </td>
-                      <td className="px-4 py-3.5 text-gray-700">{i.planName}{i.months > 1 ? ` · ${i.months} months` : ''}</td>
+                      <td className="px-4 py-3.5 text-gray-700">{i.planName}{i.months > 1 ? ` · ${i.months} months` : ''}
+                        {i.bonusMonths > 0 && i.status !== 'cancelled' && <p className="text-xs font-medium text-emerald-600">+ {freeMonthsText(i.bonusMonths)}</p>}
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
                         <p className="font-semibold text-gray-900">{formatMoney(i.amount, i.currency)}</p>
                         {i.credit > 0 && <p className="text-xs text-emerald-600">{formatMoney(i.credit, i.currency)} credit</p>}
@@ -452,6 +466,9 @@ const SubscriptionSection = ({ reload }) => {
                 {quote.credit > 0 && (
                   <div className="flex justify-between text-emerald-700"><dt>Credit for unused time</dt><dd>− {formatMoney(quote.credit, quote.currency)}</dd></div>
                 )}
+                {quote.bonusMonths > 0 && (
+                  <div className="flex justify-between text-emerald-700"><dt>First-purchase offer · next month</dt><dd className="font-medium">Free</dd></div>
+                )}
                 <div className="flex justify-between border-t border-gray-200 pt-2 text-base">
                   <dt className="font-semibold text-gray-900">{quote.action === 'downgrade' ? 'Invoiced at renewal' : 'Total due'}</dt>
                   <dd className="font-bold text-gray-900">{formatMoney(quote.amount, quote.currency)}</dd>
@@ -502,7 +519,7 @@ const SubscriptionSection = ({ reload }) => {
               {payResult.stage === 'confirming'
                 ? 'Please keep this page open while we confirm your payment with Razorpay.'
                 : payResult.stage === 'success'
-                  ? <>Your <b>{payResult.planName}</b> is now active. A receipt has been sent to your email.</>
+                  ? <>Your <b>{payResult.planName}</b> is now active{payResult.bonusMonths > 0 ? ', and your next month is free' : ''}. A receipt has been sent to your email.</>
                   : payResult.message}
             </p>
           </div>

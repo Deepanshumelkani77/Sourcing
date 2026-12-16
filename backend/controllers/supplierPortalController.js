@@ -29,6 +29,7 @@ const {
 } = require("../services/emailService");
 const { TOKEN_TYPE } = require("../middleware/supplierAuthMiddleware");
 const { resolveSubscription, requiredPlanFor, getPlan } = require("../utils/supplierPlans");
+const offers = require("../services/supplierOfferService");
 const {
   SUPPLIER_EDITABLE_FIELDS,
   REVIEW_FIELDS,
@@ -114,14 +115,17 @@ const subscriptionSummary = async (supplier) => {
   const sub = resolveSubscription(supplier);
   const pending = supplier.subscription?.pendingInvoice
     ? await SupplierSubscriptionInvoice.findOne({ _id: supplier.subscription.pendingInvoice, status: "pending" })
-        .select("invoiceNumber plan planName amount currency dueDate createdAt kind")
+        .select("supplier invoiceNumber plan planName amount credit bonusMonths currency dueDate createdAt kind")
         .lean()
     : null;
+  if (pending) pending.bonusMonths = await offers.bonusMonthsForInvoice(pending);
   return {
     ...sub,
     scheduledPlanName: sub.scheduledPlan ? getPlan(sub.scheduledPlan).name : null,
     lastPaidPlanName: sub.lastPaidPlan ? getPlan(sub.lastPaidPlan).name : null,
     pendingInvoice: pending,
+    // The first-purchase offer, while this supplier can still use it
+    offer: await offers.offerForSupplier(supplier._id),
     // The verification badge is shown to buyers only on plans that include it
     verifiedBadge: supplier.status === "verified" && sub.features.verificationBadge,
   };

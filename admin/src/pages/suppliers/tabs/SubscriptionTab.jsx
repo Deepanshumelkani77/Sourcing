@@ -18,7 +18,7 @@ import {
   toInputDate,
   userName
 } from '../../../utils/supplierConstants'
-import { Badge, Button, Card, ConfirmModal, EmptyState, ErrorBanner, Field, Icon, Input, Modal, PageLoader, Select, Textarea, cx, toast } from '../../../components/suppliers/ui'
+import { Badge, Button, Card, Checkbox, ConfirmModal, EmptyState, ErrorBanner, Field, Icon, Input, Modal, PageLoader, Select, Textarea, cx, toast } from '../../../components/suppliers/ui'
 
 const METHOD_OPTIONS = Object.entries(PAYMENT_METHODS)
   .filter(([k]) => k !== 'online_gateway')
@@ -95,6 +95,8 @@ const ResolvePaymentModal = ({ invoice, gatewayEnabled, busy, onSubmit, onClose 
   )
 }
 
+const freeMonths = (n) => `${n} month${n === 1 ? '' : 's'} free`
+
 const LIMIT_LABELS = [
   ['products', 'Product listings'],
   ['imagesPerProduct', 'Images per product'],
@@ -153,6 +155,11 @@ const PaymentModal = ({ invoice, busy, onSubmit, onClose }) => {
         <Field label="Payment date">
           <Input type="date" value={v.paidAt} max={toInputDate(new Date())} onChange={(e) => setV({ ...v, paidAt: e.target.value })} />
         </Field>
+        {invoice?.bonusMonths > 0 && (
+          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            First-purchase offer: {freeMonths(invoice.bonusMonths)} is added after the paid period.
+          </p>
+        )}
         <p className="rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800">
           The plan activates immediately. Renewals of the same plan extend the current billing period.
         </p>
@@ -162,10 +169,10 @@ const PaymentModal = ({ invoice, busy, onSubmit, onClose }) => {
 }
 
 /* ---------------- change plan ---------------- */
-const ChangePlanModal = ({ open, plans, current, busy, onSubmit, onClose }) => {
-  const [v, setV] = useState({ plan: 'basic', months: 1, amount: '', paymentMethod: 'bank_transfer', paymentReference: '', note: '' })
+const ChangePlanModal = ({ open, plans, current, offer, busy, onSubmit, onClose }) => {
+  const [v, setV] = useState({ plan: 'basic', months: 1, amount: '', paymentMethod: 'bank_transfer', paymentReference: '', note: '', applyOffer: true })
   useEffect(() => {
-    if (open) setV({ plan: current === 'enterprise' ? 'enterprise' : 'professional', months: 1, amount: '', paymentMethod: 'bank_transfer', paymentReference: '', note: '' })
+    if (open) setV({ plan: current === 'enterprise' ? 'enterprise' : 'professional', months: 1, amount: '', paymentMethod: 'bank_transfer', paymentReference: '', note: '', applyOffer: true })
   }, [open, current])
 
   const plan = plans.find((p) => p.key === v.plan)
@@ -190,7 +197,7 @@ const ChangePlanModal = ({ open, plans, current, busy, onSubmit, onClose }) => {
               onSubmit(
                 free
                   ? { plan: 'free', note: v.note }
-                  : { plan: v.plan, months: Number(v.months) || 1, amount: v.amount === '' ? undefined : Number(v.amount), paymentMethod: charged === 0 ? 'waived' : v.paymentMethod, paymentReference: v.paymentReference, note: v.note }
+                  : { plan: v.plan, months: Number(v.months) || 1, amount: v.amount === '' ? undefined : Number(v.amount), paymentMethod: charged === 0 ? 'waived' : v.paymentMethod, paymentReference: v.paymentReference, note: v.note, applyOffer: !!offer && charged > 0 && v.applyOffer }
               )
             }
           >
@@ -220,6 +227,16 @@ const ChangePlanModal = ({ open, plans, current, busy, onSubmit, onClose }) => {
               <Input value={v.paymentReference} onChange={(e) => setV({ ...v, paymentReference: e.target.value })} placeholder="UTR / transaction ID" />
             </Field>
           </>
+        )}
+        {!free && offer && charged > 0 && (
+          <div className="rounded-lg bg-emerald-50 px-3 py-2 sm:col-span-2">
+            <Checkbox
+              label={`Add the first-purchase offer (+ ${freeMonths(offer.freeMonths)})`}
+              hint="This supplier has not paid for a plan before."
+              checked={v.applyOffer}
+              onChange={(checked) => setV({ ...v, applyOffer: checked })}
+            />
+          </div>
         )}
         <Field label={free ? 'Reason' : 'Note'} required={free} className="sm:col-span-2">
           <Textarea rows={2} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} placeholder={free ? 'e.g. Payment reversed' : 'Optional, e.g. Trade fair offer'} />
@@ -277,7 +294,7 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
 
   if (!info) return error ? <ErrorBanner message={error} onRetry={load} /> : <PageLoader />
 
-  const { subscription: sub, invoices, plans, gateway } = info
+  const { subscription: sub, invoices, plans, gateway, offer } = info
   const pending = sub.pendingInvoice
   const attention = invoices.filter((i) => i.attention?.reason && !i.attention.resolvedAt)
   const hasOnline = (i) => !!i.gateway?.orderId || (i.paymentAttempts || []).length > 0
@@ -313,6 +330,7 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
               <dt className="text-xs font-semibold uppercase tracking-wide text-gray-400">Billing period</dt>
               <dd className="mt-1 text-gray-900">{paid ? `${fmtDate(sub.currentPeriodStart)} – ${fmtDate(sub.currentPeriodEnd)}` : '—'}</dd>
               {paid && sub.daysLeft !== null && <dd className={cx('text-xs', sub.daysLeft <= 7 ? 'text-amber-600' : 'text-gray-500')}>{sub.daysLeft} days left</dd>}
+              {sub.bonusEnd && <dd className="text-xs text-emerald-700">Free month: {fmtDate(sub.bonusStart)} – {fmtDate(sub.bonusEnd)}</dd>}
             </div>
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-gray-400">Last payment</dt>
@@ -331,6 +349,11 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
           )}
           {sub.status !== 'active' && !paid && sub.endedAt && (
             <p className="mt-4 text-sm text-gray-500">The {sub.lastPaidPlanName} ended on {fmtDate(sub.endedAt)}.</p>
+          )}
+          {offer && (
+            <p className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              Can use the first-purchase offer: the first paid plan comes with {freeMonths(offer.freeMonths)}{offer.endsAt ? `, until ${fmtDate(offer.endsAt)}` : ''}.
+            </p>
           )}
           {sub.features.accountManager && (
             <p className="mt-4 flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
@@ -372,6 +395,7 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
               {pending.credit > 0 && ` (after ${fmtINR(pending.credit, pending.currency)} credit)`} · requested {fmtDate(pending.createdAt)}
               {pending.requestedByName ? ` by ${pending.requestedByName}` : ''} · due {fmtDate(pending.dueDate)}
             </p>
+            {pending.bonusMonths > 0 && <p className="mt-0.5 text-sm font-medium text-emerald-700">First-purchase offer: + {freeMonths(pending.bonusMonths)} once paid</p>}
             <p className="mt-1 text-xs text-gray-500">
               {gateway?.enabled
                 ? 'The supplier can pay online with Razorpay from their portal; the plan then activates automatically. For a bank transfer or other offline payment, record it here.'
@@ -424,7 +448,9 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
                         <p className="font-mono font-medium text-gray-900">{i.invoiceNumber}</p>
                         <p className="text-xs text-gray-500">{fmtDate(i.createdAt)} · {INVOICE_KIND[i.kind] || i.kind}{i.requestedByName ? ` · ${i.requestedByName}` : ''}</p>
                       </td>
-                      <td className="px-4 py-3 text-gray-700">{i.planName}{i.months > 1 ? ` · ${i.months} months` : ''}</td>
+                      <td className="px-4 py-3 text-gray-700">{i.planName}{i.months > 1 ? ` · ${i.months} months` : ''}
+                        {i.bonusMonths > 0 && i.status !== 'cancelled' && <p className="text-xs font-medium text-emerald-700">+ {freeMonths(i.bonusMonths)}</p>}
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <p className="font-semibold text-gray-900">{fmtINR(i.amount, i.currency)}</p>
                         {i.credit > 0 && <p className="text-xs text-gray-500">list {fmtINR(i.listPrice, i.currency)}</p>}
@@ -497,6 +523,7 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
         open={changing}
         plans={plans}
         current={sub.plan}
+        offer={offer}
         busy={busy}
         onClose={() => setChanging(false)}
         onSubmit={(body) => run(() => setSupplierPlan(supplier._id, body), () => setChanging(false))}

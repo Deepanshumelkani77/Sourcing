@@ -217,6 +217,9 @@ const resolveSubscription = (supplier, now = new Date()) => {
     startedAt: s.startedAt || null,
     currentPeriodStart: isPaidPlan(planKey) ? s.currentPeriodStart || null : null,
     currentPeriodEnd: end,
+    // Free time from the first-purchase offer, while it is still ahead or running
+    bonusStart: isPaidPlan(planKey) && s.bonusEnd && new Date(s.bonusEnd) > now ? s.bonusStart : null,
+    bonusEnd: isPaidPlan(planKey) && s.bonusEnd && new Date(s.bonusEnd) > now ? s.bonusEnd : null,
     daysLeft,
     cancelAtPeriodEnd: isPaidPlan(planKey) ? !!s.cancelAtPeriodEnd : false,
     scheduledPlan: isPaidPlan(planKey) && s.scheduledPlan ? s.scheduledPlan : null,

@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { apiError, submitSupplierProfile } from '../../../services/supplierPortalApi'
 import { PORTAL_STATUS, fmtDate } from '../../../utils/supplierOptions'
 import { formatMoney } from '../../../utils/supplierPlans'
+import OfferBanner from '../../../components/supplier/OfferBanner'
 import { Badge, Button, Card, ConfirmDialog, ICONS, Icon, PlanBadge, cx, toast } from './ui'
 
 // Which portal section completes each completion group
@@ -51,6 +52,10 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
 
   return (
     <div className="space-y-6">
+      {!sub.pendingInvoice && (
+        <OfferBanner compact offer={sub.offer} action={<Button icon="star" onClick={() => goTo('subscription')}>View plans</Button>} />
+      )}
+
       {/* Status */}
       <Card>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">

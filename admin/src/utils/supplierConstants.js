@@ -162,6 +162,7 @@ export const AUDIT_ACTIONS = {
   subscription_resumed: { label: 'Plan resumed', color: 'bg-indigo-400' },
   subscription_expired: { label: 'Plan ended', color: 'bg-gray-500' },
   subscription_invoice_cancelled: { label: 'Invoice cancelled', color: 'bg-gray-400' },
+  subscription_offer_updated: { label: 'Offer changed', color: 'bg-indigo-400' },
   branding_updated: { label: 'Branding updated', color: 'bg-purple-400' },
   product_verified: { label: 'Product verified', color: 'bg-emerald-500' },
   product_rejected: { label: 'Product rejected', color: 'bg-red-500' }

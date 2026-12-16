@@ -55,6 +55,8 @@ router.get("/quotations/compare", can("view"), records.compareQuotations);
 router.get("/samples", can("view"), records.listAllSamples);
 router.get("/orders", can("view"), records.listAllOrders);
 router.get("/subscription-invoices", can("view"), billing.listInvoices);
+router.get("/subscription-offer", can("view"), billing.getOffer);
+router.put("/subscription-offer", can("approve"), billing.updateOffer);
 router.get("/product-reviews", can("view"), reviews.listReviewQueue);
 router.get("/lookup/catalogue-categories", can("view"), reviews.catalogueCategories);
 

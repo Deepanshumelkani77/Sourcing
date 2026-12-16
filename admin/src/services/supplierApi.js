@@ -98,6 +98,8 @@ export const cancelSubscriptionInvoice = (id, invoiceId, reason) => post(`${BASE
 export const syncSubscriptionPayment = (id, invoiceId) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/sync-payment`)
 export const resolveSubscriptionPayment = (id, invoiceId, body) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/resolve-payment`, body)
 export const listSubscriptionInvoices = (params) => get(`${BASE}/subscription-invoices`, clean(params))
+export const getSubscriptionOffer = () => get(`${BASE}/subscription-offer`)
+export const updateSubscriptionOffer = (body) => put(`${BASE}/subscription-offer`, body)
 
 /* ---------- verification of supplier-added products ---------- */
 export const listProductReviews = (params) => get(`${BASE}/product-reviews`, clean(params))

@@ -283,7 +283,7 @@ const sendSampleRequestReceivedEmail = (email, { name, requestNumber, productNam
 const METHOD_LABEL = { card: "Card", upi: "UPI", netbanking: "Net banking", wallet: "Wallet", emi: "EMI", paylater: "Pay later" };
 const receiptDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "");
 
-const sendSupplierPaymentReceiptEmail = (to, { name, companyName, invoiceNumber, planName, amount, currency, paymentId, method, paidAt, periodStart, periodEnd, portalUrl }) => {
+const sendSupplierPaymentReceiptEmail = (to, { name, companyName, invoiceNumber, planName, amount, currency, paymentId, method, paidAt, bonusMonths, periodStart, periodEnd, portalUrl }) => {
   const row = (label, value, first) =>
     `<tr><td style="padding:9px 0;color:#888;${first ? "" : "border-top:1px solid #eee;"}">${label}</td><td style="padding:9px 0;color:#222;text-align:right;${first ? "" : "border-top:1px solid #eee;"}">${value}</td></tr>`;
   const money = `${escapeHtml(currency || "INR")} ${Number(amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -300,6 +300,7 @@ const sendSupplierPaymentReceiptEmail = (to, { name, companyName, invoiceNumber,
         ${row("Paid on", escapeHtml(receiptDate(paidAt)))}
         ${method ? row("Payment method", escapeHtml(METHOD_LABEL[method] || method)) : ""}
         ${paymentId ? row("Razorpay payment ID", `<span style="font-family:monospace;">${escapeHtml(paymentId)}</span>`) : ""}
+        ${bonusMonths > 0 ? row("First-purchase offer", `<b style="color:#047857;">${bonusMonths} month${bonusMonths > 1 ? "s" : ""} free included</b>`) : ""}
         ${periodStart && periodEnd ? row("Plan period", `${escapeHtml(receiptDate(periodStart))} – ${escapeHtml(receiptDate(periodEnd))}`) : ""}
       </table>
       <div style="text-align:center;margin:28px 0;">

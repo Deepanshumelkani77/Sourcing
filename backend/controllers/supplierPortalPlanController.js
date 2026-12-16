@@ -28,6 +28,7 @@ const {
 } = require("../utils/supplierPlans");
 const subscriptions = require("../services/supplierSubscriptionService");
 const payments = require("../services/supplierPaymentGateway");
+const offers = require("../services/supplierOfferService");
 const { helpers } = require("./supplierPortalController");
 
 const {
@@ -56,7 +57,7 @@ const actor = (req) => ({ req, name: actorName(req.supplierAccount), via: "suppl
 
 // Public: the plan table on the website
 exports.listPlans = handle(async (req, res) => {
-  res.json({ success: true, data: publicPlans(), paymentsEnabled: payments.paymentsEnabled() });
+  res.json({ success: true, data: publicPlans(), offer: await offers.activeOffer(), paymentsEnabled: payments.paymentsEnabled() });
 });
 
 // Latest failed online attempt on a pending invoice, so the supplier knows why
@@ -73,6 +74,7 @@ const invoiceView = (i) => ({
   planName: i.planName,
   kind: i.kind,
   months: i.months,
+  bonusMonths: i.bonusMonths || 0,
   currency: i.currency,
   listPrice: i.listPrice,
   credit: i.credit,
@@ -132,7 +134,7 @@ exports.getSubscription = handle(async (req, res) => {
 });
 
 exports.quotePlan = handle(async (req, res) => {
-  const quote = subscriptions.quotePlanChange(req.supplier, String(req.query.plan || ""));
+  const quote = subscriptions.quotePlanChange(req.supplier, String(req.query.plan || ""), { offer: await offers.offerForSupplier(req.supplier._id) });
   res.json({ success: true, data: quote });
 });
 
