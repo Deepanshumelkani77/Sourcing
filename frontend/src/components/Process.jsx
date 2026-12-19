@@ -1,61 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-
-/* ---------------- Icons (one per step, same stroke style used across the site) ---------------- */
-const IconClipboard = (p) => (
-  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="6" y="4" width="12" height="17" rx="2" />
-    <path d="M9 4V3a1 1 0 011-1h4a1 1 0 011 1v1" />
-    <path d="M9 11h6M9 15h6M9 19h3" />
-  </svg>
-)
-const IconSearch = (p) => (
-  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="10.5" cy="10.5" r="6.5" />
-    <path d="M20 20l-4.8-4.8" />
-  </svg>
-)
-const IconQuote = (p) => (
-  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 7a2 2 0 012-2h9l5 5v9a2 2 0 01-2 2H6a2 2 0 01-2-2V7z" />
-    <path d="M15 5v4a1 1 0 001 1h4" />
-    <path d="M8 13h5M8 16.5h3.5" />
-  </svg>
-)
-const IconSample = (p) => (
-  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M9 3h6M10 3v5.2a2 2 0 01-.4 1.2L5.9 15a2 2 0 001.6 3.2h9a2 2 0 001.6-3.2l-3.7-5.6a2 2 0 01-.4-1.2V3" />
-    <path d="M8.2 14h7.6" />
-  </svg>
-)
-const IconShield = (p) => (
-  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 3l7 3.5v5c0 4.6-3 8.7-7 9.9-4-1.2-7-5.3-7-9.9v-5L12 3z" />
-    <path d="M9 12l2 2 4-4.5" />
-  </svg>
-)
-const IconTruck = (p) => (
-  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 7h11v9H3z" />
-    <path d="M14 10h4l3 3v3h-7z" />
-    <circle cx="7" cy="18" r="1.6" />
-    <circle cx="17.5" cy="18" r="1.6" />
-  </svg>
-)
-const IconFactory = (p) => (
-  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M2 20h20" />
-    <path d="M5 20V10l7-7 7 7v10" />
-    <path d="M9 20v-6h6v6" />
-  </svg>
-)
-const IconBox = (p) => (
-  <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-    <line x1="12" y1="22.08" x2="12" y2="12" />
-  </svg>
-)
+import { Reveal } from './effects/Effects'
+import {
+  IconChecklist,
+  IconCostSheet,
+  IconFactory,
+  IconFlask,
+  IconProduct,
+  IconQuality,
+  IconShipping,
+  IconSupplier,
+} from './effects/LineIcons'
 
 const Ctl = ({ children }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
@@ -64,14 +19,14 @@ const Ctl = ({ children }) => (
 )
 
 const steps = [
-  { num: '01', titleKey: 'process.steps.requirement.title', bodyKey: 'process.steps.requirement.body', Icon: IconClipboard },
-  { num: '02', titleKey: 'process.steps.supplierSearch.title', bodyKey: 'process.steps.supplierSearch.body', Icon: IconSearch },
-  { num: '03', titleKey: 'process.steps.quotation.title', bodyKey: 'process.steps.quotation.body', Icon: IconQuote },
-  { num: '04', titleKey: 'process.steps.sampleVerification.title', bodyKey: 'process.steps.sampleVerification.body', Icon: IconSample },
+  { num: '01', titleKey: 'process.steps.requirement.title', bodyKey: 'process.steps.requirement.body', Icon: IconChecklist },
+  { num: '02', titleKey: 'process.steps.supplierSearch.title', bodyKey: 'process.steps.supplierSearch.body', Icon: IconSupplier },
+  { num: '03', titleKey: 'process.steps.quotation.title', bodyKey: 'process.steps.quotation.body', Icon: IconCostSheet },
+  { num: '04', titleKey: 'process.steps.sampleVerification.title', bodyKey: 'process.steps.sampleVerification.body', Icon: IconFlask },
   { num: '05', titleKey: 'process.steps.production.title', bodyKey: 'process.steps.production.body', Icon: IconFactory },
-  { num: '06', titleKey: 'process.steps.qualityInspection.title', bodyKey: 'process.steps.qualityInspection.body', Icon: IconShield },
-  { num: '07', titleKey: 'process.steps.shipping.title', bodyKey: 'process.steps.shipping.body', Icon: IconTruck },
-  { num: '08', titleKey: 'process.steps.delivery.title', bodyKey: 'process.steps.delivery.body', Icon: IconBox }
+  { num: '06', titleKey: 'process.steps.qualityInspection.title', bodyKey: 'process.steps.qualityInspection.body', Icon: IconQuality },
+  { num: '07', titleKey: 'process.steps.shipping.title', bodyKey: 'process.steps.shipping.body', Icon: IconShipping },
+  { num: '08', titleKey: 'process.steps.delivery.title', bodyKey: 'process.steps.delivery.body', Icon: IconProduct }
 ]
 
 const TOTAL = steps.length
@@ -83,19 +38,18 @@ const pos = (i) => PAD + (i * (100 - PAD * 2)) / (TOTAL - 1)
 
 /* One period of the wave repeated 4 times; the layer is 200% wide and slides by 50%, so it loops seamlessly */
 const WAVE_PATH =
-  'M0 30 C100 0 200 0 300 30 S500 60 600 30 S800 0 900 30 S1100 60 1200 30 S1400 0 1500 30 S1700 60 1800 30 S2000 0 2100 30 S2300 60 2400 30 V60 H0 Z'
+  'M0 30 C100 0 200 0 300 30 S500 60 600 30 S800 0 900 30 S1100 60 1200 30 S1400 0 1500 30 S1700 60 1800 30 S2000 0 2100 30 S2300 60 2400 30 V900 H0 Z'
 
 const Wave = ({ top, color, duration, reverse, zIndex }) => (
   <div className="absolute inset-x-0 bottom-0 overflow-hidden" style={{ top, zIndex }} aria-hidden="true">
     <svg
-      className="prc-wave absolute left-0 top-0 h-10 w-[200%]"
+      className="prc-wave absolute left-0 top-0 h-10 w-[200%] overflow-visible"
       viewBox="0 0 2400 60"
       preserveAspectRatio="none"
       style={{ animation: `${reverse ? 'prc-wave-r' : 'prc-wave'} ${duration}s linear infinite` }}
     >
       <path d={WAVE_PATH} fill={color} />
     </svg>
-    <div className="absolute inset-x-0 bottom-0 top-[39px]" style={{ background: color }} />
   </div>
 )
 
@@ -226,7 +180,7 @@ const Process = () => {
     nodeRefs.current[next]?.focus()
   }
 
-  const { Icon: ActiveIcon, titleKey, bodyKey, num } = steps[active]
+  const { Icon: ActiveIcon, titleKey, bodyKey } = steps[active]
   const progress = (active / (TOTAL - 1)) * 100
 
   return (
@@ -234,9 +188,12 @@ const Process = () => {
       <style>{`
         .prc-scene { --node: 30px; --node-top: 16px; --ship-w: 112px; --ship-top: 96px; --water: 134px; height: 200px }
         @media (min-width: 640px) {
-          .prc-scene { --node: 56px; --node-top: 54px; --ship-w: 196px; --ship-top: 142px; --water: 208px; height: 316px }
+          .prc-scene { --node: 56px; --node-top: 28px; --ship-w: 196px; --ship-top: 116px; --water: 182px; height: 290px }
         }
-        .prc-node svg { width: 46%; height: 46% }
+        @media (min-width: 1024px) {
+          .prc-scene { --node: 68px; --node-top: 58px; --ship-w: 224px; --ship-top: 162px; --water: 240px; height: 360px }
+        }
+        .prc-node .fx-icon { width: 62%; height: 62%; stroke-width: 2.6; transition: opacity .5s }
 
         @keyframes prc-wave { from { transform: translateX(0) } to { transform: translateX(-50%) } }
         @keyframes prc-wave-r { from { transform: translateX(-50%) } to { transform: translateX(0) } }
@@ -269,20 +226,17 @@ const Process = () => {
         }
       `}</style>
 
-      <section ref={sectionRef} className="overflow-hidden bg-white px-4 py-16 md:py-20">
-        <div className="mx-auto max-w-5xl">
+      <section ref={sectionRef} className="overflow-hidden bg-white px-4 py-20 md:py-24">
+        <div className="mx-auto max-w-7xl">
           {/* Heading */}
-          <div className="mb-10 text-center md:mb-12">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#F41703]/10 px-4 py-1.5 text-sm font-semibold text-[#F41703]">
-              <span className="h-2 w-2 rounded-full bg-gradient-to-br from-[#F41703] to-[#F97316]" />
-              {t('process.subtitle')}
-            </span>
-            <h2 className="mt-4 text-3xl font-bold tracking-tight text-gray-900 md:text-4xl">{t('process.title')}</h2>
-          </div>
+          <Reveal className="mb-10 text-center md:mb-14">
+            <span className="mb-3 inline-block text-sm font-semibold text-[#F41703]">{t('process.subtitle')}</span>
+            <h2 className="text-3xl font-bold tracking-tight text-gray-900 md:text-5xl">{t('process.title')}</h2>
+          </Reveal>
 
           {/* ======================= The voyage ======================= */}
           <div
-            className={`prc-scene relative overflow-hidden rounded-[1.75rem] border border-orange-100 bg-gradient-to-b from-white via-[#FFF9F5] to-[#FFEDE0] shadow-xl shadow-[#F41703]/5 ${inView ? 'prc-rise' : ''}`}
+            className={`prc-scene relative overflow-hidden rounded-2xl border border-gray-200 bg-gradient-to-b from-white from-40% to-[#FFEDE0] ${inView ? 'prc-rise is-in' : 'opacity-0'}`}
             onKeyDown={onKeyDown}
           >
             {/* sun */}
@@ -312,17 +266,17 @@ const Process = () => {
             <div className="absolute z-[2] h-[3px] -translate-y-1/2 rounded-full bg-gray-200" style={{ left: `${PAD}%`, right: `${PAD}%`, top: 'calc(var(--node-top) + var(--node) / 2)' }} />
             <div className="absolute z-[2] h-[3px] -translate-y-1/2" style={{ left: `${PAD}%`, right: `${PAD}%`, top: 'calc(var(--node-top) + var(--node) / 2)' }}>
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#F41703] to-[#F97316]"
+                className="h-full rounded-full bg-[#F41703]"
                 style={{ width: `${progress}%`, transition: jump ? 'none' : 'width 1.6s cubic-bezier(.45,.05,.2,1)' }}
               />
             </div>
 
-            {/* step labels (tablet and up) */}
+            {/* step labels (computers; on smaller screens the card below names the step) */}
             {steps.map((step, i) => (
               <span
                 key={step.num}
-                className={`pointer-events-none absolute top-3 z-[3] hidden max-h-8 w-[118px] -translate-x-1/2 overflow-hidden text-center text-xs font-semibold leading-tight transition-colors duration-500 sm:block ${
-                  i === active ? 'text-gray-900' : i < active ? 'text-gray-500' : 'text-gray-400'
+                className={`pointer-events-none absolute top-3 z-[3] hidden h-9 w-[118px] -translate-x-1/2 items-end justify-center text-center text-sm font-semibold leading-tight transition-colors duration-500 lg:flex ${
+                  i === active ? 'text-[#F41703]' : i < active ? 'text-gray-900' : 'text-gray-500'
                 }`}
                 style={{ left: `${pos(i)}%` }}
               >
@@ -342,16 +296,16 @@ const Process = () => {
                   onClick={() => goTo(i)}
                   aria-current={state === 'active' ? 'step' : undefined}
                   aria-label={`${step.num}. ${t(step.titleKey)}`}
-                  className={`prc-node absolute z-[3] flex -translate-x-1/2 items-center justify-center rounded-full border-2 transition-all duration-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703] focus-visible:ring-offset-2 ${
+                  className={`prc-node fx-act absolute z-[3] flex -translate-x-1/2 items-center justify-center rounded-full border-2 bg-white transition-all duration-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703] focus-visible:ring-offset-2 ${
                     state === 'active'
-                      ? 'scale-110 border-transparent bg-gradient-to-br from-[#F41703] to-[#F97316] text-white shadow-[0_8px_24px_rgba(244,23,3,.45)]'
+                      ? 'scale-110 border-[#F41703] shadow-[0_10px_24px_rgba(244,23,3,.25)]'
                       : state === 'done'
-                      ? 'border-transparent bg-gradient-to-br from-[#F41703] to-[#F97316] text-white/90'
-                      : 'border-gray-200 bg-white text-gray-400 hover:border-[#F41703]/50 hover:text-[#F41703]'
+                      ? 'border-[#F41703]'
+                      : 'border-gray-200 hover:border-[#F41703]/50 [&_.fx-icon]:opacity-45 hover:[&_.fx-icon]:opacity-100'
                   }`}
-                  style={{ left: `${pos(i)}%`, top: 'var(--node-top)', width: 'var(--node)', height: 'var(--node)' }}
+                  style={{ left: `${pos(i)}%`, top: 'var(--node-top)', width: 'var(--node)', height: 'var(--node)', '--delay': `${i * 120}ms` }}
                 >
-                  {state === 'active' && <span className="prc-ping pointer-events-none absolute inset-0 rounded-full border-2 border-[#F97316]" />}
+                  {state === 'active' && <span className="prc-ping pointer-events-none absolute inset-0 rounded-full border-2 border-[#F41703]" />}
                   <Icon />
                   {i === TOTAL - 1 && active === TOTAL - 1 && (
                     <span className="prc-burst pointer-events-none absolute inset-0" aria-hidden="true">
@@ -381,7 +335,8 @@ const Process = () => {
             <div
               className="absolute z-[4] -translate-x-1/2"
               style={{
-                left: `${pos(active)}%`,
+                // the first and last step are near the edge: keep the whole ship in the picture
+                left: `clamp(var(--ship-w) / 2 + 8px, ${pos(active)}%, 100% - var(--ship-w) / 2 - 8px)`,
                 top: 'var(--ship-top)',
                 width: 'var(--ship-w)',
                 opacity: fade ? 0 : 1,
@@ -402,19 +357,19 @@ const Process = () => {
           </div>
 
           {/* ======================= Step card ======================= */}
-          <div className={`relative z-10 mx-auto -mt-6 max-w-3xl px-3 sm:px-0 ${inView ? 'prc-rise' : ''}`} style={{ animationDelay: '200ms' }}>
-            <div className="relative overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-2xl shadow-[#F41703]/10">
-              <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:gap-7 sm:p-8" aria-live="polite">
-                <div key={`i-${active}`} className="prc-swap relative flex h-16 w-16 flex-shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F41703] to-[#F97316] text-white shadow-lg shadow-[#F41703]/30 sm:h-20 sm:w-20">
-                  <ActiveIcon className="h-8 w-8 sm:h-10 sm:w-10" />
-                  <span className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-gray-900 text-[11px] font-bold text-white">{num}</span>
+          <div className={`relative z-10 mx-auto -mt-8 max-w-4xl px-3 sm:px-6 ${inView ? 'prc-rise' : 'opacity-0'}`} style={{ animationDelay: '200ms' }}>
+            <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_20px_40px_-16px_rgba(17,24,39,0.18)]">
+              <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:gap-7 sm:p-8" aria-live={playing ? 'off' : 'polite'}>
+                {/* a new key per step: the icon draws itself again, then moves */}
+                <div key={`i-${active}`} className="prc-swap is-in fx-play fx-act flex-shrink-0">
+                  <ActiveIcon />
                 </div>
 
                 <div key={`t-${active}`} className="prc-swap min-w-0 flex-1">
-                  <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-[#F41703]">
-                    {t('process.stepOf', { current: active + 1, total: TOTAL, defaultValue: 'Step {{current}} of {{total}}' })}
+                  <p className="mb-1 text-sm font-semibold text-[#F41703]">
+                    {t('process.stepOf', { current: active + 1, total: TOTAL })}
                   </p>
-                  <h3 className="text-xl font-bold text-gray-900 sm:text-2xl">{t(titleKey)}</h3>
+                  <h3 className="text-xl font-semibold text-gray-900 sm:text-2xl">{t(titleKey)}</h3>
                   <p className="mt-1.5 leading-relaxed text-gray-600">{t(bodyKey)}</p>
                 </div>
 
@@ -423,24 +378,24 @@ const Process = () => {
                   <button
                     type="button"
                     onClick={() => goTo(active - 1)}
-                    aria-label={t('process.prev', { defaultValue: 'Previous step' })}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition-colors hover:border-[#F41703] hover:text-[#F41703] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]"
+                    aria-label={t('process.prev')}
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition-colors hover:border-[#F41703] hover:text-[#F41703] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]"
                   >
                     <Ctl><path d="m15 18-6-6 6-6" /></Ctl>
                   </button>
                   <button
                     type="button"
                     onClick={togglePlay}
-                    aria-label={playing ? t('process.pause', { defaultValue: 'Pause' }) : t('process.play', { defaultValue: 'Play' })}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition-colors hover:border-[#F41703] hover:text-[#F41703] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]"
+                    aria-label={playing ? t('process.pause') : t('process.play')}
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition-colors hover:border-[#F41703] hover:text-[#F41703] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]"
                   >
                     {playing ? <Ctl><path d="M8 5v14M16 5v14" strokeWidth="3" /></Ctl> : <Ctl><path d="M7 4.5v15l12-7.5z" fill="currentColor" /></Ctl>}
                   </button>
                   <button
                     type="button"
                     onClick={() => goTo(active + 1)}
-                    aria-label={t('process.next', { defaultValue: 'Next step' })}
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#F41703] to-[#F97316] text-white shadow-md shadow-[#F41703]/30 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703] focus-visible:ring-offset-2"
+                    aria-label={t('process.next')}
+                    className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F41703] text-white transition-colors hover:bg-[#d31402] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703] focus-visible:ring-offset-2"
                   >
                     <Ctl><path d="m9 18 6-6-6-6" /></Ctl>
                   </button>
@@ -452,7 +407,7 @@ const Process = () => {
                 {playing && inView && !fade && (
                   <div
                     key={`${active}-${cycle}`}
-                    className="h-full bg-gradient-to-r from-[#F41703] to-[#F97316]"
+                    className="h-full bg-[#F41703]"
                     style={{ animation: `prc-fill ${STEP_MS}ms linear forwards` }}
                   />
                 )}

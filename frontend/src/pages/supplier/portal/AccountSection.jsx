@@ -4,6 +4,7 @@ import { apiError, changeSupplierPassword, saveSupplierToken, updateSupplierAcco
 import { PASSWORD_RULE, fmtDate, passwordError } from '../../../utils/supplierOptions'
 import { EyeToggle } from '../../../components/auth/authShared'
 import { Button, Card, Field, ICONS, Icon, Input, SaveBar, toast, useForm } from './ui'
+import { tx, msg } from '../../../utils/portalText'
 
 const fromAccount = (a) => ({
   firstName: a.firstName || '',
@@ -17,7 +18,7 @@ const PasswordInput = ({ value, onChange, autoComplete, ...rest }) => {
   return (
     <div className="relative">
       <Input type={shown ? 'text' : 'password'} value={value} onChange={onChange} autoComplete={autoComplete} className="pr-10" {...rest} />
-      <EyeToggle shown={shown} onToggle={() => setShown((s) => !s)} />
+      <EyeToggle shown={shown} onToggle={() => setShown((s) => !s)} showLabel={tx('Show password')} hideLabel={tx('Hide password')} />
     </div>
   )
 }
@@ -73,31 +74,31 @@ const AccountSection = ({ profile, onProfileChange, onDirtyChange }) => {
 
   return (
     <div className="space-y-6">
-      <Card title="Your details" subtitle="The person who manages this supplier account.">
+      <Card title={tx('Your details')} subtitle={tx('The person who manages this supplier account.')}>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="First name" required><Input value={v.firstName} onChange={(e) => set('firstName', e.target.value)} autoComplete="given-name" /></Field>
-          <Field label="Last name"><Input value={v.lastName} onChange={(e) => set('lastName', e.target.value)} autoComplete="family-name" /></Field>
-          <Field label="Job title"><Input value={v.designation} onChange={(e) => set('designation', e.target.value)} placeholder="e.g. Export Manager" /></Field>
-          <Field label="Phone"><Input type="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="tel" /></Field>
-          <Field label="Sign-in email" hint="Contact our team to change the email linked to this account." className="sm:col-span-2">
+          <Field label={tx('First name')} required><Input value={v.firstName} onChange={(e) => set('firstName', e.target.value)} autoComplete="given-name" /></Field>
+          <Field label={tx('Last name')}><Input value={v.lastName} onChange={(e) => set('lastName', e.target.value)} autoComplete="family-name" /></Field>
+          <Field label={tx('Job title')}><Input value={v.designation} onChange={(e) => set('designation', e.target.value)} placeholder={tx('e.g. Export Manager')} /></Field>
+          <Field label={tx('Phone')}><Input type="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="tel" /></Field>
+          <Field label={tx('Sign-in email')} hint={tx('Contact our team to change the email linked to this account.')} className="sm:col-span-2">
             <Input value={account.email} disabled />
           </Field>
         </div>
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-1 border-t border-gray-100 pt-4 text-xs text-gray-500">
-          <span>Member since {fmtDate(account.createdAt)}</span>
-          {account.lastLoginAt && <span>Last sign-in {fmtDate(account.lastLoginAt)}</span>}
-          <span className="flex items-center gap-1 text-emerald-600"><Icon d={ICONS.check} className="h-3.5 w-3.5" strokeWidth={2.5} /> Email verified</span>
+          <span>{tx('Member since {{date}}', { date: fmtDate(account.createdAt) })}</span>
+          {account.lastLoginAt && <span>{tx('Last sign-in {{date}}', { date: fmtDate(account.lastLoginAt) })}</span>}
+          <span className="flex items-center gap-1 text-emerald-600"><Icon d={ICONS.check} className="h-3.5 w-3.5" strokeWidth={2.5} /> {' '}{tx('Email verified')}</span>
         </div>
         <SaveBar dirty={form.dirty} saving={saving} onSave={save} onReset={form.reset} />
       </Card>
 
-      <Card title="Change password" subtitle="Changing your password signs you out on other devices.">
+      <Card title={tx('Change password')} subtitle={tx('Changing your password signs you out on other devices.')}>
         <form onSubmit={changePassword} className="max-w-md space-y-4" noValidate>
-          <Field label="Current password"><PasswordInput value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" /></Field>
-          <Field label="New password" hint={PASSWORD_RULE}><PasswordInput value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" /></Field>
-          <Field label="Confirm new password"><PasswordInput value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} autoComplete="new-password" /></Field>
-          {pwError && <p role="alert" className="text-sm text-red-600">{pwError}</p>}
-          <Button type="submit" icon="lock" loading={pwSaving}>Update password</Button>
+          <Field label={tx('Current password')}><PasswordInput value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" /></Field>
+          <Field label={tx('New password')} hint={tx(PASSWORD_RULE)}><PasswordInput value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} autoComplete="new-password" /></Field>
+          <Field label={tx('Confirm new password')}><PasswordInput value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} autoComplete="new-password" /></Field>
+          {pwError && <p role="alert" className="text-sm text-red-600">{msg(pwError)}</p>}
+          <Button type="submit" icon="lock" loading={pwSaving}>{tx('Update password')}</Button>
         </form>
       </Card>
     </div>

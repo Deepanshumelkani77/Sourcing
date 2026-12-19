@@ -3,8 +3,10 @@ import { apiError, updateSupplierProfile } from '../../../services/supplierPorta
 import { ADDRESS_TYPES, CHINA_PROVINCES, SUPPLIER_TYPES, toOptions } from '../../../utils/supplierOptions'
 import { COUNTRIES } from '../../../components/auth/authShared'
 import { Button, Card, Field, ICONS, Icon, Input, SaveBar, Select, cx, toast, useForm } from './ui'
+import { tx, countryText } from '../../../utils/portalText'
 
 const COUNTRY_NAMES = ['China', ...COUNTRIES.map((c) => c.name).filter((n) => n !== 'China')]
+const countryOptions = () => COUNTRY_NAMES.map((name) => ({ value: name, label: countryText(name) }))
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const blankContact = () => ({ name: '', designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false })
@@ -25,9 +27,9 @@ const fromSupplier = (s) => ({
 
 const ProvinceField = ({ country, value, onChange, disabled }) =>
   country === 'China' ? (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} placeholder="Select province" options={CHINA_PROVINCES} disabled={disabled} />
+    <Select value={value} onChange={(e) => onChange(e.target.value)} placeholder={tx('Select province')} options={CHINA_PROVINCES} disabled={disabled} />
   ) : (
-    <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="State / province" disabled={disabled} />
+    <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={tx('State / province')} disabled={disabled} />
   )
 
 const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
@@ -72,67 +74,67 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
 
   return (
     <div className="space-y-6">
-      <Card title="Company information" subtitle="Your legal company name and main business location.">
+      <Card title={tx('Company information')} subtitle={tx('Your legal company name and main business location.')}>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Company name (English)" required locked={isLocked('companyName')} className="sm:col-span-2">
+          <Field label={tx('Company name (English)')} required locked={isLocked('companyName')} className="sm:col-span-2">
             <Input value={v.companyName} onChange={(e) => set('companyName', e.target.value)} disabled={isLocked('companyName')} maxLength={200} />
           </Field>
-          <Field label="Company name (Chinese)" locked={isLocked('companyNameChinese')} hint="As shown on your business licence, if applicable">
+          <Field label={tx('Company name (Chinese)')} locked={isLocked('companyNameChinese')} hint={tx('As shown on your business licence, if applicable')}>
             <Input value={v.companyNameChinese} onChange={(e) => set('companyNameChinese', e.target.value)} disabled={isLocked('companyNameChinese')} placeholder="例如：浙江某某机械有限公司" />
           </Field>
-          <Field label="Business type" required locked={isLocked('supplierType')}>
+          <Field label={tx('Business type')} required locked={isLocked('supplierType')}>
             <Select value={v.supplierType} onChange={(e) => set('supplierType', e.target.value)} options={toOptions(SUPPLIER_TYPES)} disabled={isLocked('supplierType')} />
           </Field>
-          <Field label="Country" required>
-            <Select value={v.country} onChange={(e) => form.setValues((s) => ({ ...s, country: e.target.value, province: '' }))} options={COUNTRY_NAMES} />
+          <Field label={tx('Country')} required>
+            <Select value={v.country} onChange={(e) => form.setValues((s) => ({ ...s, country: e.target.value, province: '' }))} options={countryOptions()} />
           </Field>
-          <Field label="Province / state">
+          <Field label={tx('Province / state')}>
             <ProvinceField country={v.country} value={v.province} onChange={(val) => set('province', val)} />
           </Field>
-          <Field label="City" required>
-            <Input value={v.city} onChange={(e) => set('city', e.target.value)} placeholder="e.g. Ningbo" />
+          <Field label={tx('City')} required>
+            <Input value={v.city} onChange={(e) => set('city', e.target.value)} placeholder={tx('e.g. Ningbo')} />
           </Field>
-          <Field label="Website" hint="Company website or online store">
+          <Field label={tx('Website')} hint={tx('Company website or online store')}>
             <Input value={v.website} onChange={(e) => set('website', e.target.value)} placeholder="www.example.com" inputMode="url" />
           </Field>
-          <Field label="Company address" required className="sm:col-span-2">
-            <Input value={v.address} onChange={(e) => set('address', e.target.value)} placeholder="Street, district, building" />
+          <Field label={tx('Company address')} required className="sm:col-span-2">
+            <Input value={v.address} onChange={(e) => set('address', e.target.value)} placeholder={tx('Street, district, building')} />
           </Field>
         </div>
         {locked && (
           <p className="mt-5 flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">
             <Icon d={ICONS.lock} className="h-4 w-4" />
-            Your company is verified, so locked details can only be changed by our team. Contact us if they need updating.
+            {tx('Your company is verified, so locked details can only be changed by our team. Contact us if they need updating.')}
           </p>
         )}
       </Card>
 
       <Card
-        title="Contact people"
-        subtitle="Who our sourcing team should talk to. The primary contact receives all requests."
-        actions={<Button variant="secondary" size="sm" icon="plus" onClick={() => set('contacts', [...v.contacts, { ...blankContact(), isPrimary: !v.contacts.length }])}>Add contact</Button>}
+        title={tx('Contact people')}
+        subtitle={tx('Who our sourcing team should talk to. The primary contact receives all requests.')}
+        actions={<Button variant="secondary" size="sm" icon="plus" onClick={() => set('contacts', [...v.contacts, { ...blankContact(), isPrimary: !v.contacts.length }])}>{tx('Add contact')}</Button>}
       >
-        {v.contacts.length === 0 && <p className="text-sm text-gray-500">No contacts yet. Add at least one.</p>}
+        {v.contacts.length === 0 && <p className="text-sm text-gray-500">{tx('No contacts yet. Add at least one.')}</p>}
         <div className="space-y-4">
           {v.contacts.map((c, i) => (
             <div key={c._id || `new-${i}`} className={cx('rounded-xl border p-4', c.isPrimary ? 'border-red-200 bg-red-50/40' : 'border-gray-200')}>
               <div className="mb-3 flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-gray-800">
-                  {c.name || `Contact ${i + 1}`}
-                  {c.isPrimary && <span className="ml-2 rounded bg-[#F41703] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">Primary</span>}
+                  {c.name || tx('Contact {{n}}', { n: i + 1 })}
+                  {c.isPrimary && <span className="ml-2 rounded bg-[#F41703] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">{tx('Primary')}</span>}
                 </p>
                 <div className="flex gap-1">
-                  {!c.isPrimary && <Button variant="ghost" size="sm" onClick={() => setPrimary('contacts', i)}>Make primary</Button>}
-                  {v.contacts.length > 1 && <Button variant="ghost" size="sm" icon="trash" onClick={() => removeItem('contacts', i)} aria-label={`Remove ${c.name || 'contact'}`} />}
+                  {!c.isPrimary && <Button variant="ghost" size="sm" onClick={() => setPrimary('contacts', i)}>{tx('Make primary')}</Button>}
+                  {v.contacts.length > 1 && <Button variant="ghost" size="sm" icon="trash" onClick={() => removeItem('contacts', i)} aria-label={tx('Remove {{name}}', { name: c.name || tx('contact') })} />}
                 </div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <Field label="Full name" required><Input value={c.name} onChange={(e) => updateList('contacts', i, { name: e.target.value })} /></Field>
-                <Field label="Job title"><Input value={c.designation} onChange={(e) => updateList('contacts', i, { designation: e.target.value })} placeholder="e.g. Sales Manager" /></Field>
-                <Field label="Email"><Input type="email" value={c.email} onChange={(e) => updateList('contacts', i, { email: e.target.value })} /></Field>
-                <Field label="Phone"><Input type="tel" value={c.phone} onChange={(e) => updateList('contacts', i, { phone: e.target.value })} placeholder="+86 ..." /></Field>
+                <Field label={tx('Full name')} required><Input value={c.name} onChange={(e) => updateList('contacts', i, { name: e.target.value })} /></Field>
+                <Field label={tx('Job title')}><Input value={c.designation} onChange={(e) => updateList('contacts', i, { designation: e.target.value })} placeholder={tx('e.g. Sales Manager')} /></Field>
+                <Field label={tx('Email')}><Input type="email" value={c.email} onChange={(e) => updateList('contacts', i, { email: e.target.value })} /></Field>
+                <Field label={tx('Phone')}><Input type="tel" value={c.phone} onChange={(e) => updateList('contacts', i, { phone: e.target.value })} placeholder="+86 ..." /></Field>
                 <Field label="WhatsApp"><Input type="tel" value={c.whatsapp} onChange={(e) => updateList('contacts', i, { whatsapp: e.target.value })} /></Field>
-                <Field label="WeChat ID"><Input value={c.wechatId} onChange={(e) => updateList('contacts', i, { wechatId: e.target.value })} /></Field>
+                <Field label={tx('WeChat ID')}><Input value={c.wechatId} onChange={(e) => updateList('contacts', i, { wechatId: e.target.value })} /></Field>
               </div>
             </div>
           ))}
@@ -140,28 +142,28 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
       </Card>
 
       <Card
-        title="Factory & other locations"
-        subtitle="Add your factory, warehouse or showroom if they differ from the company address."
-        actions={<Button variant="secondary" size="sm" icon="plus" onClick={() => set('addresses', [...v.addresses, { ...blankAddress(), isPrimary: !v.addresses.length }])}>Add location</Button>}
+        title={tx('Factory & other locations')}
+        subtitle={tx('Add your factory, warehouse or showroom if they differ from the company address.')}
+        actions={<Button variant="secondary" size="sm" icon="plus" onClick={() => set('addresses', [...v.addresses, { ...blankAddress(), isPrimary: !v.addresses.length }])}>{tx('Add location')}</Button>}
       >
         {v.addresses.length === 0 ? (
-          <p className="text-sm text-gray-500">No additional locations added.</p>
+          <p className="text-sm text-gray-500">{tx('No additional locations added.')}</p>
         ) : (
           <div className="space-y-4">
             {v.addresses.map((a, i) => (
               <div key={a._id || `new-${i}`} className="rounded-xl border border-gray-200 p-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <p className="text-sm font-semibold text-gray-800">{ADDRESS_TYPES[a.type] || 'Location'}{a.label ? ` – ${a.label}` : ''}</p>
-                  <Button variant="ghost" size="sm" icon="trash" onClick={() => removeItem('addresses', i)} aria-label="Remove location" />
+                  <p className="text-sm font-semibold text-gray-800">{tx(ADDRESS_TYPES[a.type] || 'Location')}{a.label ? ` – ${a.label}` : ''}</p>
+                  <Button variant="ghost" size="sm" icon="trash" onClick={() => removeItem('addresses', i)} aria-label={tx('Remove location')} />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <Field label="Type"><Select value={a.type} onChange={(e) => updateList('addresses', i, { type: e.target.value })} options={toOptions(ADDRESS_TYPES)} /></Field>
-                  <Field label="Label"><Input value={a.label} onChange={(e) => updateList('addresses', i, { label: e.target.value })} placeholder="e.g. Plant 2" /></Field>
-                  <Field label="Country"><Select value={a.country} onChange={(e) => updateList('addresses', i, { country: e.target.value, province: '' })} options={COUNTRY_NAMES} /></Field>
-                  <Field label="Address" className="sm:col-span-2 lg:col-span-3"><Input value={a.address} onChange={(e) => updateList('addresses', i, { address: e.target.value })} /></Field>
-                  <Field label="Province / state"><ProvinceField country={a.country} value={a.province} onChange={(val) => updateList('addresses', i, { province: val })} /></Field>
-                  <Field label="City"><Input value={a.city} onChange={(e) => updateList('addresses', i, { city: e.target.value })} /></Field>
-                  <Field label="Postal code"><Input value={a.postalCode} onChange={(e) => updateList('addresses', i, { postalCode: e.target.value })} /></Field>
+                  <Field label={tx('Type')}><Select value={a.type} onChange={(e) => updateList('addresses', i, { type: e.target.value })} options={toOptions(ADDRESS_TYPES)} /></Field>
+                  <Field label={tx('Label')}><Input value={a.label} onChange={(e) => updateList('addresses', i, { label: e.target.value })} placeholder={tx('e.g. Plant 2')} /></Field>
+                  <Field label={tx('Country')}><Select value={a.country} onChange={(e) => updateList('addresses', i, { country: e.target.value, province: '' })} options={countryOptions()} /></Field>
+                  <Field label={tx('Address')} className="sm:col-span-2 lg:col-span-3"><Input value={a.address} onChange={(e) => updateList('addresses', i, { address: e.target.value })} /></Field>
+                  <Field label={tx('Province / state')}><ProvinceField country={a.country} value={a.province} onChange={(val) => updateList('addresses', i, { province: val })} /></Field>
+                  <Field label={tx('City')}><Input value={a.city} onChange={(e) => updateList('addresses', i, { city: e.target.value })} /></Field>
+                  <Field label={tx('Postal code')}><Input value={a.postalCode} onChange={(e) => updateList('addresses', i, { postalCode: e.target.value })} /></Field>
                 </div>
               </div>
             ))}

@@ -8,6 +8,7 @@ import {
 } from '../../../services/supplierPortalApi'
 import { DOCUMENT_REVIEW, DOCUMENT_TYPES, fmtDate, fmtFileSize, toOptions } from '../../../utils/supplierOptions'
 import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, ICONS, Icon, Input, Select, Spinner, cx, toast } from './ui'
+import { tx, Rich } from '../../../utils/portalText'
 
 const MAX_SIZE = 10 * 1024 * 1024
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx'
@@ -115,11 +116,11 @@ const DocumentsSection = ({ profile, reload }) => {
 
   return (
     <div className="space-y-6">
-      <Card title="Upload a document" subtitle="Files are stored privately and only shared with the IndoChinaBridge sourcing team.">
+      <Card title={tx('Upload a document')} subtitle={tx('Files are stored privately and only shared with the IndoChinaBridge sourcing team.')}>
         {!hasLicence && !loading && (
           <div className="mb-5 flex items-start gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
             <Icon d={ICONS.info} className="mt-0.5 h-4 w-4 flex-shrink-0" />
-            Start with your business licence. It is the first thing we check during verification.
+            {tx('Start with your business licence. It is the first thing we check during verification.')}
           </div>
         )}
 
@@ -138,46 +139,46 @@ const DocumentsSection = ({ profile, reload }) => {
               <p className="mt-2 max-w-full truncate text-sm font-semibold text-gray-900">{file.name}</p>
               <p className="text-xs text-gray-500">{fmtFileSize(file.size)}</p>
               <button type="button" onClick={() => { setFile(null); if (inputRef.current) inputRef.current.value = '' }} className="mt-2 text-xs font-semibold text-gray-500 hover:text-[#F41703]">
-                Choose a different file
+                {tx('Choose a different file')}
               </button>
             </>
           ) : (
             <>
               <Icon d={ICONS.upload} className="h-8 w-8 text-gray-400" />
               <p className="mt-2 text-sm text-gray-700">
-                Drag a file here, or{' '}
-                <button type="button" onClick={() => inputRef.current?.click()} className="font-semibold text-[#F41703] hover:underline">browse</button>
+                {tx('Drag a file here, or')}{' '}
+                <button type="button" onClick={() => inputRef.current?.click()} className="font-semibold text-[#F41703] hover:underline">{tx('browse')}</button>
               </p>
-              <p className="mt-1 text-xs text-gray-400">PDF, JPG, PNG, Word or Excel · up to 10 MB</p>
+              <p className="mt-1 text-xs text-gray-400">{tx('PDF, JPG, PNG, Word or Excel · up to 10 MB')}</p>
             </>
           )}
-          <input ref={inputRef} type="file" accept={ACCEPT} className="hidden" onChange={(e) => pick(e.target.files?.[0])} aria-label="Choose document file" />
+          <input ref={inputRef} type="file" accept={ACCEPT} className="hidden" onChange={(e) => pick(e.target.files?.[0])} aria-label={tx('Choose document file')} />
         </div>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Document type" required>
+          <Field label={tx('Document type')} required>
             <Select value={meta.documentType} onChange={(e) => setM('documentType', e.target.value)}>
               {toOptions(DOCUMENT_TYPES).map((o) =>
                 o.value === 'catalogue' ? (
                   <option key={o.value} value={o.value} disabled={!brochuresAllowed}>
-                    {brochuresAllowed ? 'Product catalogue / brochure' : 'Product catalogue / brochure (Professional plan)'}
+                    {brochuresAllowed ? tx('Product catalogue / brochure') : tx('Product catalogue / brochure (Professional plan)')}
                   </option>
                 ) : (
-                  <option key={o.value} value={o.value}>{o.label}</option>
+                  <option key={o.value} value={o.value}>{tx(o.label)}</option>
                 )
               )}
             </Select>
           </Field>
-          <Field label="Title" className="lg:col-span-2">
-            <Input value={meta.title} onChange={(e) => setM('title', e.target.value)} placeholder="e.g. Business licence 2026" maxLength={200} />
+          <Field label={tx('Title')} className="lg:col-span-2">
+            <Input value={meta.title} onChange={(e) => setM('title', e.target.value)} placeholder={tx('e.g. Business licence 2026')} maxLength={200} />
           </Field>
-          <Field label="Document / certificate number">
+          <Field label={tx('Document / certificate number')}>
             <Input value={meta.documentNumber} onChange={(e) => setM('documentNumber', e.target.value)} />
           </Field>
-          <Field label="Issue date">
+          <Field label={tx('Issue date')}>
             <Input type="date" value={meta.issueDate} onChange={(e) => setM('issueDate', e.target.value)} max={new Date().toISOString().slice(0, 10)} />
           </Field>
-          <Field label="Expiry date" hint="Leave empty if it does not expire">
+          <Field label={tx('Expiry date')} hint={tx('Leave empty if it does not expire')}>
             <Input type="date" value={meta.expiryDate} onChange={(e) => setM('expiryDate', e.target.value)} />
           </Field>
         </div>
@@ -191,16 +192,16 @@ const DocumentsSection = ({ profile, reload }) => {
               <span className="text-xs font-medium tabular-nums text-gray-500">{progress}%</span>
             </div>
           )}
-          <Button icon="upload" loading={uploading} disabled={!file} onClick={upload}>Upload document</Button>
+          <Button icon="upload" loading={uploading} disabled={!file} onClick={upload}>{tx('Upload document')}</Button>
         </div>
       </Card>
 
-      <Card title="Your documents" subtitle="Documents awaiting review can be withdrawn. Contact us to replace a reviewed document." bodyClassName="p-0">
+      <Card title={tx('Your documents')} subtitle={tx('Documents awaiting review can be withdrawn. Contact us to replace a reviewed document.')} bodyClassName="p-0">
         {error && <div className="p-5"><ErrorBanner message={error} onRetry={load} /></div>}
         {loading ? (
           <div className="flex h-40 items-center justify-center"><Spinner className="h-8 w-8" /></div>
         ) : docs.length === 0 ? (
-          <EmptyState icon="file" title="No documents yet" message="Upload your business licence, certificates and test reports to speed up verification." />
+          <EmptyState icon="file" title={tx('No documents yet')} message={tx('Upload your business licence, certificates and test reports to speed up verification.')} />
         ) : (
           <ul className="divide-y divide-gray-100">
             {docs.map((d) => {
@@ -213,21 +214,21 @@ const DocumentsSection = ({ profile, reload }) => {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate font-semibold text-gray-900">{d.title}</p>
-                      <Badge className={review.badge}>{review.label}</Badge>
-                      {isExpired(d) && <Badge className="bg-red-50 text-red-700 ring-red-200">Expired</Badge>}
+                      <Badge className={review.badge}>{tx(review.label)}</Badge>
+                      {isExpired(d) && <Badge className="bg-red-50 text-red-700 ring-red-200">{tx('Expired')}</Badge>}
                     </div>
                     <p className="mt-0.5 text-xs text-gray-500">
-                      {DOCUMENT_TYPES[d.documentType] || 'Document'}
-                      {d.documentNumber ? ` · No. ${d.documentNumber}` : ''}
-                      {d.expiryDate ? ` · Expires ${fmtDate(d.expiryDate)}` : ''}
+                      {tx(DOCUMENT_TYPES[d.documentType] || 'Document')}
+                      {d.documentNumber ? ` · ${tx('No. {{number}}', { number: d.documentNumber })}` : ''}
+                      {d.expiryDate ? ` · ${tx('Expires {{date}}', { date: fmtDate(d.expiryDate) })}` : ''}
                       {` · ${d.file?.originalName || ''} ${d.file?.size ? `(${fmtFileSize(d.file.size)})` : ''}`}
-                      {` · Uploaded ${fmtDate(d.createdAt)}`}
+                      {` · ${tx('Uploaded {{date}}', { date: fmtDate(d.createdAt) })}`}
                     </p>
                   </div>
                   <div className="flex flex-shrink-0 gap-1">
-                    <Button variant="ghost" size="sm" icon="eye" loading={opening === `${d._id}-false`} onClick={() => open(d)}>View</Button>
-                    <Button variant="ghost" size="sm" icon="download" loading={opening === `${d._id}-true`} onClick={() => open(d, true)} aria-label={`Download ${d.title}`} />
-                    {d.deletable && <Button variant="ghost" size="sm" icon="trash" onClick={() => setDeleting(d)} aria-label={`Remove ${d.title}`} />}
+                    <Button variant="ghost" size="sm" icon="eye" loading={opening === `${d._id}-false`} onClick={() => open(d)}>{tx('View')}</Button>
+                    <Button variant="ghost" size="sm" icon="download" loading={opening === `${d._id}-true`} onClick={() => open(d, true)} aria-label={tx('Download {{name}}', { name: d.title })} />
+                    {d.deletable && <Button variant="ghost" size="sm" icon="trash" onClick={() => setDeleting(d)} aria-label={tx('Remove {{name}}', { name: d.title })} />}
                   </div>
                 </li>
               )
@@ -238,12 +239,12 @@ const DocumentsSection = ({ profile, reload }) => {
 
       <ConfirmDialog
         open={!!deleting}
-        title="Remove document"
-        confirmLabel="Remove"
+        title={tx('Remove document')}
+        confirmLabel={tx('Remove')}
         busy={busy}
         onConfirm={remove}
         onClose={() => setDeleting(null)}
-        message={<p>Withdraw <b>{deleting?.title}</b>? It has not been reviewed yet and will be deleted permanently.</p>}
+        message={<p><Rich text="Withdraw <b>{{name}}</b>? It has not been reviewed yet and will be deleted permanently." vars={{ name: deleting?.title }} /></p>}
       />
     </div>
   )

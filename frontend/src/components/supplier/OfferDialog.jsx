@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { fmtDate } from '../../utils/supplierOptions'
-import { freeMonthsText } from './OfferBanner'
+import { useSupplierText } from '../../utils/useSupplierText'
 
 // The first-purchase offer box, over a blurred page. A native <dialog> keeps it above the
 // navbar and chat button, and handles the focus trap and the Esc key.
@@ -12,6 +11,7 @@ const DAY = 86400
 const two = (n) => String(n).padStart(2, '0')
 
 const Countdown = ({ endsAt, onEnd }) => {
+  const { t, date } = useSupplierText()
   const secondsLeft = () => Math.max(0, Math.floor((new Date(endsAt) - Date.now()) / 1000))
   const [left, setLeft] = useState(secondsLeft)
 
@@ -28,15 +28,16 @@ const Countdown = ({ endsAt, onEnd }) => {
   return (
     <div className="mt-4">
       <p role="timer" className="text-3xl font-semibold tabular-nums text-[#a11208]">
-        {days > 0 && `${days} day${days === 1 ? '' : 's'} `}
+        {days > 0 && `${t('offer.days', { count: days })} `}
         {two(Math.floor((left % DAY) / 3600))}:{two(Math.floor((left % 3600) / 60))}:{two(left % 60)}
       </p>
-      <p className="mt-1 text-sm text-gray-600">Hurry! This offer ends on {fmtDate(endsAt)}.</p>
+      <p className="mt-1 text-sm text-gray-600">{t('offer.hurry', { date: date(endsAt) })}</p>
     </div>
   )
 }
 
 const OfferDialog = ({ offer, actions, onClose }) => {
+  const { t } = useSupplierText()
   const dialog = useRef(null)
 
   useEffect(() => {
@@ -60,11 +61,11 @@ const OfferDialog = ({ offer, actions, onClose }) => {
     >
       <div className="p-6 sm:p-8">
         <div className="flex items-center justify-between gap-4">
-          <p className="text-lg font-medium">Offer <span aria-hidden="true">🎉</span></p>
+          <p className="text-lg font-medium">{t('offer.label')} <span aria-hidden="true">🎉</span></p>
           <button
             type="button"
             onClick={close}
-            aria-label="Close offer"
+            aria-label={t('offer.closeLabel')}
             className="-mr-2 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition hover:bg-gray-200 hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-[#F41703]"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -72,16 +73,16 @@ const OfferDialog = ({ offer, actions, onClose }) => {
         </div>
 
         <h2 id="supplier-offer-title" className="mt-5 text-balance text-2xl font-semibold leading-snug sm:text-[1.75rem]">
-          Buy any plan for the first time and get {freeMonthsText(offer.freeMonths)}!
+          {t('offer.title', { free: t('offer.freeMonths', { count: offer.freeMonths }) })}
         </h2>
         <p className="mt-2 text-base leading-relaxed text-gray-600">
-          Pay for your first month, and the same plan continues through the next month at no charge.
+          {t('offer.text')}
         </p>
 
         {offer.endsAt && <Countdown endsAt={offer.endsAt} onEnd={close} />}
 
         <p className="mt-5 text-sm leading-relaxed text-gray-600">
-          <b className="text-gray-900">Note:</b> The free month is added automatically when your payment is confirmed. Once per supplier, on your first paid plan.
+          <b className="text-gray-900">{t('offer.noteLabel')}</b> {t('offer.note')}
         </p>
 
         <div className="mt-7 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">

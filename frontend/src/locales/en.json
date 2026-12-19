@@ -10,6 +10,7 @@
     "blog": "Blog",
     "contact": "Contact",
     "career": "Careers",
+    "signIn": "Sign In",
     "login": "Login",
     "signup": "Sign Up",
     "products": "Products",
@@ -212,6 +213,11 @@
   "process": {
     "subtitle": "How it works",
     "title": "Our Sourcing Process",
+    "stepOf": "Step {{current}} of {{total}}",
+    "prev": "Previous step",
+    "next": "Next step",
+    "play": "Play",
+    "pause": "Pause",
     "steps": {
       "requirement": {
         "title": "Requirement",
@@ -261,6 +267,7 @@
     "title": "From China to Your Business",
     "subtitle": "Global sourcing capabilities that connect you to markets worldwide",
     "tagline": "One sourcing partner. Multiple markets.",
+    "learnMore": "Learn more",
     "africa": {
       "name": "Africa",
       "description": "Deliver to African markets with streamlined logistics."
@@ -284,49 +291,154 @@
   },
   "countryPages": {
     "india": {
+      "region": "India",
+      "buyers": "Indian",
+      "destination": "India",
       "title": "Source from China for India | IndoChinaBridge",
       "breadcrumb": "Sourcing for India",
       "eyebrow": "Your China sourcing partner for India",
-      "headline": "China's factories. India's market.",
-      "description": "We find verified manufacturers, inspect quality before anything ships, and coordinate delivery to your door, so importing from China feels simple."
+      "headlineTop": "China's factories.",
+      "headlineBottom": "India's market.",
+      "why": {
+        "text": "Indian buyers often struggle with the same things: trusting a supplier, quality after payment, paperwork and visibility. We cover each one."
       },
+      "verify": {
+        "text": "We screen manufacturers on capability, capacity, pricing and reliability before you spend a rupee on samples."
+      },
+      "checklist": {
+        "items": [
+          {
+            "title": "Importer Exporter Code (IEC)",
+            "hint": "Most commercial imports into India need one from the DGFT."
+          },
+          {
+            "title": "Product approvals checked",
+            "hint": "Some categories need BIS certification or other approvals."
+          },
+          {
+            "title": "Duties and IGST budgeted",
+            "hint": "Landed cost includes customs duty and IGST, not just product and freight."
+          },
+          {
+            "title": "Shipping terms decided",
+            "hint": "For example FOB or CIF, agreed with the supplier."
+          },
+          {
+            "title": "Quantity and delivery date known",
+            "hint": "So suppliers can quote and plan accurately."
+          }
+        ]
+      },
+      "ports": {
+        "label": "We coordinate delivery to gateways such as",
+        "items": [
+          "Nhava Sheva (JNPT)",
+          "Mundra",
+          "Chennai",
+          "Kolkata",
+          "Inland container depots"
+        ]
+      },
+      "faqs": {
+        "items": [
+          {
+            "q": "What do I need to start sourcing from China?",
+            "a": "Tell us what you need made or bought: the product or category, specifications, quantity, target price, destination and the delivery date you are aiming for. Submit a proposal request and our team will get back to you."
+          },
+          {
+            "q": "Can I use only some of your services?",
+            "a": "Yes. Pick individual services, such as supplier verification or pre-shipment inspection, or choose Complete Sourcing Management and let us run the process from supplier identification to final receiving."
+          },
+          {
+            "q": "Do you inspect goods before they ship to India?",
+            "a": "Yes. We inspect samples before production and check finished goods for quality and quantity before dispatch, and you receive written reports with the findings."
+          },
+          {
+            "q": "Do you handle customs clearance in India?",
+            "a": "We coordinate dispatch, shipping and import documentation. Final customs clearance in India is usually handled by a licensed customs broker (CHA), and we can align the documents with yours. Tell us how you import today and we will confirm the setup."
+          },
+          {
+            "q": "How do I know the supplier is genuine?",
+            "a": "Our verification covers capability assessment, factory audits, financial verification and a quality system review. You get a report with the results and recommendations before you place an order."
+          }
+        ]
+      }
+    },
     "china": {
-      "title": "Source from China for China | IndoChinaBridge",
-      "breadcrumb": "Sourcing for China",
-      "eyebrow": "Your China sourcing partner for China",
-      "headline": "China's factories. China's market.",
-      "description": "We find verified manufacturers, inspect quality before anything ships, and coordinate delivery to your door, so importing from China feels simple."
+      "region": "your country",
+      "buyers": "international",
+      "destination": "Your country",
+      "title": "Source from China | IndoChinaBridge",
+      "breadcrumb": "Sourcing from China",
+      "eyebrow": "Your sourcing partner in China",
+      "headlineTop": "China's factories.",
+      "headlineBottom": "Your market.",
+      "checklist": {
+        "eyebrow": "Importing from China",
+        "text": "A quick self-check on the basics every importer should plan for. Tick what you already have covered."
+      },
+      "faqs": {
+        "title": "Questions buyers ask"
+      }
     },
     "middleEast": {
-      "title": "Source from China for Middle East | IndoChinaBridge",
-      "breadcrumb": "Sourcing for Middle East",
-      "eyebrow": "Your China sourcing partner for Middle East",
-      "headline": "China's factories. Middle East's market.",
-      "description": "We find verified manufacturers, inspect quality before anything ships, and coordinate delivery to your door, so importing from China feels simple."
+      "region": "the Middle East",
+      "buyers": "Middle East",
+      "destination": "Middle East",
+      "title": "Source from China for the Middle East | IndoChinaBridge",
+      "breadcrumb": "Sourcing for the Middle East",
+      "eyebrow": "Your China sourcing partner for the Middle East",
+      "headlineTop": "China's factories.",
+      "headlineBottom": "The Middle East's market."
     },
     "southeastAsia": {
+      "region": "Southeast Asia",
+      "buyers": "Southeast Asian",
+      "destination": "Southeast Asia",
       "title": "Source from China for Southeast Asia | IndoChinaBridge",
       "breadcrumb": "Sourcing for Southeast Asia",
       "eyebrow": "Your China sourcing partner for Southeast Asia",
-      "headline": "China's factories. Southeast Asia's market.",
-      "description": "We find verified manufacturers, inspect quality before anything ships, and coordinate delivery to your door, so importing from China feels simple."
+      "headlineTop": "China's factories.",
+      "headlineBottom": "Southeast Asia's market."
     },
     "europe": {
+      "region": "Europe",
+      "buyers": "European",
+      "destination": "Europe",
       "title": "Source from China for Europe | IndoChinaBridge",
       "breadcrumb": "Sourcing for Europe",
       "eyebrow": "Your China sourcing partner for Europe",
-      "headline": "China's factories. Europe's market.",
-      "description": "We find verified manufacturers, inspect quality before anything ships, and coordinate delivery to your door, so importing from China feels simple."
+      "headlineTop": "China's factories.",
+      "headlineBottom": "Europe's market."
     },
     "africa": {
+      "region": "Africa",
+      "buyers": "African",
+      "destination": "Africa",
       "title": "Source from China for Africa | IndoChinaBridge",
       "breadcrumb": "Sourcing for Africa",
       "eyebrow": "Your China sourcing partner for Africa",
-      "headline": "China's factories. Africa's market.",
-      "description": "We find verified manufacturers, inspect quality before anything ships, and coordinate delivery to your door, so importing from China feels simple."
+      "headlineTop": "China's factories.",
+      "headlineBottom": "Africa's market."
     }
   },
   "countryPageContent": {
+    "description": "We find verified manufacturers, inspect quality before anything ships, and coordinate delivery to your door, so importing from China feels simple.",
+    "breadcrumbLabel": "Breadcrumb",
+    "home": "Home",
+    "consultation": "Get a free consultation",
+    "exploreServices": "Explore services",
+    "route": {
+      "label": "Route from China to {{region}} with factory, inspection and shipping stops",
+      "china": "China",
+      "factory": "Factory",
+      "inspection": "Inspection",
+      "shipping": "Shipping",
+      "warehouse": "Your warehouse",
+      "auditDone": "Factory audit done",
+      "reportReady": "Inspection report ready"
+    },
+    "tickerLabel": "Categories we source",
     "ticker": [
       "Machinery & equipment",
       "Electronics & components",
@@ -338,52 +450,162 @@
       "Home & consumer goods",
       "Solar & energy"
     ],
+    "why": {
+      "eyebrow": "Why IndoChinaBridge",
+      "title": "Everything between the factory and your warehouse",
+      "text": "Buyers often struggle with the same things: trusting a supplier, quality after payment, paperwork and visibility. We cover each one."
+    },
+    "verify": {
+      "tag": "Source and verify",
+      "title": "Factories that are checked, not just listed",
+      "text": "We screen manufacturers on capability, capacity, pricing and reliability before you spend on samples.",
+      "items": [
+        "Factory audits",
+        "Capability assessment",
+        "Financial verification",
+        "Quality system review"
+      ]
+    },
+    "inspect": {
+      "title": "Inspected before it ships",
+      "text": "Samples and finished goods, with photo reports",
+      "items": [
+        "Specifications match",
+        "Quantity and packing verified",
+        "Defects flagged, report issued"
+      ]
+    },
+    "servicesCount": "sourcing services across 4 phases",
+    "pick": {
+      "title": "Pick one, or all",
+      "items": [
+        "Verification",
+        "Inspection",
+        "Shipping"
+      ]
+    },
+    "paperwork": {
+      "title": "Paperwork, lined up",
+      "text": "Contracts, specifications and commercial terms, plus export and import documentation, coordinated for you.",
+      "items": [
+        "Contracts",
+        "Specifications",
+        "Commercial terms",
+        "Export docs",
+        "Import docs"
+      ]
+    },
+    "delivery": {
+      "title": "Followed all the way to delivery",
+      "text": "Dispatch, transport and final handover",
+      "items": [
+        "Dispatch",
+        "Port",
+        "In transit",
+        "Delivered"
+      ]
+    },
+    "journey": {
+      "eyebrow": "How it works",
+      "title": "From first search to final delivery",
+      "text": "Four phases. Use all of them, or only the ones you need.",
+      "phase": "Phase {{number}}",
+      "receive": "You receive",
+      "allServices": "See all 12 services"
+    },
     "phases": {
       "source": {
         "name": "Source",
         "tagline": "Find and vet the right manufacturers",
         "text": "You tell us the product, quantity and target price. We search for manufacturers that fit, compare MOQs and pricing, and then check who is genuinely capable.",
-        "services": ["Supplier Identification", "Supplier Evaluation & Verification"],
+        "services": [
+          "Supplier Identification",
+          "Supplier Evaluation & Verification"
+        ],
         "receive": "A supplier shortlist and a detailed verification report."
       },
       "sample": {
         "name": "Sample",
         "tagline": "Test and approve before you commit",
         "text": "Nothing goes into mass production on a promise. Samples are inspected against your specifications and sent to you with evidence for your approval.",
-        "services": ["Sample Inspection", "Buyer Sample Approval"],
+        "services": [
+          "Sample Inspection",
+          "Buyer Sample Approval"
+        ],
         "receive": "An inspection report with photographs, plus approval documentation."
       },
       "order": {
         "name": "Order & Production",
         "tagline": "Lock in terms and track every milestone",
         "text": "We coordinate the purchase order, contract and specifications, then follow production at key milestones so you always know where your order stands.",
-        "services": ["Order Placement", "Contract & Documentation", "Production Monitoring"],
+        "services": [
+          "Order Placement",
+          "Contract & Documentation",
+          "Production Monitoring"
+        ],
         "receive": "A confirmed purchase order, your documentation package and regular status reports."
       },
       "quality": {
         "name": "Quality & Delivery",
         "tagline": "Verify, ship and receive with confidence",
         "text": "Finished goods are checked for quality and quantity before dispatch. We coordinate transport and shipping, then the handover at your end.",
-        "services": ["Quality Inspection", "Quantity Verification", "Dispatch Coordination", "Local Transportation", "Receiving & Delivery"],
+        "services": [
+          "Quality Inspection",
+          "Quantity Verification",
+          "Dispatch Coordination",
+          "Local Transportation",
+          "Receiving & Delivery"
+        ],
         "receive": "Quality and quantity reports, dispatch tracking and delivery confirmation."
       }
     },
     "checklist": {
-      "title": "Before you start",
+      "eyebrow": "Importing into {{region}}",
+      "title": "Are you ready to import?",
+      "text": "A quick self-check on the basics every {{buyers}} importer should plan for. Tick what you already have covered.",
+      "covered": "covered",
+      "none": "Tick what you have already covered.",
+      "some": "Good start. We can help you with the rest.",
+      "all": "You're ready. Request your proposal.",
+      "proposal": "Request a proposal",
+      "gaps": "Talk to us about the gaps",
       "items": [
-        { "title": "Importer Exporter Code (IEC)", "hint": "Most commercial imports into India need one from the DGFT." },
-        { "title": "Product approvals checked", "hint": "Some categories need BIS certification or other approvals." },
-        { "title": "Duties and IGST budgeted", "hint": "Landed cost includes customs duty and IGST, not just product and freight." },
-        { "title": "Shipping terms decided", "hint": "For example FOB or CIF, agreed with the supplier." },
-        { "title": "Quantity and delivery date known", "hint": "So suppliers can quote and plan accurately." }
-      ]
+        {
+          "title": "Import License verified",
+          "hint": "Check if your product category requires import licensing in your country."
+        },
+        {
+          "title": "Product approvals checked",
+          "hint": "Some categories need specific certifications or approvals."
+        },
+        {
+          "title": "Duties and taxes budgeted",
+          "hint": "Landed cost includes customs duty and taxes, not just product and freight."
+        },
+        {
+          "title": "Shipping terms decided",
+          "hint": "For example FOB or CIF, agreed with the supplier."
+        },
+        {
+          "title": "Quantity and delivery date known",
+          "hint": "So suppliers can quote and plan accurately."
+        }
+      ],
+      "note": "General guidance only. Import rules, duties and certification requirements differ by product and change over time. Confirm the current requirements for your goods with your customs broker or advisor."
     },
     "ports": {
-      "title": "Key ports",
-      "china": ["Shanghai", "Shenzhen", "Ningbo", "Qingdao", "Guangzhou"]
+      "label": "We source from gateways such as",
+      "items": [
+        "Shanghai",
+        "Shenzhen",
+        "Ningbo",
+        "Qingdao",
+        "Guangzhou"
+      ]
     },
     "faqs": {
-      "title": "Frequently Asked Questions",
+      "eyebrow": "FAQ",
+      "title": "Questions {{buyers}} buyers ask",
       "items": [
         {
           "q": "What do I need to start sourcing from China?",
@@ -394,23 +616,18 @@
           "a": "Yes. Pick individual services, such as supplier verification or pre-shipment inspection, or choose Complete Sourcing Management and let us run the process from supplier identification to final receiving."
         },
         {
-          "q": "Do you inspect goods before they ship?",
+          "q": "Do you inspect goods before they ship to {{region}}?",
           "a": "Yes. We inspect samples before production and check finished goods for quality and quantity before dispatch, and you receive written reports with the findings."
         },
         {
-          "q": "Do you handle customs clearance?",
-          "a": "We coordinate dispatch, shipping and import documentation. Final customs clearance is usually handled by a licensed customs broker (CHA), and we can align the documents with yours. Tell us how you import today and we will confirm the setup."
+          "q": "Do you handle customs clearance in {{region}}?",
+          "a": "We coordinate dispatch, shipping and import documentation. Final customs clearance in {{region}} is usually handled by a licensed customs broker, and we can align the documents with yours. Tell us how you import today and we will confirm the setup."
         },
         {
           "q": "How do I know the supplier is genuine?",
           "a": "Our verification covers capability assessment, factory audits, financial verification and a quality system review. You get a report with the results and recommendations before you place an order."
         }
       ]
-    },
-    "cta": {
-      "title": "Ready to start sourcing?",
-      "subtitle": "Tell us what you need and we'll find the right suppliers in China.",
-      "button": "Request a Quote"
     }
   },
   "footer": {
@@ -531,6 +748,75 @@
     "chinese": "中文"
   },
   "services": {
+    "loading": "Loading services...",
+    "loadFailed": "We could not load the services. Please check your connection and try again.",
+    "tryAgain": "Try again",
+    "close": "Close",
+    "cancel": "Cancel",
+    "done": "Done",
+    "clear": "Clear",
+    "whatWeDo": "What we do",
+    "whatsIncluded": "What's included",
+    "youReceive": "You receive",
+    "requestSubmitted": "Request submitted",
+    "requestSubmittedText": "Your sourcing request has been submitted successfully! Our team will contact you shortly.",
+    "submitFailed": "Failed to submit request. Please try again.",
+    "removeService": "Remove {{name}}",
+    "requestProposal": "Request a Sourcing Proposal",
+    "buildOwn": "Or build your own package",
+    "serviceCount_one": "{{count}} service",
+    "serviceCount_other": "{{count}} services",
+    "available_one": "{{count}} service available",
+    "available_other": "{{count}} services available",
+    "selectedCount": "{{number}} selected",
+    "barCount": "{{number}} of {{total}} services selected",
+    "selectAll": "Select All Services",
+    "deselectAll": "Deselect All Services",
+    "addPhase": "Add all",
+    "phaseAdded": "All added",
+    "complete": {
+      "title": "Complete Sourcing Management",
+      "text": "Let IndoChina Bridge manage your sourcing journey from supplier identification to final receiving.",
+      "select": "Select complete service",
+      "selected": "Complete service selected"
+    },
+    "pipeline": {
+      "supplier": "Supplier",
+      "sample": "Sample",
+      "order": "Order",
+      "production": "Production",
+      "qc": "QC",
+      "dispatch": "Dispatch",
+      "delivery": "Delivery"
+    },
+    "form": {
+      "requirements": "Your requirements",
+      "category": "Product / Category",
+      "categoryHint": "e.g., Industrial Equipment, Textiles, Electronics",
+      "specs": "Product Specifications",
+      "specsHint": "Describe your product requirements...",
+      "quantity": "Quantity",
+      "quantityHint": "e.g., 500 units",
+      "price": "Target Price",
+      "priceHint": "e.g., $50 per unit",
+      "country": "Destination Country",
+      "countryHint": "e.g., UAE, India, USA",
+      "date": "Required Delivery Date",
+      "contact": "Contact information",
+      "company": "Company Name",
+      "companyHint": "Your company name",
+      "name": "Your Name",
+      "nameHint": "Your full name",
+      "email": "Email",
+      "phone": "WhatsApp / Phone"
+    },
+    "approval": {
+      "rejectedTitle": "Account Not Approved",
+      "rejectedText": "Your account has been rejected. Please contact our support team if you believe this is a mistake.",
+      "pendingTitle": "Account Under Review",
+      "pendingText": "Your account is pending admin approval. You will be able to submit sourcing requests and quotation requests once your account is approved.",
+      "ok": "Got it"
+    },
     "title": "Our Services",
     "subtitle": "Complete sourcing management from factory to your door",
     "selectServices": "Select the services you need",
@@ -649,6 +935,567 @@
         "included": ["Receiving coordination", "Delivery confirmation", "Documentation handover", "Completion verification", "Issue resolution"],
         "deliverable": "Delivery confirmation with complete documentation and completion report."
       }
+    }
+  },
+  "supplierPage": {
+    "common": {
+      "register": "Register your company",
+      "signIn": "Supplier sign in",
+      "goPortal": "Go to supplier portal",
+      "close": "Close"
+    },
+    "hero": {
+      "badge": "For manufacturers & suppliers",
+      "title": "Supply to global buyers through IndoChinaBridge",
+      "text": "Join our verified supplier network. Show our sourcing team what you make, how much you can produce and on what terms, and get matched with buyers looking for exactly that.",
+      "note": "Free to join · Takes about 10 minutes · Reviewed by our team",
+      "imageAlt": "Factory production line"
+    },
+    "benefits": {
+      "label": "Why partner with us",
+      "title": "Built for suppliers who want serious export orders",
+      "demand": {
+        "title": "Qualified buyer demand",
+        "text": "We source for importers, distributors and project buyers in India, the Middle East, Africa and Southeast Asia. Matching requests go to suppliers who can deliver."
+      },
+      "verified": {
+        "title": "Verified supplier status",
+        "text": "Our team reviews your licence, certificates and capabilities. A verified profile tells buyers you have been checked by people on the ground."
+      },
+      "profile": {
+        "title": "One profile, always current",
+        "text": "Keep your products, MOQs, capacity, lead times and documents in one place. Our sourcing team always works from your latest information."
+      },
+      "plan": {
+        "title": "Start free, grow with a plan",
+        "text": "Create your profile and list your first product free. Upgrade any time for more listings, brand presentation, featured placement and analytics."
+      }
+    },
+    "steps": {
+      "label": "How it works",
+      "title": "From registration to verified supplier in four steps",
+      "account": {
+        "title": "Create your account",
+        "text": "Register with your business email and verify it with a one-time code."
+      },
+      "profile": {
+        "title": "Complete your profile",
+        "text": "Add company details, capabilities, commercial terms and your product range."
+      },
+      "documents": {
+        "title": "Upload documents",
+        "text": "Share your business licence and any product certificates or test reports."
+      },
+      "verified": {
+        "title": "Get verified",
+        "text": "Submit for review. Our sourcing team checks your details and contacts you."
+      }
+    },
+    "requirements": {
+      "label": "What we look for",
+      "title": "Have these ready to speed up verification",
+      "imageAlt": "Quality inspection at a factory",
+      "items": [
+        "A registered company (manufacturer, trading company, wholesaler or agent)",
+        "A valid business licence (营业执照) or equivalent registration document",
+        "Export experience, or the ability to supply to export standards",
+        "Clear MOQs, lead times and payment terms for your main products",
+        "Product certificates where relevant (CE, ISO, RoHS, BIS and others)"
+      ]
+    },
+    "plans": {
+      "label": "Plans & pricing",
+      "subtitle": "Choose the plan that fits your business. Prices are per month; change or cancel any time from your supplier portal.",
+      "choose": "Choose {{plan}}",
+      "manage": "Manage plan",
+      "current": "Current plan",
+      "recommended": "Recommended",
+      "perMonth": "/ month",
+      "benefits": "Included benefits",
+      "payGet": "Pay {{price}}, get {{months}} months"
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "free": {
+        "q": "Is it free to register as a supplier?",
+        "a": "Yes. Creating an account, completing your profile and being verified is free, and the Free plan includes one product listing. Paid plans add more listings, product images, featured placement and analytics."
+      },
+      "change": {
+        "q": "Can I change or cancel my plan?",
+        "a": "Yes, from Plan & billing in your supplier portal. Upgrades start as soon as payment is confirmed, with unused time on your current plan credited. Downgrades take effect at the end of your billing period, so you keep what you paid for."
+      },
+      "time": {
+        "q": "How long does verification take?",
+        "a": "Once you submit a complete profile, our team usually reviews it within a few working days. We may contact you by phone, WeChat or email for more details, or arrange a factory visit or third-party inspection."
+      },
+      "privacy": {
+        "q": "Who can see my information?",
+        "a": "Your company profile, contacts and documents are only visible to the IndoChinaBridge sourcing team. Products you list are reviewed by our team and, once verified, may be published in our website catalogue without your company name or contact details."
+      },
+      "update": {
+        "q": "Can I update my products and prices later?",
+        "a": "Yes. You can add, edit or remove products and update your capabilities, terms and documents at any time from the supplier portal."
+      },
+      "existing": {
+        "q": "I already work with IndoChinaBridge. Should I register?",
+        "a": "Yes. Register with the same email address our team has on file for you, and your account will be connected to your existing supplier record."
+      }
+    },
+    "cta": {
+      "title": "Ready to reach new export markets?",
+      "text": "Create your free supplier account today.",
+      "open": "Open supplier portal",
+      "register": "Register now"
+    },
+    "offer": {
+      "freeMonths_one": "{{count}} month free",
+      "freeMonths_other": "{{count}} months free",
+      "faqQ": "How does the first-purchase offer work?",
+      "faqA_one": "The first time you pay for a Basic, Professional or Enterprise plan, the same plan continues for one more month at no charge. It applies once per supplier and is added automatically when your payment is confirmed. If you upgrade before the free month is over, your new plan starts straight away and the rest of the free month ends.",
+      "faqA_other": "The first time you pay for a Basic, Professional or Enterprise plan, the same plan continues for {{count}} more months at no charge. It applies once per supplier and is added automatically when your payment is confirmed. If you upgrade before the free months are over, your new plan starts straight away and the rest of the free time ends.",
+      "faqEnds": "The offer ends on {{date}}.",
+      "label": "Offer",
+      "closeLabel": "Close offer",
+      "title": "Buy any plan for the first time and get {{free}}!",
+      "text": "Pay for your first month, and the same plan continues through the next month at no charge.",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "hurry": "Hurry! This offer ends on {{date}}.",
+      "noteLabel": "Note:",
+      "note": "The free month is added automatically when your payment is confirmed. Once per supplier, on your first paid plan.",
+      "signIn": "Sign in to see plans",
+      "claim": "Register to claim",
+      "viewPlans": "View plans"
+    },
+    "auth": {
+      "panelTitle": "Grow your export business with IndoChinaBridge",
+      "panelText": "Join our network of verified manufacturers and trading companies.",
+      "portal": "Supplier portal",
+      "benefits": [
+        "Reach verified buyers from India, the Middle East and beyond",
+        "Receive sourcing requests that match your products",
+        "Build trust with a verified supplier profile"
+      ],
+      "freeLabel": "Free to join",
+      "freeText": "No listing fees. Our team reviews every supplier before introducing them to buyers.",
+      "loginTitle": "Supplier sign in",
+      "signupTitle": "Register as a supplier",
+      "loginText": "Sign in to manage your company profile and products.",
+      "signupText": "Create your supplier account in a few minutes.",
+      "email": "Business email address",
+      "password": "Password",
+      "captcha": "Enter CAPTCHA",
+      "captchaLabel": "Enter the CAPTCHA code shown",
+      "captchaRefresh": "Refresh CAPTCHA",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "signIn": "Sign in",
+      "signingIn": "Signing in...",
+      "newSupplier": "New supplier?",
+      "forgot": "Forgot password?",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "companyName": "Company name (as registered)",
+      "businessType": "Business type",
+      "country": "Company country",
+      "types": {
+        "manufacturer": "Manufacturer",
+        "trading_company": "Trading company",
+        "wholesaler": "Wholesaler",
+        "agent": "Agent",
+        "other": "Other"
+      },
+      "sendOtp": "Send OTP",
+      "sending": "Sending...",
+      "resendIn": "Resend in {{seconds}}s",
+      "resend": "Resend code",
+      "verified": "Verified",
+      "codeSentTo": "Enter the 6-digit code sent to",
+      "digit": "Digit {{n}}",
+      "checking": "Checking...",
+      "verifyEmail": "Verify email",
+      "phone": "Phone / WhatsApp number",
+      "phoneSaved": "Saved as {{number}}",
+      "phoneHint": "Choose your country code and enter your number without it.",
+      "codes": {
+        "button": "Country code",
+        "search": "Search country or code",
+        "popular": "Popular",
+        "all": "All countries",
+        "none": "No countries found for \"{{query}}\""
+      },
+      "createPassword": "Create a password",
+      "passwordRule": "At least 8 characters with letters and numbers",
+      "terms": "I confirm the details are accurate, I am authorised to represent this company, and I agree to the",
+      "privacy": "Privacy Policy",
+      "stop": ".",
+      "create": "Create supplier account",
+      "creating": "Creating account...",
+      "already": "Already registered?",
+      "buying": "Looking to buy products?",
+      "customer": "Customer sign in →",
+      "forgotText": "Enter your supplier account email and we'll send you a link to reset your password.",
+      "forgotSent": "If a supplier account exists for {{email}}, a reset link is on its way. The link expires in 30 minutes.",
+      "back": "Back to sign in",
+      "sendReset": "Send reset link"
+    },
+    "errors": {
+      "captcha": "Please enter the correct CAPTCHA code",
+      "email": "Please enter a valid email address",
+      "emailFirst": "Please enter a valid email address first",
+      "password": "Please enter your password",
+      "signIn": "Sign in failed. Please try again.",
+      "sendCode": "Unable to send the code",
+      "code": "Please enter the 6-digit code",
+      "wrongCode": "Incorrect code",
+      "name": "Please enter your first and last name",
+      "company": "Please enter your company name",
+      "phone": "Please enter a valid phone number",
+      "verifyFirst": "Please verify your email before creating your account",
+      "terms": "Please accept the supplier terms to continue",
+      "create": "Unable to create your account",
+      "reset": "Unable to send the reset link"
+    }
+  },
+  "legal": {
+    "lastUpdated": "Last updated: {{date}}",
+    "privacy": {
+      "title": "Privacy Policy",
+      "sections": [
+        {
+          "heading": "1. Introduction",
+          "blocks": [
+            {
+              "p": "IndoChinaBridge (\"we\", \"our\", or \"us\") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, store, and protect your personal information when you use our website and services, including when you sign up using Facebook authentication."
+            }
+          ]
+        },
+        {
+          "heading": "2. Information We Collect",
+          "blocks": [
+            {
+              "h3": "2.1 Information You Provide"
+            },
+            {
+              "ul": [
+                "Name (first name, middle name, last name)",
+                "Email address",
+                "Phone number",
+                "Password (encrypted)",
+                "Profile information from Facebook (when using Facebook login)"
+              ]
+            },
+            {
+              "h3": "2.2 Information Collected Automatically"
+            },
+            {
+              "ul": [
+                "IP address",
+                "Browser type and version",
+                "Operating system",
+                "Referring website",
+                "Pages visited and time spent on pages"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "3. Facebook Login Information",
+          "blocks": [
+            {
+              "p": "When you choose to sign up or log in using your Facebook account, we receive the following information from Facebook:"
+            },
+            {
+              "ul": [
+                "Your Facebook user ID",
+                "Your name (first name, last name)",
+                "Your email address (if you have made it visible to apps)"
+              ]
+            },
+            {
+              "p": "We use this information to create your account on our platform and authenticate you. We do not request or store your Facebook password, and we do not post to your Facebook timeline without your explicit permission."
+            }
+          ]
+        },
+        {
+          "heading": "4. How We Use Your Information",
+          "blocks": [
+            {
+              "p": "We use your personal information for the following purposes:"
+            },
+            {
+              "ul": [
+                "To create and manage your account",
+                "To authenticate you when you log in",
+                "To provide our services and process your requests",
+                "To communicate with you about your orders and inquiries",
+                "To improve our website and services",
+                "To send you marketing communications (with your consent)",
+                "To comply with legal obligations"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "5. Data Storage and Security",
+          "blocks": [
+            {
+              "p": "We take reasonable measures to protect your personal information from unauthorized access, use, or disclosure. Our security measures include:"
+            },
+            {
+              "ul": [
+                "Encryption of passwords using bcrypt hashing",
+                "Secure HTTPS connections",
+                "Regular security reviews and updates",
+                "Restricted access to user data"
+              ]
+            },
+            {
+              "p": "However, no method of transmission over the Internet is 100% secure. While we strive to protect your information, we cannot guarantee absolute security."
+            }
+          ]
+        },
+        {
+          "heading": "6. Third-Party Sharing",
+          "blocks": [
+            {
+              "p": "We do not sell, trade, or rent your personal information to third parties. We may share your information only in the following circumstances:"
+            },
+            {
+              "ul": [
+                "With service providers who assist us in operating our website (e.g., hosting, email services)",
+                "When required by law or to protect our rights",
+                "In connection with a business transfer or merger",
+                "With your explicit consent"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "7. Cookies and Tracking",
+          "blocks": [
+            {
+              "p": "We use cookies and similar technologies to:"
+            },
+            {
+              "ul": [
+                "Authenticate you and keep you logged in",
+                "Remember your preferences",
+                "Analyze website traffic and usage patterns",
+                "Provide personalized content"
+              ]
+            },
+            {
+              "p": "You can control cookies through your browser settings, but disabling cookies may affect your ability to use certain features of our website."
+            }
+          ]
+        },
+        {
+          "heading": "8. Your Rights and Choices",
+          "blocks": [
+            {
+              "p": "You have the following rights regarding your personal information:"
+            },
+            {
+              "ul": [
+                "<strong>Access:</strong> Request a copy of the personal information we hold about you",
+                "<strong>Correction:</strong> Request correction of inaccurate or incomplete information",
+                "<strong>Deletion:</strong> Request deletion of your personal information (see section below)",
+                "<strong>Opt-out:</strong> Opt-out of marketing communications",
+                "<strong>Data Portability:</strong> Request transfer of your data to another service"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "9. Data Deletion",
+          "blocks": [
+            {
+              "p": "You may request deletion of your account and personal information by:"
+            },
+            {
+              "ol": [
+                "Logging into your account and using the account deletion feature (if available), or",
+                "Contacting us directly at the email address provided in section 11"
+              ]
+            },
+            {
+              "p": "Upon receiving a deletion request, we will:"
+            },
+            {
+              "ul": [
+                "Verify your identity",
+                "Delete your account and personal information from our active databases",
+                "Retain certain information as required by law or for legitimate business purposes"
+              ]
+            },
+            {
+              "p": "Please note that if you signed up using Facebook, you may also need to revoke our app's access through your Facebook account settings."
+            }
+          ]
+        },
+        {
+          "heading": "10. Children's Privacy",
+          "blocks": [
+            {
+              "p": "Our services are not intended for children under the age of 13. We do not knowingly collect personal information from children under 13. If we become aware that we have collected such information, we will take steps to delete it."
+            }
+          ]
+        },
+        {
+          "heading": "11. International Data Transfers",
+          "blocks": [
+            {
+              "p": "Your information may be transferred to and processed in countries other than your country of residence. By using our services, you consent to such transfers in accordance with this Privacy Policy."
+            }
+          ]
+        },
+        {
+          "heading": "12. Changes to This Privacy Policy",
+          "blocks": [
+            {
+              "p": "We may update this Privacy Policy from time to time. We will notify you of any material changes by posting the new policy on our website and updating the \"Last updated\" date. Your continued use of our services after such changes constitutes your acceptance of the updated policy."
+            }
+          ]
+        },
+        {
+          "heading": "13. Contact Us",
+          "blocks": [
+            {
+              "p": "If you have any questions, concerns, or requests regarding this Privacy Policy or your personal information, please contact us:"
+            },
+            {
+              "box": [
+                "<strong>Email:</strong> privacy@indochinabridge.com",
+                "<strong>Website:</strong> https://indochinabridge.com"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "deletion": {
+      "title": "Data Deletion Instructions",
+      "sections": [
+        {
+          "heading": "How to Request Account Deletion",
+          "blocks": [
+            {
+              "p": "If you would like to delete your IndoChinaBridge account and all associated personal data, please follow these steps:"
+            },
+            {
+              "ol": [
+                "<strong>Send an email request</strong> to <a>info@indochinabridge.com</a> with the subject line \"Account Deletion Request\"",
+                {
+                  "text": "<strong>Include the following information</strong> in your email:",
+                  "ul": [
+                    "Your full name",
+                    "Your registered email address",
+                    "Your phone number (if provided)",
+                    "Confirmation that you want to permanently delete your account"
+                  ]
+                },
+                "<strong>Verification process:</strong> We will verify your identity before processing the deletion request to ensure the security of your account",
+                "<strong>Processing time:</strong> Once verified, your account and associated data will be permanently deleted within 30 days of your request"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "What Data Will Be Deleted",
+          "blocks": [
+            {
+              "p": "Upon successful deletion, the following data will be permanently removed from our systems:"
+            },
+            {
+              "ul": [
+                "Account information (name, email, phone)",
+                "Profile data and preferences",
+                "Order history and related information",
+                "Authentication credentials",
+                "Any other personal data associated with your account"
+              ]
+            },
+            {
+              "p": "<strong>Note:</strong> If you signed up using Facebook, you may also need to revoke our app's access through your Facebook account settings to completely disconnect your Facebook account from our service."
+            }
+          ]
+        },
+        {
+          "heading": "Data Retention",
+          "blocks": [
+            {
+              "p": "We may retain certain data for the following purposes even after account deletion:"
+            },
+            {
+              "ul": [
+                "<strong>Legal requirements:</strong> Data required to be retained by applicable laws and regulations",
+                "<strong>Fraud prevention:</strong> Limited data necessary to prevent fraud and ensure platform security",
+                "<strong>Business records:</strong> Anonymized or aggregated data for business analytics and reporting"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Facebook Login Users",
+          "blocks": [
+            {
+              "p": "If you created your account using Facebook authentication, please note:"
+            },
+            {
+              "ul": [
+                "Your Facebook account will not be affected by deleting your IndoChinaBridge account",
+                "To revoke IndoChinaBridge's access to your Facebook data, go to your Facebook Settings > Apps and Websites > IndoChinaBridge > Remove",
+                "This will disconnect your Facebook account from our service but will not delete your IndoChinaBridge account",
+                "To delete your IndoChinaBridge account, you must still follow the deletion instructions above"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Irreversible Action",
+          "blocks": [
+            {
+              "warning": "<strong>Important:</strong> Account deletion is permanent and irreversible. Once your account is deleted, you will not be able to recover your data or reactivate your account. If you have any active orders or pending transactions, please ensure they are completed before requesting deletion."
+            }
+          ]
+        },
+        {
+          "heading": "Contact Information",
+          "blocks": [
+            {
+              "p": "If you have any questions about the data deletion process or need assistance, please contact us:"
+            },
+            {
+              "box": [
+                "<strong>Email:</strong> <a>info@indochinabridge.com</a>",
+                "<strong>Website:</strong> <a>https://indochinabridge.com</a>"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Alternative: Self-Service Deletion",
+          "blocks": [
+            {
+              "p": "If you prefer to delete your account directly without contacting us:"
+            },
+            {
+              "ol": [
+                "Log in to your IndoChinaBridge account",
+                "Navigate to your Dashboard",
+                "Go to Account Settings",
+                "Click on \"Delete Account\"",
+                "Confirm your decision by entering your password",
+                "Your account will be scheduled for deletion"
+              ]
+            },
+            {
+              "p": "If you cannot access your account or prefer not to use the self-service option, please use the email method described above."
+            }
+          ]
+        }
+      ]
     }
   }
 }

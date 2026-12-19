@@ -4,6 +4,7 @@ import { PORTAL_STATUS, fmtDate } from '../../../utils/supplierOptions'
 import { formatMoney } from '../../../utils/supplierPlans'
 import { PortalOfferPopup } from '../../../components/supplier/OfferPopup'
 import { Badge, Button, Card, ConfirmDialog, ICONS, Icon, PlanBadge, cx, toast } from './ui'
+import { tx, list, isZh } from '../../../utils/portalText'
 
 // Which portal section completes each completion group
 const SECTION_FOR = {
@@ -58,23 +59,23 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
       <Card>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-xl">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Verification status</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{tx('Verification status')}</p>
             <div className="mt-2 flex items-center gap-2">
               <Badge className={status.badge}>
                 <span className={cx('h-1.5 w-1.5 rounded-full', status.dot)} />
-                {status.label}
+                {tx(status.label)}
               </Badge>
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-gray-600">{status.message}</p>
+            <p className="mt-3 text-sm leading-relaxed text-gray-600">{tx(status.message)}</p>
           </div>
           {canSubmit && (
             <div className="flex flex-col items-start gap-2 lg:items-end">
               <Button icon="send" disabled={!completion.readyForReview} onClick={() => setConfirming(true)}>
-                {supplier.status === 'rejected' ? 'Resubmit for review' : 'Submit for verification'}
+                {supplier.status === 'rejected' ? tx('Resubmit for review') : tx('Submit for verification')}
               </Button>
               {!completion.readyForReview && (
                 <p className="max-w-xs text-xs text-gray-500 lg:text-right">
-                  Complete {missingRequired.map((s) => s.label.toLowerCase()).join(', ')} to submit.
+                  {tx('Complete {{sections}} to submit.', { sections: list(missingRequired.map((s) => (isZh() ? s.label : s.label.toLowerCase()))) })}
                 </p>
               )}
             </div>
@@ -92,7 +93,7 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
                 {s.done ? <Icon d={ICONS.check} className="h-4 w-4" strokeWidth={3} /> : i + 1}
               </span>
               <div>
-                <p className={cx('text-sm font-semibold', s.done ? 'text-gray-900' : 'text-gray-500')}>{s.label}</p>
+                <p className={cx('text-sm font-semibold', s.done ? 'text-gray-900' : 'text-gray-500')}>{tx(s.label)}</p>
                 {s.done && s.date && <p className="text-xs text-gray-400">{fmtDate(s.date)}</p>}
               </div>
             </li>
@@ -100,9 +101,9 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
         </ol>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* Checklist */}
-        <Card title="Complete your profile" subtitle="Buyers and our sourcing team rely on complete, accurate information.">
+        <Card title={tx('Complete your profile')} subtitle={tx('Buyers and our sourcing team rely on complete, accurate information.')}>
           <div className="mb-5 flex items-center gap-4">
             <div className="relative h-16 w-16 flex-shrink-0">
               <svg viewBox="0 0 36 36" className="h-16 w-16 -rotate-90">
@@ -117,8 +118,8 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
             </div>
             <p className="text-sm text-gray-600">
               {completion.percent === 100
-                ? 'Your profile is complete. Keep it up to date as your products and capacity change.'
-                : 'Sections marked Required must be complete before you can submit for verification. The rest help us match you with more buyers.'}
+                ? tx('Your profile is complete. Keep it up to date as your products and capacity change.')
+                : tx('Sections marked Required must be complete before you can submit for verification. The rest help us match you with more buyers.')}
             </p>
           </div>
 
@@ -131,17 +132,17 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
                   </span>
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
-                      {s.label}
-                      {s.required && !s.complete && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">Required</span>}
+                      {tx(s.label)}
+                      {s.required && !s.complete && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">{tx('Required')}</span>}
                     </p>
                     <p className="truncate text-xs text-gray-500">
-                      {s.complete ? `${s.done} of ${s.total} complete` : `Missing: ${s.missing.join(', ')}`}
+                      {s.complete ? tx('{{done}} of {{total}} complete', { done: s.done, total: s.total }) : tx('Missing: {{items}}', { items: list(s.missing) })}
                     </p>
                   </div>
                 </div>
                 {!s.complete && (
                   <button onClick={() => goTo(SECTION_FOR[s.key])} className="flex-shrink-0 text-sm font-semibold text-[#F41703] hover:underline">
-                    Complete
+                    {tx('Complete')}
                   </button>
                 )}
               </li>
@@ -150,40 +151,40 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
         </Card>
 
         <div className="space-y-6">
-          <Card title="At a glance" bodyClassName="p-5">
+          <Card title={tx('At a glance')} bodyClassName="p-5">
             <dl className="grid grid-cols-2 gap-4">
               <button onClick={() => goTo('products')} className="rounded-xl bg-gray-50 p-4 text-left transition hover:bg-gray-100">
-                <dt className="text-xs font-medium text-gray-500">Products listed</dt>
+                <dt className="text-xs font-medium text-gray-500">{tx('Products listed')}</dt>
                 <dd className="mt-1 text-2xl font-bold text-gray-900">{counts.products}</dd>
               </button>
               <button onClick={() => goTo('documents')} className="rounded-xl bg-gray-50 p-4 text-left transition hover:bg-gray-100">
-                <dt className="text-xs font-medium text-gray-500">Documents</dt>
+                <dt className="text-xs font-medium text-gray-500">{tx('Documents')}</dt>
                 <dd className="mt-1 text-2xl font-bold text-gray-900">{counts.documents}</dd>
-                {counts.pendingDocuments > 0 && <dd className="text-xs text-amber-600">{counts.pendingDocuments} awaiting review</dd>}
+                {counts.pendingDocuments > 0 && <dd className="text-xs text-amber-600">{tx('{{n}} awaiting review', { n: counts.pendingDocuments })}</dd>}
               </button>
             </dl>
           </Card>
 
-          <Card title="Your plan" bodyClassName="p-5">
+          <Card title={tx('Your plan')} bodyClassName="p-5">
             <div className="flex items-center justify-between gap-3">
               <PlanBadge plan={sub.plan} name={sub.planName} />
-              <span className="text-sm font-semibold text-gray-900">{formatMoney(sub.price, sub.currency)}<span className="font-normal text-gray-500"> / month</span></span>
+              <span className="text-sm font-semibold text-gray-900">{formatMoney(sub.price, sub.currency)}<span className="font-normal text-gray-500"> {tx('/ month')}</span></span>
             </div>
             <p className="mt-3 text-sm text-gray-600">
               {sub.plan === 'free'
-                ? `${sub.limits.products} product listing. Upgrade for more listings, product images, your logo and analytics.`
-                : `Active until ${fmtDate(sub.currentPeriodEnd)}. Up to ${sub.limits.products} product listings.`}
+                ? tx('{{n}} product listing. Upgrade for more listings, product images, your logo and analytics.', { n: sub.limits.products })
+                : tx('Active until {{date}}. Up to {{n}} product listings.', { date: fmtDate(sub.currentPeriodEnd), n: sub.limits.products })}
             </p>
             {sub.verifiedBadge === false && supplier.status === 'verified' && (
-              <p className="mt-2 text-xs text-gray-500">Your company is verified. Upgrade to Basic or above to show the verification badge to buyers.</p>
+              <p className="mt-2 text-xs text-gray-500">{tx('Your company is verified. Upgrade to Basic or above to show the verification badge to buyers.')}</p>
             )}
             <Button className="mt-4 w-full" variant={sub.plan === 'enterprise' ? 'secondary' : 'primary'} icon={sub.plan === 'enterprise' ? undefined : 'star'} onClick={() => goTo('subscription')}>
-              {sub.plan === 'enterprise' ? 'Manage plan' : sub.plan === 'free' ? 'View plans' : 'Upgrade or manage plan'}
+              {sub.plan === 'enterprise' ? tx('Manage plan') : sub.plan === 'free' ? tx('View plans') : tx('Upgrade or manage plan')}
             </Button>
           </Card>
 
-          <Card title="Need help?" bodyClassName="p-5">
-            <p className="text-sm text-gray-600">Our supplier team can help you complete your profile or answer questions about verification.</p>
+          <Card title={tx('Need help?')} bodyClassName="p-5">
+            <p className="text-sm text-gray-600">{tx('Our supplier team can help you complete your profile or answer questions about verification.')}</p>
             <div className="mt-4 space-y-2 text-sm">
               <a href="mailto:info@indochinabridge.com" className="flex items-center gap-2 font-medium text-gray-700 hover:text-[#F41703]">
                 <Icon d={ICONS.mail} className="h-4 w-4 text-gray-400" /> info@indochinabridge.com
@@ -198,16 +199,16 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
 
       <ConfirmDialog
         open={confirming}
-        title={supplier.status === 'rejected' ? 'Resubmit for review' : 'Submit for verification'}
+        title={supplier.status === 'rejected' ? tx('Resubmit for review') : tx('Submit for verification')}
         tone="primary"
-        confirmLabel="Submit"
+        confirmLabel={tx('Submit')}
         busy={submitting}
         onConfirm={submit}
         onClose={() => setConfirming(false)}
         message={
           <div className="space-y-2">
-            <p>Our sourcing team will review your company details, products and documents. We may contact you for more information or to arrange a factory visit.</p>
-            <p>You can keep updating your products and documents while the review is in progress.</p>
+            <p>{tx('Our sourcing team will review your company details, products and documents. We may contact you for more information or to arrange a factory visit.')}</p>
+            <p>{tx('You can keep updating your products and documents while the review is in progress.')}</p>
           </div>
         }
       />

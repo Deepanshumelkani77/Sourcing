@@ -1,105 +1,49 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-
-const Icon = ({ path, className = '' }) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    {path}
-  </svg>
-)
-
-const icons = {
-  gear: (
-    <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 13.5a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1 1.55V19.9a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.56 1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.7 1.7 0 00.34-1.87 1.7 1.7 0 00-1.55-1H2.6a2 2 0 110-4h.1a1.7 1.7 0 001.55-1 1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06a1.7 1.7 0 001.87.34H8.7a1.7 1.7 0 001-1.55V2.6a2 2 0 114 0v.1a1.7 1.7 0 001 1.55 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06a1.7 1.7 0 00-.34 1.87v.1a1.7 1.7 0 001.55 1h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.55 1z" />
-    </>
-  ),
-  factory: (
-    <>
-      <path d="M3 21V10l6 4v-4l6 4V6l6 4v11H3z" />
-      <path d="M7 21v-4M12 21v-4M17 21v-4" />
-    </>
-  ),
-  box: (
-    <>
-      <path d="M21 8l-9-5-9 5 9 5 9-5z" />
-      <path d="M3 8v8l9 5 9-5V8" />
-      <path d="M12 13v8" />
-    </>
-  ),
-  cnc: (
-    <>
-      <rect x="4" y="4" width="16" height="16" rx="1" />
-      <path d="M4 9h16M9 4v16" />
-      <circle cx="14.5" cy="14.5" r="2" />
-    </>
-  ),
-  wrench: <path d="M14.7 6.3a4 4 0 11-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 015.4-5.4l-3 3-2-2 3-3z" />,
-  kitchen: (
-    <>
-      <path d="M8 3v6a2 2 0 002 2h0a2 2 0 002-2V3" />
-      <path d="M10 11v10" />
-      <path d="M17 3c-1.5 1.5-2 3-2 5s.5 3.5 2 5c1.5-1.5 2-3 2-5s-.5-3.5-2-5z" />
-      <path d="M17 13v8" />
-    </>
-  ),
-  bolt: <path d="M13 3L4 14h6l-1 7 9-11h-6l1-7z" />,
-  bag: (
-    <>
-      <path d="M6 8h12l1 13H5L6 8z" />
-      <path d="M9 8V6a3 3 0 016 0v2" />
-    </>
-  ),
-  plug: (
-    <>
-      <path d="M9 3v5M15 3v5" />
-      <path d="M7 8h10v3a5 5 0 01-10 0V8z" />
-      <path d="M12 16v5" />
-    </>
-  ),
-  puzzle: (
-    <path d="M6 4h4a2 2 0 100 4h1v4h-4a2 2 0 100 4H4v-4a2 2 0 100-4V4h2zm10 0h4v4a2 2 0 110 4h-1v4h1a2 2 0 110 4h-4v-4a2 2 0 100-4h1V8h-1a2 2 0 100-4z" />
-  ),
-}
+import { Reveal } from './effects/Effects'
+import {
+  IconBag,
+  IconCnc,
+  IconDesign,
+  IconFactory,
+  IconMachinery,
+  IconNut,
+  IconPlug,
+  IconPot,
+  IconProduct,
+  IconWrench,
+} from './effects/LineIcons'
 
 // Drop real photos into /public/images/... using these paths.
 // Recommended: 1200x900px (4:3), .jpg or .webp, under 300kb.
 const machineryItems = [
   {
-    image: 'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    icon: 'gear',
+    image: 'https://images.unsplash.com/photo-1513828583688-c52646db42da?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+    Art: IconMachinery,
     titleKey: 'source.machinery.industrialMachinery.title',
     descKey: 'source.machinery.industrialMachinery.desc',
   },
   {
-    image: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    icon: 'factory',
+    image: 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+    Art: IconFactory,
     titleKey: 'source.machinery.manufacturingEquipment.title',
     descKey: 'source.machinery.manufacturingEquipment.desc',
   },
   {
-    image: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    icon: 'box',
+    image: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+    Art: IconProduct,
     titleKey: 'source.machinery.packagingMachinery.title',
     descKey: 'source.machinery.packagingMachinery.desc',
   },
   {
-    image: 'https://images.unsplash.com/photo-1567789884554-0b844b597180?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    icon: 'cnc',
+    image: 'https://images.unsplash.com/photo-1567789884554-0b844b597180?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+    Art: IconCnc,
     titleKey: 'source.machinery.cncAutomation.title',
     descKey: 'source.machinery.cncAutomation.desc',
   },
   {
-    image: 'https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    icon: 'wrench',
+    image: 'https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+    Art: IconWrench,
     titleKey: 'source.machinery.specializedMachinery.title',
     descKey: 'source.machinery.specializedMachinery.desc',
   },
@@ -107,130 +51,151 @@ const machineryItems = [
 
 const productItems = [
   {
-    image: 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    icon: 'kitchen',
+    image: 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+    Art: IconPot,
     titleKey: 'source.products.homeKitchen.title',
     descKey: 'source.products.homeKitchen.desc',
   },
   {
-    image: 'https://images.unsplash.com/photo-1537462715879-360eeb61a0ad?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    icon: 'bolt',
+    image: 'https://images.unsplash.com/photo-1537462715879-360eeb61a0ad?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+    Art: IconNut,
     titleKey: 'source.products.industrialProducts.title',
     descKey: 'source.products.industrialProducts.desc',
   },
   {
-    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    icon: 'bag',
+    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+    Art: IconBag,
     titleKey: 'source.products.consumerProducts.title',
     descKey: 'source.products.consumerProducts.desc',
   },
   {
-    image: 'https://images.unsplash.com/photo-1550009158-9ebf69173e03?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    icon: 'plug',
+    image: 'https://images.unsplash.com/photo-1550009158-9ebf69173e03?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+    Art: IconPlug,
     titleKey: 'source.products.electricalElectronics.title',
     descKey: 'source.products.electricalElectronics.desc',
   },
   {
-    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    icon: 'puzzle',
+    image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+    Art: IconDesign,
     titleKey: 'source.products.customProducts.title',
     descKey: 'source.products.customProducts.desc',
   },
 ]
 
-const Card = ({ image, icon, titleKey, descKey, t }) => {
+/**
+ * One photo panel. On computers the five panels of a row share the width and the
+ * open one grows to show its description; on phones and tablets all are shown open.
+ */
+const Panel = ({ image, Art, title, desc, open, onOpen, delay, className = '' }) => {
   const [imgFailed, setImgFailed] = useState(false)
 
   return (
-    <div className="group relative bg-white border border-gray-200 hover:border-[#F41703] transition-colors duration-200 overflow-hidden">
-      <div className="relative aspect-[4/3] bg-gray-100 overflow-hidden">
-        {!imgFailed ? (
+    <Reveal
+      as="li"
+      delay={delay}
+      className={`min-w-0 lg:basis-0 lg:transition-[flex-grow] lg:duration-500 lg:ease-out motion-reduce:transition-none ${
+        open ? 'lg:grow-[2.4]' : 'lg:grow'
+      } ${className}`}
+    >
+      <button
+        type="button"
+        onMouseEnter={onOpen}
+        onFocus={onOpen}
+        onClick={onOpen}
+        className="fx-act group relative block w-full h-60 sm:h-72 lg:h-[440px] rounded-2xl overflow-hidden bg-gray-800 text-left cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F41703]"
+      >
+        {!imgFailed && (
           <img
             src={image}
-            alt={t(titleKey)}
+            alt=""
             loading="lazy"
             onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none"
           />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gray-50">
-            <Icon path={icons[icon]} className="w-10 h-10 text-gray-300" />
-          </div>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-        <div className="absolute top-3 left-3 w-9 h-9 flex items-center justify-center bg-white/95">
-          <Icon path={icons[icon]} className="w-4.5 h-4.5 text-[#F41703]" />
-        </div>
-        <div className="absolute bottom-0 left-0 right-0 p-4">
-          <h4 className="text-white font-semibold text-base leading-tight">
-            {t(titleKey)}
-          </h4>
-        </div>
-      </div>
-      <div className="p-4">
-        <p className="text-sm text-gray-500 leading-relaxed">{t(descKey)}</p>
-      </div>
-    </div>
+        <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+
+        <span className="fx-tile absolute top-4 left-4 w-12 h-12 rounded-xl bg-white flex items-center justify-center">
+          <Art />
+        </span>
+
+        <span className="absolute inset-x-0 bottom-0 p-4 xl:p-5">
+          <span className="block text-white font-semibold text-xl lg:text-base xl:text-lg leading-tight">{title}</span>
+          <span
+            className={`grid transition-[grid-template-rows,opacity] duration-500 ease-out motion-reduce:transition-none ${
+              open ? '' : 'lg:grid-rows-[0fr] lg:opacity-0'
+            }`}
+          >
+            <span className="overflow-hidden">
+              {/* fixed width: the lines do not jump while the panel grows */}
+              <span className="block pt-2 text-white/85 leading-relaxed lg:w-[290px] xl:w-[360px]">{desc}</span>
+            </span>
+          </span>
+        </span>
+      </button>
+    </Reveal>
   )
 }
 
-const CategoryBlock = ({ labelKey, headlineKey, descriptionKey, items, t }) => (
-  <div>
-    <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-8">
-      <div>
-        <span className="text-xs font-semibold text-[#F41703] tracking-wide">
-          {t(labelKey)}
-        </span>
-        <h3 className="text-2xl md:text-3xl font-bold text-gray-900 mt-1">
-          {t(headlineKey)}
-        </h3>
-      </div>
-      <p className="text-sm text-gray-500 max-w-sm">{t(descriptionKey)}</p>
+const CategoryBlock = ({ labelKey, headlineKey, descriptionKey, items, t }) => {
+  const [open, setOpen] = useState(0)
+
+  return (
+    <div>
+      <Reveal className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 mb-8">
+        <div>
+          <span className="text-xs font-semibold text-[#F41703] tracking-wide">{t(labelKey)}</span>
+          <h3 className="text-2xl md:text-3xl font-bold text-gray-900 mt-1">{t(headlineKey)}</h3>
+        </div>
+        <p className="text-gray-600 max-w-sm">{t(descriptionKey)}</p>
+      </Reveal>
+      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:flex lg:gap-3">
+        {items.map(({ titleKey, descKey, ...item }, i) => (
+          <Panel
+            key={titleKey}
+            {...item}
+            title={t(titleKey)}
+            desc={t(descKey)}
+            open={i === open}
+            onOpen={() => setOpen(i)}
+            delay={i * 80}
+            className={i === items.length - 1 ? 'sm:col-span-2' : ''}
+          />
+        ))}
+      </ul>
     </div>
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
-      {items.map((item) => (
-        <Card key={item.titleKey} {...item} t={t} />
-      ))}
-    </div>
-  </div>
-)
+  )
+}
 
 const Source = () => {
   const { t } = useTranslation()
 
   return (
-    <div>
-      {/* What Can We Source Section */}
-      <section className="py-20 px-4 bg-white">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">
-              {t('source.title')}
-            </h2>
-            <p className="text-gray-500 max-w-xl mx-auto">
-              {t('source.subtitle')}
-            </p>
-          </div>
+    <section className="py-20 md:py-24 px-4 bg-white overflow-hidden">
+      <div className="max-w-7xl mx-auto">
+        <Reveal className="text-center mb-14 md:mb-16">
+          <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-gray-900 mb-4">{t('source.title')}</h2>
+          <p className="text-lg text-gray-600 max-w-xl mx-auto">{t('source.subtitle')}</p>
+        </Reveal>
 
-          <div className="space-y-16">
-            <CategoryBlock
-              labelKey="source.machinery.label"
-              headlineKey="source.machinery.headline"
-              descriptionKey="source.machinery.description"
-              items={machineryItems}
-              t={t}
-            />
-            <CategoryBlock
-              labelKey="source.products.label"
-              headlineKey="source.products.headline"
-              descriptionKey="source.products.description"
-              items={productItems}
-              t={t}
-            />
-          </div>
+        <div className="space-y-16 md:space-y-20">
+          <CategoryBlock
+            labelKey="source.machinery.label"
+            headlineKey="source.machinery.headline"
+            descriptionKey="source.machinery.description"
+            items={machineryItems}
+            t={t}
+          />
+          <CategoryBlock
+            labelKey="source.products.label"
+            headlineKey="source.products.headline"
+            descriptionKey="source.products.description"
+            items={productItems}
+            t={t}
+          />
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   )
 }
 

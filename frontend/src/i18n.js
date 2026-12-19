@@ -20,6 +20,8 @@ i18n
     fallbackLng: 'en',
     detection: {
       order: ['localStorage', 'navigator'],
+      // Browsers report zh-CN, en-US and so on; the site only uses 'zh' and 'en'
+      convertDetectedLanguage: (lng) => lng.split('-')[0],
       caches: ['localStorage']
     },
     interpolation: {

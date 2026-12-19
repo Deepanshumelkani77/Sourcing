@@ -16,6 +16,7 @@ import { INVOICE_KIND, INVOICE_STATUS, PAYMENT_METHOD, formatMoney } from '../..
 import PlanTable from '../../../components/supplier/PlanTable'
 import OfferBanner, { freeMonthsText } from '../../../components/supplier/OfferBanner'
 import { Badge, Button, Card, ConfirmDialog, ErrorBanner, ICONS, Icon, Modal, PlanBadge, Spinner, UsageMeter, cx, toast } from './ui'
+import { tx, msg, Rich, plural } from '../../../utils/portalText'
 
 const ACTION_TITLE = {
   subscribe: 'Subscribe',
@@ -181,7 +182,7 @@ const SubscriptionSection = ({ reload }) => {
   }
 
   if (loading) return <div className="flex h-64 items-center justify-center"><Spinner /></div>
-  if (!info) return <ErrorBanner message={error || 'Could not load your subscription'} onRetry={load} />
+  if (!info) return <ErrorBanner message={error || tx('Could not load your subscription')} onRetry={load} />
 
   const { subscription: sub, plans, invoices, usage, support, accountManager, nextReviewAt, paymentsEnabled, paymentMode } = info
   const pending = sub.pendingInvoice
@@ -189,19 +190,19 @@ const SubscriptionSection = ({ reload }) => {
   const paid = sub.plan !== 'free'
 
   const actionFor = (p) => {
-    if (pending?.plan === p.key) return <Button className="w-full sm:w-auto" variant="secondary" disabled>Awaiting payment</Button>
+    if (pending?.plan === p.key) return <Button className="w-full sm:w-auto" variant="secondary" disabled>{tx('Awaiting payment')}</Button>
     if (p.key === sub.plan) {
-      if (paid && (sub.cancelAtPeriodEnd || sub.scheduledPlan)) return <Button className="w-full sm:w-auto" loading={busy} onClick={resume}>Keep this plan</Button>
-      if (paid && sub.canRenew) return <Button className="w-full sm:w-auto" icon="refresh" loading={quoting === p.key} onClick={() => choose(p.key)}>Renew plan</Button>
-      return <Button className="w-full sm:w-auto" variant="secondary" icon="check" disabled>Your current plan</Button>
+      if (paid && (sub.cancelAtPeriodEnd || sub.scheduledPlan)) return <Button className="w-full sm:w-auto" loading={busy} onClick={resume}>{tx('Keep this plan')}</Button>
+      if (paid && sub.canRenew) return <Button className="w-full sm:w-auto" icon="refresh" loading={quoting === p.key} onClick={() => choose(p.key)}>{tx('Renew plan')}</Button>
+      return <Button className="w-full sm:w-auto" variant="secondary" icon="check" disabled>{tx('Your current plan')}</Button>
     }
     if (sub.scheduledPlan === p.key || (p.key === 'free' && sub.cancelAtPeriodEnd && !sub.scheduledPlan)) {
-      return <Button className="w-full sm:w-auto" variant="secondary" disabled>Starts {fmtDate(sub.currentPeriodEnd)}</Button>
+      return <Button className="w-full sm:w-auto" variant="secondary" disabled>{tx('Starts {{date}}', { date: fmtDate(sub.currentPeriodEnd) })}</Button>
     }
     const up = p.rank > sub.rank
     return (
       <Button className="w-full sm:w-auto" variant={up ? 'primary' : 'secondary'} icon={up ? 'star' : undefined} loading={quoting === p.key} onClick={() => choose(p.key)}>
-        {up ? (sub.plan === 'free' ? `Choose ${p.shortName}` : `Upgrade to ${p.shortName}`) : `Switch to ${p.shortName}`}
+        {up ? (sub.plan === 'free' ? tx('Choose {{plan}}', { plan: tx(p.shortName) }) : tx('Upgrade to {{plan}}', { plan: tx(p.shortName) })) : tx('Switch to {{plan}}', { plan: tx(p.shortName) })}
       </Button>
     )
   }
@@ -214,62 +215,68 @@ const SubscriptionSection = ({ reload }) => {
       <Card>
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Your plan</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{tx('Your plan')}</p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <PlanBadge plan={sub.plan} name={sub.planName} className="px-3 py-1 text-sm" />
               <span className="text-lg font-bold text-gray-900">
-                {formatMoney(sub.price, sub.currency)}<span className="text-sm font-medium text-gray-500"> / month</span>
+                {formatMoney(sub.price, sub.currency)}<span className="text-sm font-medium text-gray-500"> {tx('/ month')}</span>
               </span>
             </div>
 
             {paid ? (
               <p className="mt-3 text-sm text-gray-600">
-                Active until <b className="text-gray-900">{fmtDate(sub.currentPeriodEnd)}</b>
-                {sub.daysLeft !== null && <> · {sub.daysLeft} day{sub.daysLeft === 1 ? '' : 's'} left</>}
-                {sub.lastPaymentAt && <> · last payment {fmtDate(sub.lastPaymentAt)}</>}
+                <Rich text="Active until <b>{{date}}</b>" vars={{ date: fmtDate(sub.currentPeriodEnd) }} className="text-gray-900" />
+                {sub.daysLeft !== null && <> · {tx('{{n}} day{{s}} left', { n: sub.daysLeft, s: plural(sub.daysLeft) })}</>}
+                {sub.lastPaymentAt && <> · {tx('last payment {{date}}', { date: fmtDate(sub.lastPaymentAt) })}</>}
                 {sub.bonusEnd && (
                   <span className="mt-1 block font-medium text-emerald-700">
-                    Includes your free month: {fmtDate(sub.bonusStart)} – {fmtDate(sub.bonusEnd)}
+                    {tx('Includes your free month: {{start}} – {{end}}', { start: fmtDate(sub.bonusStart), end: fmtDate(sub.bonusEnd) })}
                   </span>
                 )}
               </p>
             ) : sub.status !== 'active' && sub.lastPaidPlanName ? (
               <p className="mt-3 text-sm text-gray-600">
-                Your {sub.lastPaidPlanName} {sub.status === 'cancelled' ? 'was cancelled' : 'expired'}{sub.endedAt ? ` on ${fmtDate(sub.endedAt)}` : ''}. You're on the Free plan with its limits.
+                {tx(
+                  sub.status === 'cancelled'
+                    ? sub.endedAt ? 'Your {{plan}} was cancelled on {{date}}.' : 'Your {{plan}} was cancelled.'
+                    : sub.endedAt ? 'Your {{plan}} expired on {{date}}.' : 'Your {{plan}} expired.',
+                  { plan: tx(sub.lastPaidPlanName), date: fmtDate(sub.endedAt) }
+                )}{' '}
+                {tx("You're on the Free plan with its limits.")}
               </p>
             ) : (
-              <p className="mt-3 text-sm text-gray-600">A basic presence on IndoChinaBridge. Upgrade to list more products and unlock brand and analytics features.</p>
+              <p className="mt-3 text-sm text-gray-600">{tx('A basic presence on IndoChinaBridge. Upgrade to list more products and unlock brand and analytics features.')}</p>
             )}
 
             {paid && (sub.cancelAtPeriodEnd || sub.scheduledPlan) && (
               <div className="mt-4 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-amber-800">
-                  Your {sub.planName} ends on <b>{fmtDate(sub.currentPeriodEnd)}</b>.{' '}
-                  {sub.scheduledPlan ? `You'll then be invoiced for the ${sub.scheduledPlanName}.` : 'Your account then moves to the Free plan.'}
+                  <Rich text="Your {{plan}} ends on <b>{{date}}</b>." vars={{ plan: tx(sub.planName), date: fmtDate(sub.currentPeriodEnd) }} />{' '}
+                  {sub.scheduledPlan ? tx("You'll then be invoiced for the {{plan}}.", { plan: tx(sub.scheduledPlanName) }) : tx('Your account then moves to the Free plan.')}
                 </p>
-                <Button size="sm" variant="secondary" loading={busy} onClick={resume}>Keep {sub.planName}</Button>
+                <Button size="sm" variant="secondary" loading={busy} onClick={resume}>{tx('Keep {{plan}}', { plan: tx(sub.planName) })}</Button>
               </div>
             )}
             {paid && sub.canRenew && !sub.cancelAtPeriodEnd && !sub.scheduledPlan && !pending && (
               <div className="mt-4 flex flex-col gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-sky-800">Your plan is due for renewal. Renew now to keep your features without interruption.</p>
-                <Button size="sm" icon="refresh" loading={quoting === sub.plan} onClick={() => choose(sub.plan)}>Renew now</Button>
+                <p className="text-sm text-sky-800">{tx('Your plan is due for renewal. Renew now to keep your features without interruption.')}</p>
+                <Button size="sm" icon="refresh" loading={quoting === sub.plan} onClick={() => choose(sub.plan)}>{tx('Renew now')}</Button>
               </div>
             )}
 
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
               <UsageMeter
-                label="Product listings"
+                label={tx('Product listings')}
                 used={usage.listed}
                 limit={usage.limit}
-                hint={usage.listed > usage.limit ? 'Above your plan limit: existing products stay listed, new ones need an upgrade.' : undefined}
+                hint={usage.listed > usage.limit ? tx('Above your plan limit: existing products stay listed, new ones need an upgrade.') : undefined}
               />
-              {usage.featuredLimit > 0 && <UsageMeter label="Featured products" used={usage.featured} limit={usage.featuredLimit} />}
-              {usage.brochureLimit > 0 && <UsageMeter label="Brochures" used={usage.brochures} limit={usage.brochureLimit} />}
+              {usage.featuredLimit > 0 && <UsageMeter label={tx('Featured products')} used={usage.featured} limit={usage.featuredLimit} />}
+              {usage.brochureLimit > 0 && <UsageMeter label={tx('Brochures')} used={usage.brochures} limit={usage.brochureLimit} />}
               {usage.imagesPerProduct > 0 && (
                 <div className="text-sm">
-                  <p className="font-medium text-gray-700">Product images</p>
-                  <p className="mt-1 text-gray-500">Up to <b className="text-gray-900">{usage.imagesPerProduct}</b> per product</p>
+                  <p className="font-medium text-gray-700">{tx('Product images')}</p>
+                  <p className="mt-1 text-gray-500"><Rich text="Up to <b>{{n}}</b> per product" vars={{ n: usage.imagesPerProduct }} className="text-gray-900" /></p>
                 </div>
               )}
             </div>
@@ -279,20 +286,20 @@ const SubscriptionSection = ({ reload }) => {
             <div className="flex items-start gap-3">
               <Icon d={ICONS.mail} className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-400" />
               <div>
-                <p className="font-semibold text-gray-900">Support</p>
-                <p className="text-gray-600">{support.label}</p>
+                <p className="font-semibold text-gray-900">{tx('Support')}</p>
+                <p className="text-gray-600">{tx(support.label)}</p>
               </div>
             </div>
             {accountManager && (
               <div className="flex items-start gap-3">
                 <Icon d={ICONS.user} className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-400" />
                 <div>
-                  <p className="font-semibold text-gray-900">Account manager</p>
+                  <p className="font-semibold text-gray-900">{tx('Account manager')}</p>
                   {accountManager.pending ? (
-                    <p className="text-gray-600">We're assigning your dedicated account manager. They'll contact you shortly.</p>
+                    <p className="text-gray-600">{tx('We\'re assigning your dedicated account manager. They\'ll contact you shortly.')}</p>
                   ) : (
                     <>
-                      <p className="text-gray-700">{accountManager.name}</p>
+                      <p className="text-gray-700">{tx(accountManager.name)}</p>
                       {accountManager.email && <a href={`mailto:${accountManager.email}`} className="font-medium text-[#F41703] hover:underline">{accountManager.email}</a>}
                     </>
                   )}
@@ -303,7 +310,7 @@ const SubscriptionSection = ({ reload }) => {
               <div className="flex items-start gap-3">
                 <Icon d={ICONS.chart} className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-400" />
                 <div>
-                  <p className="font-semibold text-gray-900">Next performance review</p>
+                  <p className="font-semibold text-gray-900">{tx('Next performance review')}</p>
                   <p className="text-gray-600">{fmtDate(nextReviewAt)}</p>
                 </div>
               </div>
@@ -311,7 +318,7 @@ const SubscriptionSection = ({ reload }) => {
             <div className="flex items-start gap-3">
               <Icon d={ICONS.info} className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-400" />
               <p className="text-gray-600">
-                Questions about billing? <a href="mailto:info@indochinabridge.com" className="font-medium text-[#F41703] hover:underline">info@indochinabridge.com</a>
+                {tx('Questions about billing?')} <a href="mailto:info@indochinabridge.com" className="font-medium text-[#F41703] hover:underline">info@indochinabridge.com</a>
               </p>
             </div>
           </div>
@@ -328,38 +335,38 @@ const SubscriptionSection = ({ reload }) => {
               </span>
               <div>
                 <p className="font-semibold text-gray-900">
-                  {pending.planName} · invoice <span className="font-mono">{pending.invoiceNumber}</span>
+                  {tx(pending.planName)} · {tx('invoice')} <span className="font-mono">{pending.invoiceNumber}</span>
                 </p>
                 <p className="mt-0.5 text-sm text-gray-700">
-                  <b>{formatMoney(pending.amount, pending.currency)}</b> due by {fmtDate(pending.dueDate)}
-                  {pending.credit > 0 && <span className="text-emerald-700"> · includes {formatMoney(pending.credit, pending.currency)} credit</span>}
+                  <Rich text="<b>{{amount}}</b> due by {{date}}" vars={{ amount: formatMoney(pending.amount, pending.currency), date: fmtDate(pending.dueDate) }} />
+                  {pending.credit > 0 && <span className="text-emerald-700"> · {tx('includes {{amount}} credit', { amount: formatMoney(pending.credit, pending.currency) })}</span>}
                 </p>
                 {pending.bonusMonths > 0 && (
-                  <p className="mt-1 text-sm font-medium text-emerald-700">First-purchase offer: {freeMonthsText(pending.bonusMonths)} included after your paid month</p>
+                  <p className="mt-1 text-sm font-medium text-emerald-700">{tx('First-purchase offer: {{free}} included after your paid month', { free: freeMonthsText(pending.bonusMonths) })}</p>
                 )}
                 <p className="mt-1 text-sm text-gray-600">
                   {paymentsEnabled
-                    ? 'Pay securely online and your plan activates instantly.'
-                    : 'Our team will contact you with payment details. Your plan starts as soon as the payment is confirmed.'}
+                    ? tx('Pay securely online and your plan activates instantly.')
+                    : tx('Our team will contact you with payment details. Your plan starts as soon as the payment is confirmed.')}
                 </p>
                 {pendingDetail?.lastPaymentError && (
                   <p className="mt-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs text-red-700">
-                    Last attempt failed: {pendingDetail.lastPaymentError.description}. No money was taken; please try again.
+                    {tx('Last attempt failed: {{reason}}. No money was taken; please try again.', { reason: msg(pendingDetail.lastPaymentError.description) })}
                   </p>
                 )}
                 {paymentsEnabled && (
                   <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
                     <Icon d={ICONS.lock} className="h-3.5 w-3.5" strokeWidth={2.2} />
-                    Secured by Razorpay · UPI, cards, net banking and wallets
-                    {paymentMode === 'test' && <Badge className="bg-amber-100 text-amber-800 ring-amber-300">Test mode</Badge>}
+                    {tx('Secured by Razorpay · UPI, cards, net banking and wallets')}
+                    {paymentMode === 'test' && <Badge className="bg-amber-100 text-amber-800 ring-amber-300">{tx('Test mode')}</Badge>}
                   </p>
                 )}
               </div>
             </div>
             <div className="flex flex-shrink-0 gap-2">
-              <Button variant="secondary" onClick={() => setCancelling(true)} disabled={busy || paying}>Cancel request</Button>
+              <Button variant="secondary" onClick={() => setCancelling(true)} disabled={busy || paying}>{tx('Cancel request')}</Button>
               {paymentsEnabled && pending.amount > 0 && (
-                <Button icon="card" loading={paying} onClick={() => startPayment(pending)}>Pay {formatMoney(pending.amount, pending.currency)}</Button>
+                <Button icon="card" loading={paying} onClick={() => startPayment(pending)}>{tx('Pay {{amount}}', { amount: formatMoney(pending.amount, pending.currency) })}</Button>
               )}
             </div>
           </div>
@@ -373,24 +380,24 @@ const SubscriptionSection = ({ reload }) => {
           currentPlan={sub.plan}
           offer={sub.offer}
           renderAction={actionFor}
-          subtitle="Prices are per month. Upgrades start once payment is confirmed; downgrades take effect when your current billing period ends."
+          subtitle={tx('Prices are per month. Upgrades start once payment is confirmed; downgrades take effect when your current billing period ends.')}
         />
       </Card>
 
       {/* Billing history */}
-      <Card title="Billing history" subtitle="Plan invoices and payments" bodyClassName="p-0">
+      <Card title={tx('Billing history')} subtitle={tx('Plan invoices and payments')} bodyClassName="p-0">
         {invoices.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-gray-500">No invoices yet.</p>
+          <p className="px-6 py-10 text-center text-sm text-gray-500">{tx('No invoices yet.')}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                 <tr>
-                  <th className="px-6 py-3">Invoice</th>
-                  <th className="px-4 py-3">Plan</th>
-                  <th className="px-4 py-3">Amount</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-6 py-3">Period / payment</th>
+                  <th className="px-6 py-3">{tx('Invoice')}</th>
+                  <th className="px-4 py-3">{tx('Plan')}</th>
+                  <th className="px-4 py-3">{tx('Amount')}</th>
+                  <th className="px-4 py-3">{tx('Status')}</th>
+                  <th className="px-6 py-3">{tx('Period / payment')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -400,32 +407,32 @@ const SubscriptionSection = ({ reload }) => {
                     <tr key={i._id} className="align-top">
                       <td className="px-6 py-3.5">
                         <p className="font-mono font-medium text-gray-900">{i.invoiceNumber}</p>
-                        <p className="text-xs text-gray-500">{fmtDate(i.createdAt)} · {INVOICE_KIND[i.kind] || 'Plan'}</p>
+                        <p className="text-xs text-gray-500">{fmtDate(i.createdAt)} · {tx(INVOICE_KIND[i.kind] || 'Plan')}</p>
                       </td>
-                      <td className="px-4 py-3.5 text-gray-700">{i.planName}{i.months > 1 ? ` · ${i.months} months` : ''}
+                      <td className="px-4 py-3.5 text-gray-700">{tx(i.planName)}{i.months > 1 ? ` · ${tx('{{n}} months', { n: i.months })}` : ''}
                         {i.bonusMonths > 0 && i.status !== 'cancelled' && <p className="text-xs font-medium text-emerald-600">+ {freeMonthsText(i.bonusMonths)}</p>}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5">
                         <p className="font-semibold text-gray-900">{formatMoney(i.amount, i.currency)}</p>
-                        {i.credit > 0 && <p className="text-xs text-emerald-600">{formatMoney(i.credit, i.currency)} credit</p>}
+                        {i.credit > 0 && <p className="text-xs text-emerald-600">{tx('{{amount}} credit', { amount: formatMoney(i.credit, i.currency) })}</p>}
                       </td>
-                      <td className="px-4 py-3.5"><Badge className={st.badge}>{st.label}</Badge></td>
+                      <td className="px-4 py-3.5"><Badge className={st.badge}>{tx(st.label)}</Badge></td>
                       <td className="px-6 py-3.5 text-gray-600">
                         {i.status === 'paid' ? (
                           <>
                             <p>{fmtDate(i.periodStart)} – {fmtDate(i.periodEnd)}</p>
                             <p className="text-xs text-gray-400">
-                              Paid {fmtDate(i.paidAt)}
+                              {tx('Paid {{date}}', { date: fmtDate(i.paidAt) })}
                               {i.onlinePayment
-                                ? ` · Razorpay${i.onlinePayment.method ? ` (${PAYMENT_METHOD_LABEL[i.onlinePayment.method] || i.onlinePayment.method})` : ''}`
-                                : i.paymentMethod ? ` · ${PAYMENT_METHOD[i.paymentMethod] || i.paymentMethod}` : ''}
+                                ? ` · Razorpay${i.onlinePayment.method ? ` (${tx(PAYMENT_METHOD_LABEL[i.onlinePayment.method] || i.onlinePayment.method)})` : ''}`
+                                : i.paymentMethod ? ` · ${tx(PAYMENT_METHOD[i.paymentMethod] || i.paymentMethod)}` : ''}
                             </p>
                             {i.onlinePayment?.paymentId && <p className="font-mono text-[11px] text-gray-400">{i.onlinePayment.paymentId}</p>}
                           </>
                         ) : i.status === 'pending' ? (
-                          <p>Due {fmtDate(i.dueDate)}</p>
+                          <p>{tx('Due {{date}}', { date: fmtDate(i.dueDate) })}</p>
                         ) : (
-                          <p className="text-gray-400">Cancelled {fmtDate(i.cancelledAt)}</p>
+                          <p className="text-gray-400">{tx('Cancelled {{date}}', { date: fmtDate(i.cancelledAt) })}</p>
                         )}
                       </td>
                     </tr>
@@ -441,15 +448,15 @@ const SubscriptionSection = ({ reload }) => {
       <Modal
         open={!!quote}
         size="sm"
-        title={quote ? ACTION_TITLE[quote.action] || 'Change plan' : ''}
+        title={quote ? tx(ACTION_TITLE[quote.action] || 'Change plan') : ''}
         onClose={() => !confirming && setQuote(null)}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setQuote(null)} disabled={confirming}>Back</Button>
+            <Button variant="secondary" onClick={() => setQuote(null)} disabled={confirming}>{tx('Back')}</Button>
             <Button icon="check" loading={confirming} onClick={confirmChange}>
               {quote && ONLINE_ACTIONS.includes(quote.action)
-                ? paymentsEnabled && quote.amount > 0 ? `Continue to pay ${formatMoney(quote.amount, quote.currency)}` : 'Confirm and get invoice'
-                : 'Confirm'}
+                ? paymentsEnabled && quote.amount > 0 ? tx('Continue to pay {{amount}}', { amount: formatMoney(quote.amount, quote.currency) }) : tx('Confirm and get invoice')
+                : tx('Confirm')}
             </Button>
           </>
         }
@@ -459,18 +466,18 @@ const SubscriptionSection = ({ reload }) => {
             <div className="flex items-center gap-2">
               <PlanBadge plan={quote.plan} name={quote.planName} />
             </div>
-            <p className="text-gray-600">{quote.message}</p>
+            <p className="text-gray-600">{msg(quote.message)}</p>
             {['subscribe', 'upgrade', 'renewal', 'downgrade'].includes(quote.action) && (
               <dl className="space-y-2 rounded-xl bg-gray-50 p-4">
-                <div className="flex justify-between"><dt className="text-gray-500">{quote.planName} · 1 month</dt><dd className="font-medium text-gray-900">{formatMoney(quote.listPrice, quote.currency)}</dd></div>
+                <div className="flex justify-between"><dt className="text-gray-500">{tx('{{plan}} · 1 month', { plan: tx(quote.planName) })}</dt><dd className="font-medium text-gray-900">{formatMoney(quote.listPrice, quote.currency)}</dd></div>
                 {quote.credit > 0 && (
-                  <div className="flex justify-between text-emerald-700"><dt>Credit for unused time</dt><dd>− {formatMoney(quote.credit, quote.currency)}</dd></div>
+                  <div className="flex justify-between text-emerald-700"><dt>{tx('Credit for unused time')}</dt><dd>− {formatMoney(quote.credit, quote.currency)}</dd></div>
                 )}
                 {quote.bonusMonths > 0 && (
-                  <div className="flex justify-between text-emerald-700"><dt>First-purchase offer · next month</dt><dd className="font-medium">Free</dd></div>
+                  <div className="flex justify-between text-emerald-700"><dt>{tx('First-purchase offer · next month')}</dt><dd className="font-medium">{tx('Free')}</dd></div>
                 )}
                 <div className="flex justify-between border-t border-gray-200 pt-2 text-base">
-                  <dt className="font-semibold text-gray-900">{quote.action === 'downgrade' ? 'Invoiced at renewal' : 'Total due'}</dt>
+                  <dt className="font-semibold text-gray-900">{quote.action === 'downgrade' ? tx('Invoiced at renewal') : tx('Total due')}</dt>
                   <dd className="font-bold text-gray-900">{formatMoney(quote.amount, quote.currency)}</dd>
                 </div>
               </dl>
@@ -478,11 +485,11 @@ const SubscriptionSection = ({ reload }) => {
             {paymentsEnabled && ONLINE_ACTIONS.includes(quote.action) && quote.amount > 0 && (
               <p className="flex items-center gap-1.5 text-xs text-gray-500">
                 <Icon d={ICONS.lock} className="h-3.5 w-3.5" strokeWidth={2.2} />
-                You'll pay securely with Razorpay (UPI, cards, net banking, wallets). Your plan activates as soon as the payment succeeds.
+                {tx('You\'ll pay securely with Razorpay (UPI, cards, net banking, wallets). Your plan activates as soon as the payment succeeds.')}
               </p>
             )}
             {pending && ['subscribe', 'upgrade', 'renewal', 'downgrade', 'downgrade_free'].includes(quote.action) && (
-              <p className={cx('rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800')}>This replaces your pending request for the {pending.planName} (invoice {pending.invoiceNumber}).</p>
+              <p className={cx('rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800')}>{tx('This replaces your pending request for the {{plan}} (invoice {{number}}).', { plan: tx(pending.planName), number: pending.invoiceNumber })}</p>
             )}
           </div>
         )}
@@ -492,12 +499,12 @@ const SubscriptionSection = ({ reload }) => {
       <Modal
         open={!!payResult}
         size="sm"
-        title={payResult ? { confirming: 'Confirming your payment', success: 'Payment successful', failed: 'Payment not completed', pending: 'Payment processing', refund: 'Payment received' }[payResult.stage] : ''}
+        title={payResult ? tx({ confirming: 'Confirming your payment', success: 'Payment successful', failed: 'Payment not completed', pending: 'Payment processing', refund: 'Payment received' }[payResult.stage]) : ''}
         onClose={() => payResult?.stage !== 'confirming' && setPayResult(null)}
         footer={payResult && payResult.stage !== 'confirming' && (
           <>
-            {payResult.stage === 'failed' && pending && <Button variant="secondary" onClick={() => { setPayResult(null); startPayment(pending) }}>Try again</Button>}
-            <Button onClick={() => setPayResult(null)}>{payResult.stage === 'success' ? 'Done' : 'Close'}</Button>
+            {payResult.stage === 'failed' && pending && <Button variant="secondary" onClick={() => { setPayResult(null); startPayment(pending) }}>{tx('Try again')}</Button>}
+            <Button onClick={() => setPayResult(null)}>{payResult.stage === 'success' ? tx('Done') : tx('Close')}</Button>
           </>
         )}
       >
@@ -517,10 +524,15 @@ const SubscriptionSection = ({ reload }) => {
             )}
             <p className="mt-4 text-sm text-gray-700">
               {payResult.stage === 'confirming'
-                ? 'Please keep this page open while we confirm your payment with Razorpay.'
+                ? tx('Please keep this page open while we confirm your payment with Razorpay.')
                 : payResult.stage === 'success'
-                  ? <>Your <b>{payResult.planName}</b> is now active{payResult.bonusMonths > 0 ? ', and your next month is free' : ''}. A receipt has been sent to your email.</>
-                  : payResult.message}
+                  ? <Rich
+                      text={payResult.bonusMonths > 0
+                        ? 'Your <b>{{plan}}</b> is now active, and your next month is free. A receipt has been sent to your email.'
+                        : 'Your <b>{{plan}}</b> is now active. A receipt has been sent to your email.'}
+                      vars={{ plan: tx(payResult.planName) }}
+                    />
+                  : msg(payResult.message)}
             </p>
           </div>
         )}
@@ -528,12 +540,12 @@ const SubscriptionSection = ({ reload }) => {
 
       <ConfirmDialog
         open={cancelling}
-        title="Cancel plan request"
-        confirmLabel="Cancel request"
+        title={tx('Cancel plan request')}
+        confirmLabel={tx('Cancel request')}
         busy={busy}
         onConfirm={cancelInvoice}
         onClose={() => setCancelling(false)}
-        message={<p>Cancel invoice <b>{pending?.invoiceNumber}</b> for the {pending?.planName}? You can choose a plan again at any time.</p>}
+        message={<p><Rich text="Cancel invoice <b>{{number}}</b> for the {{plan}}? You can choose a plan again at any time." vars={{ number: pending?.invoiceNumber, plan: tx(pending?.planName) }} /></p>}
       />
     </div>
   )

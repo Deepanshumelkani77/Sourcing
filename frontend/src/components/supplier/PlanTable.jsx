@@ -1,6 +1,6 @@
 import React from 'react'
 import { formatMoney } from '../../utils/supplierPlans'
-import { freeMonthsText } from './OfferBanner'
+import { useSupplierText } from '../../utils/useSupplierText'
 
 // Subscription plan table, laid out like the approved plan sheet: plan, price and
 // audience on the left, included benefits on the right. Shown to signed-in
@@ -16,7 +16,9 @@ const Check = () => (
   </svg>
 )
 
-const PlanTable = ({ plans = [], currentPlan, offer, renderAction, subtitle }) => (
+const PlanTable = ({ plans = [], currentPlan, offer, renderAction, subtitle }) => {
+  const { t, server } = useSupplierText()
+  return (
   <div>
     {subtitle && <p className="mb-5 text-sm text-gray-500">{subtitle}</p>}
     <div className="space-y-4">
@@ -31,30 +33,30 @@ const PlanTable = ({ plans = [], currentPlan, offer, renderAction, subtitle }) =
           >
             <div className="flex flex-col bg-[#eef3f8] px-5 py-5 md:border-r-2 md:border-[#c9a96e] sm:px-6">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-extrabold uppercase tracking-wide text-[#1d3b5c]">{p.name}</h3>
-                {current && <span className="rounded-full bg-[#1d3b5c] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Current plan</span>}
-                {!current && p.recommended && <span className="rounded-full bg-[#c9a96e] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Recommended</span>}
+                <h3 className="text-lg font-extrabold uppercase tracking-wide text-[#1d3b5c]">{server(p.name)}</h3>
+                {current && <span className="rounded-full bg-[#1d3b5c] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">{t('plans.current')}</span>}
+                {!current && p.recommended && <span className="rounded-full bg-[#c9a96e] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">{t('plans.recommended')}</span>}
               </div>
               <p className="mt-3 text-3xl font-bold text-[#24527f] sm:text-[2rem]">
                 {formatMoney(p.price, p.currency)}
-                <span className="text-xl font-semibold"> / month</span>
+                <span className="text-xl font-semibold"> {t('plans.perMonth')}</span>
               </p>
               {offer && p.price > 0 && (
                 <p className="mt-2 text-sm text-[#1d3b5c]">
-                  <span className="mr-1.5 inline-block rounded bg-[#1d3b5c] px-2 py-0.5 text-xs font-semibold text-[#e6cd9c]">+ {freeMonthsText(offer.freeMonths)}</span>
-                  Pay {formatMoney(p.price, p.currency)}, get {offer.freeMonths + 1} months
+                  <span className="mr-1.5 inline-block rounded bg-[#1d3b5c] px-2 py-0.5 text-xs font-semibold text-[#e6cd9c]">+ {t('offer.freeMonths', { count: offer.freeMonths })}</span>
+                  {t('plans.payGet', { price: formatMoney(p.price, p.currency), months: offer.freeMonths + 1 })}
                 </p>
               )}
-              <p className="mt-3 text-sm italic text-gray-500">{p.audience}</p>
+              <p className="mt-3 text-sm italic text-gray-500">{server(p.audience)}</p>
               {renderAction && <div className="mt-auto pt-5">{renderAction(p)}</div>}
             </div>
             <div className="px-5 py-5 sm:px-6">
-              <p className="text-sm font-bold text-gray-800">Included benefits</p>
+              <p className="text-sm font-bold text-gray-800">{t('plans.benefits')}</p>
               <ul className="mt-2 grid gap-1.5 text-sm text-gray-700">
                 {p.benefits.map((b) => (
                   <li key={b} className="flex gap-2">
                     <Check />
-                    <span>{b}</span>
+                    <span>{server(b)}</span>
                   </li>
                 ))}
               </ul>
@@ -64,6 +66,7 @@ const PlanTable = ({ plans = [], currentPlan, offer, renderAction, subtitle }) =
       })}
     </div>
   </div>
-)
+  )
+}
 
 export default PlanTable

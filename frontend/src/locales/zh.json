@@ -10,6 +10,7 @@
     "blog": "博客",
     "contact": "联系我们",
     "career": "职业发展",
+    "signIn": "登录",
     "login": "登录",
     "signup": "注册",
     "products": "产品",
@@ -212,6 +213,11 @@
   "process": {
     "subtitle": "工作原理",
     "title": "我们的采购流程",
+    "stepOf": "第 {{current}} 步，共 {{total}} 步",
+    "prev": "上一步",
+    "next": "下一步",
+    "play": "播放",
+    "pause": "暂停",
     "steps": {
       "requirement": {
         "title": "需求",
@@ -261,6 +267,7 @@
     "title": "从中国到您的企业",
     "subtitle": "全球采购能力，将您与世界各地的市场连接起来",
     "tagline": "一个采购合作伙伴。多个市场。",
+    "learnMore": "了解更多",
     "africa": {
       "name": "非洲",
       "description": "通过简化的物流将产品交付到非洲市场。"
@@ -284,133 +291,343 @@
   },
   "countryPages": {
     "india": {
-      "title": "从中国为印度采购 | 印中桥",
-      "breadcrumb": "为印度采购",
-      "eyebrow": "您在中国的印度采购合作伙伴",
-      "headline": "中国的工厂。印度的市场。",
-      "description": "我们寻找经过验证的制造商，在发货前检查质量，并协调交付到您家门口，使从中国采购变得简单。"
+      "region": "印度",
+      "buyers": "印度",
+      "destination": "印度",
+      "title": "从中国采购，销往印度 | IndoChinaBridge",
+      "breadcrumb": "印度采购服务",
+      "eyebrow": "服务印度买家的中国采购伙伴",
+      "headlineTop": "中国工厂，",
+      "headlineBottom": "印度市场。",
+      "why": {
+        "text": "印度买家常常遇到同样的难题：供应商是否可信、付款后质量有没有保障、单据手续繁琐、进度不透明。这些我们都会逐一解决。"
+      },
+      "verify": {
+        "text": "在您为样品花费一分钱之前，我们先从能力、产能、价格和可靠性等方面筛选制造商。"
+      },
+      "checklist": {
+        "items": [
+          {
+            "title": "进出口代码（IEC）",
+            "hint": "向印度进行商业进口，大多需要由印度外贸总局（DGFT）签发的 IEC。"
+          },
+          {
+            "title": "产品认证已确认",
+            "hint": "部分品类需要印度标准局（BIS）认证或其他审批。"
+          },
+          {
+            "title": "关税和 IGST 已计入预算",
+            "hint": "到岸成本除了货款和运费，还包括关税和综合商品及服务税（IGST）。"
+          },
+          {
+            "title": "贸易条款已确定",
+            "hint": "例如与供应商约定采用 FOB 或 CIF。"
+          },
+          {
+            "title": "数量和交货日期已明确",
+            "hint": "便于供应商准确报价和安排生产。"
+          }
+        ]
+      },
+      "ports": {
+        "label": "我们可协调交货至以下口岸",
+        "items": [
+          "那瓦舍瓦港（JNPT）",
+          "蒙德拉港",
+          "金奈港",
+          "加尔各答港",
+          "内陆集装箱场站"
+        ]
+      },
+      "faqs": {
+        "items": [
+          {
+            "q": "从中国采购需要准备什么？",
+            "a": "请告诉我们您要生产或购买的产品：品类、规格、数量、目标价格、目的地以及期望的交货日期。提交方案申请后，我们的团队会与您联系。"
+          },
+          {
+            "q": "可以只选用部分服务吗？",
+            "a": "可以。您可以单独选择供应商核实、出货前检验等服务，也可以选择全流程采购管理，由我们负责从寻找供应商到最终收货的整个过程。"
+          },
+          {
+            "q": "货物发往印度之前，你们会检验吗？",
+            "a": "会。我们在生产前检验样品，并在发货前检查成品的质量和数量，您会收到写明检验结果的书面报告。"
+          },
+          {
+            "q": "你们负责印度的清关吗？",
+            "a": "我们协调发货、运输和进口单据。印度的最终清关通常由持牌报关行（CHA）办理，我们可以配合对方准备好相应单据。请告诉我们您目前的进口方式，我们会确认具体安排。"
+          },
+          {
+            "q": "怎么确认供应商真实可靠？",
+            "a": "我们的核实工作包括能力评估、工厂审核、财务核查和质量体系审查。在您下单之前，您会收到一份包含核实结果和建议的报告。"
+          }
+        ]
+      }
     },
     "china": {
-      "title": "从中国为中国采购 | 印中桥",
-      "breadcrumb": "为中国采购",
-      "eyebrow": "您在中国的中国采购合作伙伴",
-      "headline": "中国的工厂。中国的市场。",
-      "description": "我们寻找经过验证的制造商，在发货前检查质量，并协调交付到您家门口，使从中国采购变得简单。"
+      "region": "您所在国家",
+      "buyers": "海外",
+      "destination": "您所在国家",
+      "title": "从中国采购 | IndoChinaBridge",
+      "breadcrumb": "从中国采购",
+      "eyebrow": "您在中国的采购伙伴",
+      "headlineTop": "中国工厂，",
+      "headlineBottom": "您的市场。",
+      "checklist": {
+        "eyebrow": "从中国进口",
+        "text": "快速自查每位进口商都应提前准备的基本事项，勾选您已完成的项目。"
+      },
+      "faqs": {
+        "title": "买家常见问题"
+      }
     },
     "middleEast": {
-      "title": "从中国为中东采购 | 印中桥",
-      "breadcrumb": "为中东采购",
-      "eyebrow": "您在中国的中东采购合作伙伴",
-      "headline": "中国的工厂。中东的市场。",
-      "description": "我们寻找经过验证的制造商，在发货前检查质量，并协调交付到您家门口，使从中国采购变得简单。"
+      "region": "中东",
+      "buyers": "中东",
+      "destination": "中东",
+      "title": "从中国采购，销往中东 | IndoChinaBridge",
+      "breadcrumb": "中东采购服务",
+      "eyebrow": "服务中东买家的中国采购伙伴",
+      "headlineTop": "中国工厂，",
+      "headlineBottom": "中东市场。"
     },
     "southeastAsia": {
-      "title": "从中国为东南亚采购 | 印中桥",
-      "breadcrumb": "为东南亚采购",
-      "eyebrow": "您在中国的东南亚采购合作伙伴",
-      "headline": "中国的工厂。东南亚的市场。",
-      "description": "我们寻找经过验证的制造商，在发货前检查质量，并协调交付到您家门口，使从中国采购变得简单。"
+      "region": "东南亚",
+      "buyers": "东南亚",
+      "destination": "东南亚",
+      "title": "从中国采购，销往东南亚 | IndoChinaBridge",
+      "breadcrumb": "东南亚采购服务",
+      "eyebrow": "服务东南亚买家的中国采购伙伴",
+      "headlineTop": "中国工厂，",
+      "headlineBottom": "东南亚市场。"
     },
     "europe": {
-      "title": "从中国为欧洲采购 | 印中桥",
-      "breadcrumb": "为欧洲采购",
-      "eyebrow": "您在中国的欧洲采购合作伙伴",
-      "headline": "中国的工厂。欧洲的市场。",
-      "description": "我们寻找经过验证的制造商，在发货前检查质量，并协调交付到您家门口，使从中国采购变得简单。"
+      "region": "欧洲",
+      "buyers": "欧洲",
+      "destination": "欧洲",
+      "title": "从中国采购，销往欧洲 | IndoChinaBridge",
+      "breadcrumb": "欧洲采购服务",
+      "eyebrow": "服务欧洲买家的中国采购伙伴",
+      "headlineTop": "中国工厂，",
+      "headlineBottom": "欧洲市场。"
     },
     "africa": {
-      "title": "从中国为非洲采购 | 印中桥",
-      "breadcrumb": "为非洲采购",
-      "eyebrow": "您在中国的非洲采购合作伙伴",
-      "headline": "中国的工厂。非洲的市场。",
-      "description": "我们寻找经过验证的制造商，在发货前检查质量，并协调交付到您家门口，使从中国采购变得简单。"
+      "region": "非洲",
+      "buyers": "非洲",
+      "destination": "非洲",
+      "title": "从中国采购，销往非洲 | IndoChinaBridge",
+      "breadcrumb": "非洲采购服务",
+      "eyebrow": "服务非洲买家的中国采购伙伴",
+      "headlineTop": "中国工厂，",
+      "headlineBottom": "非洲市场。"
     }
   },
   "countryPageContent": {
+    "description": "我们为您寻找经过核实的制造商，在发货前检验质量，并协调送货上门，让从中国进口变得简单。",
+    "breadcrumbLabel": "页面路径",
+    "home": "首页",
+    "consultation": "免费咨询",
+    "exploreServices": "了解服务",
+    "route": {
+      "label": "从中国到{{region}}的路线，途经工厂、检验和运输环节",
+      "china": "中国",
+      "factory": "工厂",
+      "inspection": "检验",
+      "shipping": "运输",
+      "warehouse": "您的仓库",
+      "auditDone": "工厂审核已完成",
+      "reportReady": "检验报告已出具"
+    },
+    "tickerLabel": "我们采购的品类",
     "ticker": [
       "机械设备",
-      "电子元器件",
-      "LED和电气",
-      "汽车及配件",
+      "电子产品与元器件",
+      "LED 与电气产品",
+      "汽车及零配件",
       "五金工具",
       "包装材料",
-      "纺织品和服装",
-      "家居和消费品",
-      "太阳能和能源"
+      "纺织服装",
+      "家居与消费品",
+      "太阳能与能源产品"
     ],
+    "why": {
+      "eyebrow": "为什么选择 IndoChinaBridge",
+      "title": "从工厂到您的仓库，全程有我们",
+      "text": "买家常常遇到同样的难题：供应商是否可信、付款后质量有没有保障、单据手续繁琐、进度不透明。这些我们都会逐一解决。"
+    },
+    "verify": {
+      "tag": "寻源与核实",
+      "title": "工厂经过实际核查，而不只是列在名单上",
+      "text": "在您为样品花钱之前，我们先从能力、产能、价格和可靠性等方面筛选制造商。",
+      "items": [
+        "工厂审核",
+        "能力评估",
+        "财务核查",
+        "质量体系审查"
+      ]
+    },
+    "inspect": {
+      "title": "发货前先检验",
+      "text": "样品和成品均检验，并附照片报告",
+      "items": [
+        "规格相符",
+        "数量与包装已核对",
+        "缺陷已标注，报告已出具"
+      ]
+    },
+    "servicesCount": "项采购服务，覆盖 4 个阶段",
+    "pick": {
+      "title": "单选或全选都可以",
+      "items": [
+        "核实",
+        "检验",
+        "运输"
+      ]
+    },
+    "paperwork": {
+      "title": "单据齐备，井然有序",
+      "text": "合同、规格书、商务条款以及进出口单据，都由我们为您协调。",
+      "items": [
+        "合同",
+        "规格书",
+        "商务条款",
+        "出口单据",
+        "进口单据"
+      ]
+    },
+    "delivery": {
+      "title": "全程跟进，直至交付",
+      "text": "发货、运输和最终交接",
+      "items": [
+        "发货",
+        "港口",
+        "运输中",
+        "已交付"
+      ]
+    },
+    "journey": {
+      "eyebrow": "服务流程",
+      "title": "从寻找供应商到最终交付",
+      "text": "共四个阶段，可以全部使用，也可以只选您需要的部分。",
+      "phase": "阶段 {{number}}",
+      "receive": "您将收到",
+      "allServices": "查看全部 12 项服务"
+    },
     "phases": {
       "source": {
-        "name": "采购",
-        "tagline": "寻找并验证合适的制造商",
-        "text": "您告诉我们产品、数量和目标价格。我们寻找合适的制造商，比较MOQ和价格，然后检查谁真正有能力。",
-        "services": ["供应商识别", "供应商评估与验证"],
-        "receive": "供应商名单和详细的验证报告。"
+        "name": "寻源",
+        "tagline": "找到并审查合适的制造商",
+        "text": "您告诉我们产品、数量和目标价格。我们寻找合适的制造商，比较起订量和价格，再核实谁真正具备生产能力。",
+        "services": [
+          "寻找供应商",
+          "供应商评估与核实"
+        ],
+        "receive": "一份供应商候选名单和一份详细的核实报告。"
       },
       "sample": {
         "name": "样品",
-        "tagline": "在承诺之前测试和批准",
-        "text": "不会仅凭承诺就进入批量生产。样品会根据您的规格进行检查，并发送给您附带证据供您批准。",
-        "services": ["样品检验", "买方样品批准"],
-        "receive": "带有照片的检验报告，加上批准文件。"
+        "tagline": "先测试确认，再做决定",
+        "text": "我们不会仅凭口头承诺就进入量产。样品会按照您的规格进行检验，并连同检验凭据一起发给您确认。",
+        "services": [
+          "样品检验",
+          "买家确认样品"
+        ],
+        "receive": "一份附照片的检验报告，以及样品确认文件。"
       },
       "order": {
-        "name": "订单与生产",
-        "tagline": "锁定条款并跟踪每个里程碑",
-        "text": "我们协调采购订单、合同和规格，然后在关键里程碑跟踪生产，以便您始终了解订单状态。",
-        "services": ["订单下达", "合同与文件", "生产监控"],
-        "receive": "确认的采购订单、您的文件包和定期状态报告。"
+        "name": "下单与生产",
+        "tagline": "锁定条款，跟踪每个节点",
+        "text": "我们协调采购订单、合同和规格书，并在关键节点跟进生产，让您随时了解订单进度。",
+        "services": [
+          "下单",
+          "合同与单据",
+          "生产跟踪"
+        ],
+        "receive": "已确认的采购订单、全套单据以及定期进度报告。"
       },
       "quality": {
-        "name": "质量与交付",
-        "tagline": "验证、运输和接收，充满信心",
-        "text": "成品在发货前检查质量和数量。我们协调运输和运输，然后在您处交接。",
-        "services": ["质量检验", "数量验证", "发货协调", "本地运输", "接收与交付"],
-        "receive": "质量和数量报告、发货跟踪和交付确认。"
+        "name": "质检与交付",
+        "tagline": "核验、发货、安心收货",
+        "text": "成品在发货前会检查质量和数量。我们协调陆运和国际运输，并安排在您所在地的交接。",
+        "services": [
+          "质量检验",
+          "数量核对",
+          "发货协调",
+          "本地运输",
+          "收货与交付"
+        ],
+        "receive": "质量和数量报告、发货跟踪信息以及交付确认。"
       }
     },
     "checklist": {
-      "title": "开始之前",
+      "eyebrow": "进口到{{region}}",
+      "title": "您准备好进口了吗？",
+      "text": "快速自查{{buyers}}进口商都应提前准备的基本事项，勾选您已完成的项目。",
+      "covered": "已完成",
+      "none": "请勾选您已完成的项目。",
+      "some": "开了个好头，其余的我们可以帮您。",
+      "all": "您已准备就绪，现在就可以申请方案。",
+      "proposal": "申请方案",
+      "gaps": "未完成的部分，联系我们",
       "items": [
-        { "title": "进出口商代码（IEC）", "hint": "印度的大多数商业进口都需要从DGFT获得。" },
-        { "title": "检查产品批准", "hint": "某些类别需要BIS认证或其他批准。" },
-        { "title": "预算关税和IGST", "hint": "落地成本包括关税和IGST，不仅仅是产品和运费。" },
-        { "title": "决定运输条款", "hint": "例如FOB或CIF，与供应商商定。" },
-        { "title": "已知数量和交货日期", "hint": "以便供应商可以准确报价和计划。" }
-      ]
+        {
+          "title": "进口许可已确认",
+          "hint": "请确认您的产品品类在您所在国家是否需要进口许可证。"
+        },
+        {
+          "title": "产品认证已确认",
+          "hint": "部分品类需要特定的认证或审批。"
+        },
+        {
+          "title": "关税和税费已计入预算",
+          "hint": "到岸成本除了货款和运费，还包括关税和其他税费。"
+        },
+        {
+          "title": "贸易条款已确定",
+          "hint": "例如与供应商约定采用 FOB 或 CIF。"
+        },
+        {
+          "title": "数量和交货日期已明确",
+          "hint": "便于供应商准确报价和安排生产。"
+        }
+      ],
+      "note": "以上内容仅供一般参考。进口规定、关税和认证要求因产品而异，并会不时调整。请向您的报关行或顾问确认您的货物目前适用的要求。"
     },
     "ports": {
-      "title": "主要港口",
-      "china": ["上海", "深圳", "宁波", "青岛", "广州"]
-    },
-    "faqs": {
-      "title": "常见问题",
+      "label": "我们的货物可从以下口岸发运",
       "items": [
-        {
-          "q": "开始从中国采购需要什么？",
-          "a": "告诉我们您需要制造或购买的产品：产品或类别、规格、数量、目标价格、目的地和您期望的交货日期。提交提案请求，我们的团队将回复您。"
-        },
-        {
-          "q": "我可以只使用您的部分服务吗？",
-          "a": "可以。选择个别服务，如供应商验证或发货前检验，或选择完整采购管理，让我们从供应商识别到最终接收运行流程。"
-        },
-        {
-          "q": "您在发货前检查货物吗？",
-          "a": "是的。我们在生产前检查样品，并在发货前检查成品的质量和数量，您会收到包含发现的书面报告。"
-        },
-        {
-          "q": "您处理清关吗？",
-          "a": "我们协调发货、运输和进口文件。最终清关通常由持牌报关代理（CHA）处理，我们可以与您的文件对齐。告诉我们您今天的进口方式，我们将确认设置。"
-        },
-        {
-          "q": "我怎么知道供应商是真实的？",
-          "a": "我们的验证包括能力评估、工厂审计、财务验证和质量系统审查。您会在下订单前收到包含结果和建议的报告。"
-        }
+        "上海",
+        "深圳",
+        "宁波",
+        "青岛",
+        "广州"
       ]
     },
-    "cta": {
-      "title": "准备好开始采购了吗？",
-      "subtitle": "告诉我们您的需求，我们将在中国找到合适的供应商。",
-      "button": "请求报价"
+    "faqs": {
+      "eyebrow": "常见问题",
+      "title": "{{buyers}}买家常见问题",
+      "items": [
+        {
+          "q": "从中国采购需要准备什么？",
+          "a": "请告诉我们您要生产或购买的产品：品类、规格、数量、目标价格、目的地以及期望的交货日期。提交方案申请后，我们的团队会与您联系。"
+        },
+        {
+          "q": "可以只选用部分服务吗？",
+          "a": "可以。您可以单独选择供应商核实、出货前检验等服务，也可以选择全流程采购管理，由我们负责从寻找供应商到最终收货的整个过程。"
+        },
+        {
+          "q": "货物发往{{region}}之前，你们会检验吗？",
+          "a": "会。我们在生产前检验样品，并在发货前检查成品的质量和数量，您会收到写明检验结果的书面报告。"
+        },
+        {
+          "q": "你们负责{{region}}的清关吗？",
+          "a": "我们协调发货、运输和进口单据。{{region}}的最终清关通常由持牌报关行办理，我们可以配合对方准备好相应单据。请告诉我们您目前的进口方式，我们会确认具体安排。"
+        },
+        {
+          "q": "怎么确认供应商真实可靠？",
+          "a": "我们的核实工作包括能力评估、工厂审核、财务核查和质量体系审查。在您下单之前，您会收到一份包含核实结果和建议的报告。"
+        }
+      ]
     }
   },
   "footer": {
@@ -531,6 +748,73 @@
     "chinese": "中文"
   },
   "services": {
+    "loading": "正在加载服务…",
+    "loadFailed": "无法加载服务。请检查您的网络连接后重试。",
+    "tryAgain": "重试",
+    "close": "关闭",
+    "cancel": "取消",
+    "done": "完成",
+    "clear": "清除",
+    "whatWeDo": "服务内容",
+    "whatsIncluded": "包含项目",
+    "youReceive": "您将获得",
+    "requestSubmitted": "请求已提交",
+    "requestSubmittedText": "您的采购请求已成功提交！我们的团队将尽快与您联系。",
+    "submitFailed": "提交请求失败，请重试。",
+    "removeService": "移除{{name}}",
+    "requestProposal": "索取采购方案",
+    "buildOwn": "或自行组合服务",
+    "serviceCount_other": "{{count}} 项服务",
+    "available_other": "共 {{count}} 项服务可选",
+    "selectedCount": "已选 {{number}} 项",
+    "barCount": "已选 {{number}} / {{total}} 项服务",
+    "selectAll": "选择全部服务",
+    "deselectAll": "取消全选",
+    "addPhase": "全部添加",
+    "phaseAdded": "已全部添加",
+    "complete": {
+      "title": "全程采购管理",
+      "text": "让 IndoChina Bridge 管理您的整个采购流程，从寻找供应商到最终收货。",
+      "select": "选择全程服务",
+      "selected": "已选择全程服务"
+    },
+    "pipeline": {
+      "supplier": "供应商",
+      "sample": "样品",
+      "order": "订单",
+      "production": "生产",
+      "qc": "质检",
+      "dispatch": "发货",
+      "delivery": "交付"
+    },
+    "form": {
+      "requirements": "您的需求",
+      "category": "产品/类别",
+      "categoryHint": "例如：工业设备、纺织品、电子产品",
+      "specs": "产品规格",
+      "specsHint": "请描述您的产品要求…",
+      "quantity": "数量",
+      "quantityHint": "例如：500 件",
+      "price": "目标价格",
+      "priceHint": "例如：每件 50 美元",
+      "country": "目的国家/地区",
+      "countryHint": "例如：阿联酋、印度、美国",
+      "date": "要求交货日期",
+      "contact": "联系信息",
+      "company": "公司名称",
+      "companyHint": "您的公司名称",
+      "name": "您的姓名",
+      "nameHint": "您的全名",
+      "email": "电子邮箱",
+      "phone": "WhatsApp/电话"
+    },
+    "approval": {
+      "rejectedTitle": "账户未获批准",
+      "rejectedText": "您的账户未通过审核。如果您认为有误，请联系我们的客服团队。",
+      "pendingTitle": "账户审核中",
+      "pendingText": "您的账户正在等待管理员审核。账户获批后，您即可提交采购请求和报价请求。",
+      "ok": "知道了"
+    },
     "title": "我们的服务",
     "subtitle": "从工厂到您门口的完整采购管理",
     "selectServices": "选择您需要的服务",
@@ -649,6 +933,1575 @@
         "included": ["接收协调", "交付确认", "文件交接", "完成验证", "问题解决"],
         "deliverable": "交付确认，包含完整文件和完成报告。"
       }
+    }
+  },
+  "supplierPage": {
+    "common": {
+      "register": "注册您的公司",
+      "signIn": "供应商登录",
+      "goPortal": "进入供应商中心",
+      "close": "关闭"
+    },
+    "hero": {
+      "badge": "面向制造商与供应商",
+      "title": "通过 IndoChinaBridge 向全球买家供货",
+      "text": "加入我们的认证供应商网络。向我们的采购团队介绍您的产品、产能和合作条件，我们会为您匹配有相应需求的买家。",
+      "note": "免费加入 · 约需 10 分钟 · 由我们的团队审核",
+      "imageAlt": "工厂生产线"
+    },
+    "benefits": {
+      "label": "为什么与我们合作",
+      "title": "专为希望获得优质出口订单的供应商打造",
+      "demand": {
+        "title": "优质买家需求",
+        "text": "我们为印度、中东、非洲和东南亚的进口商、分销商及项目买家采购，并将匹配的需求推荐给有能力供货的供应商。"
+      },
+      "verified": {
+        "title": "认证供应商身份",
+        "text": "我们的团队会审核您的营业执照、证书和生产能力。通过认证的资料能让买家知道，您已经过当地人员的核实。"
+      },
+      "profile": {
+        "title": "一份资料，随时更新",
+        "text": "在一处集中管理您的产品、起订量、产能、交货期和文件。我们的采购团队始终以您的最新信息为准。"
+      },
+      "plan": {
+        "title": "免费起步，按需升级",
+        "text": "免费创建资料并发布首个产品。您可随时升级，获得更多产品发布数量、品牌展示、推荐展位和数据分析。"
+      }
+    },
+    "steps": {
+      "label": "合作流程",
+      "title": "四步完成从注册到认证",
+      "account": {
+        "title": "创建账户",
+        "text": "使用企业邮箱注册，并通过一次性验证码完成验证。"
+      },
+      "profile": {
+        "title": "完善资料",
+        "text": "填写公司信息、生产能力、商务条款和产品范围。"
+      },
+      "documents": {
+        "title": "上传文件",
+        "text": "上传营业执照以及产品证书或检测报告。"
+      },
+      "verified": {
+        "title": "通过认证",
+        "text": "提交审核后，我们的采购团队会核对您的信息并与您联系。"
+      }
+    },
+    "requirements": {
+      "label": "我们的要求",
+      "title": "提前准备以下资料，加快认证速度",
+      "imageAlt": "工厂质量检验",
+      "items": [
+        "已注册的公司（制造商、贸易公司、批发商或代理商）",
+        "有效的营业执照或同等注册文件",
+        "具有出口经验，或有能力按出口标准供货",
+        "主要产品的起订量、交货期和付款条件明确",
+        "相关产品证书（CE、ISO、RoHS、BIS 等）"
+      ]
+    },
+    "plans": {
+      "label": "套餐与价格",
+      "subtitle": "选择适合您业务的套餐。价格按月计算，您可随时在供应商中心更改或取消。",
+      "choose": "选择{{plan}}",
+      "manage": "管理套餐",
+      "current": "当前套餐",
+      "recommended": "推荐",
+      "perMonth": "/ 月",
+      "benefits": "包含权益",
+      "payGet": "支付 {{price}}，享 {{months}} 个月"
+    },
+    "faq": {
+      "title": "常见问题",
+      "free": {
+        "q": "注册成为供应商是免费的吗？",
+        "a": "是的。创建账户、完善资料和通过认证均免费，免费版套餐包含一个产品发布名额。付费套餐提供更多产品发布数量、产品图片、推荐展位和数据分析。"
+      },
+      "change": {
+        "q": "我可以更改或取消套餐吗？",
+        "a": "可以，请在供应商中心的“套餐与账单”中操作。付款确认后升级立即生效，当前套餐未使用的时间会折算抵扣。降级将在当前账单周期结束时生效，您已付费的权益不受影响。"
+      },
+      "time": {
+        "q": "认证需要多长时间？",
+        "a": "提交完整资料后，我们的团队通常会在几个工作日内完成审核。我们可能会通过电话、微信或邮件与您联系以了解更多信息，或安排工厂考察或第三方检验。"
+      },
+      "privacy": {
+        "q": "谁可以看到我的信息？",
+        "a": "您的公司资料、联系人和文件仅对 IndoChinaBridge 采购团队可见。您发布的产品由我们的团队审核，通过后可能会在网站产品目录中展示，但不会显示您的公司名称或联系方式。"
+      },
+      "update": {
+        "q": "以后可以更新产品和价格吗？",
+        "a": "可以。您可随时在供应商中心添加、编辑或删除产品，并更新您的生产能力、条款和文件。"
+      },
+      "existing": {
+        "q": "我已经与 IndoChinaBridge 合作，还需要注册吗？",
+        "a": "需要。请使用您在我们团队登记的同一邮箱注册，您的账户将与现有的供应商记录关联。"
+      }
+    },
+    "cta": {
+      "title": "准备好开拓新的出口市场了吗？",
+      "text": "立即免费创建供应商账户。",
+      "open": "打开供应商中心",
+      "register": "立即注册"
+    },
+    "offer": {
+      "freeMonths_other": "免费 {{count}} 个月",
+      "faqQ": "首次购买优惠如何使用？",
+      "faqA_other": "首次付费购买基础版、专业版或企业版套餐时，同一套餐将免费延长 {{count}} 个月。每家供应商仅限一次，付款确认后自动添加。如果您在免费期结束前升级，新套餐将立即生效，剩余的免费时间随之终止。",
+      "faqEnds": "优惠截止日期为 {{date}}。",
+      "label": "优惠",
+      "closeLabel": "关闭优惠",
+      "title": "首次购买任意套餐，额外{{free}}！",
+      "text": "支付首月费用后，同一套餐下个月免费继续使用。",
+      "days_other": "{{count}} 天",
+      "hurry": "抓紧时间！优惠将于 {{date}} 结束。",
+      "noteLabel": "注意：",
+      "note": "付款确认后将自动添加免费月份。每家供应商仅限一次，适用于首个付费套餐。",
+      "signIn": "登录查看套餐",
+      "claim": "注册领取",
+      "viewPlans": "查看套餐"
+    },
+    "auth": {
+      "panelTitle": "与 IndoChinaBridge 一起拓展出口业务",
+      "panelText": "加入我们的认证制造商与贸易公司网络。",
+      "portal": "供应商中心",
+      "benefits": [
+        "接触来自印度、中东及其他地区的认证买家",
+        "收到与您产品匹配的采购需求",
+        "凭借认证供应商资料建立信任"
+      ],
+      "freeLabel": "免费加入",
+      "freeText": "无需上架费。我们的团队会先审核每家供应商，再向买家推荐。",
+      "loginTitle": "供应商登录",
+      "signupTitle": "注册成为供应商",
+      "loginText": "登录以管理您的公司资料和产品。",
+      "signupText": "只需几分钟即可创建供应商账户。",
+      "email": "企业邮箱地址",
+      "password": "密码",
+      "captcha": "输入验证码",
+      "captchaLabel": "请输入显示的验证码",
+      "captchaRefresh": "刷新验证码",
+      "showPassword": "显示密码",
+      "hidePassword": "隐藏密码",
+      "signIn": "登录",
+      "signingIn": "正在登录...",
+      "newSupplier": "新供应商？",
+      "forgot": "忘记密码？",
+      "firstName": "名",
+      "lastName": "姓",
+      "companyName": "公司名称（与注册信息一致）",
+      "businessType": "企业类型",
+      "country": "公司所在国家/地区",
+      "types": {
+        "manufacturer": "制造商",
+        "trading_company": "贸易公司",
+        "wholesaler": "批发商",
+        "agent": "代理商",
+        "other": "其他"
+      },
+      "sendOtp": "发送验证码",
+      "sending": "正在发送...",
+      "resendIn": "{{seconds}} 秒后重发",
+      "resend": "重新发送",
+      "verified": "已验证",
+      "codeSentTo": "请输入发送至以下邮箱的 6 位验证码：",
+      "digit": "第 {{n}} 位",
+      "checking": "正在验证...",
+      "verifyEmail": "验证邮箱",
+      "phone": "电话 / WhatsApp 号码",
+      "phoneSaved": "将保存为 {{number}}",
+      "phoneHint": "请选择国家区号，并输入不含区号的号码。",
+      "codes": {
+        "button": "国家区号",
+        "search": "搜索国家/地区或区号",
+        "popular": "常用",
+        "all": "所有国家/地区",
+        "none": "未找到“{{query}}”相关的国家/地区"
+      },
+      "createPassword": "设置密码",
+      "passwordRule": "至少 8 个字符，须包含字母和数字",
+      "terms": "我确认所填信息准确无误，本人有权代表该公司，并同意",
+      "privacy": "隐私政策",
+      "stop": "。",
+      "create": "创建供应商账户",
+      "creating": "正在创建账户...",
+      "already": "已经注册？",
+      "buying": "想要采购产品？",
+      "customer": "客户登录 →",
+      "forgotText": "请输入您的供应商账户邮箱，我们将向您发送密码重置链接。",
+      "forgotSent": "如果 {{email}} 已注册供应商账户，重置链接将很快送达。链接将在 30 分钟后失效。",
+      "back": "返回登录",
+      "sendReset": "发送重置链接"
+    },
+    "errors": {
+      "captcha": "请输入正确的验证码",
+      "email": "请输入有效的邮箱地址",
+      "emailFirst": "请先输入有效的邮箱地址",
+      "password": "请输入密码",
+      "signIn": "登录失败，请重试。",
+      "sendCode": "无法发送验证码",
+      "code": "请输入 6 位验证码",
+      "wrongCode": "验证码错误",
+      "name": "请输入您的姓名",
+      "company": "请输入公司名称",
+      "phone": "请输入有效的电话号码",
+      "verifyFirst": "创建账户前请先验证邮箱",
+      "terms": "请接受供应商条款以继续",
+      "create": "无法创建账户",
+      "reset": "无法发送重置链接"
+    },
+    "serverText": {
+      "Free Plan": "免费版套餐",
+      "Basic Plan": "基础版套餐",
+      "Professional Plan": "专业版套餐",
+      "Enterprise Plan": "企业版套餐",
+      "Free": "免费版",
+      "Basic": "基础版",
+      "Professional": "专业版",
+      "Enterprise": "企业版",
+      "For suppliers who want a basic presence": "适合需要基础展示的供应商",
+      "For small and growing suppliers": "适合中小型及成长中的供应商",
+      "Recommended for established suppliers": "推荐给成熟的供应商",
+      "For large manufacturers and established businesses": "适合大型制造商和成熟企业",
+      "Create a company profile": "创建公司资料",
+      "1 product listing": "1 个产品发布名额",
+      "Basic company information": "基本公司信息",
+      "Standard product display": "标准产品展示",
+      "Limited supplier dashboard access": "有限的供应商后台权限",
+      "No featured placement": "不含推荐展位",
+      "Up to 5 product listings": "最多发布 5 个产品",
+      "Company profile with logo and contact details": "含徽标和联系方式的公司资料",
+      "Product images and key specifications": "产品图片和主要规格",
+      "Standard catalogue presentation": "标准目录展示",
+      "Basic profile and product analytics": "基础资料与产品数据分析",
+      "Supplier verification badge after successful review": "审核通过后获得供应商认证标识",
+      "Email support": "邮件支持",
+      "Up to 15 product listings": "最多发布 15 个产品",
+      "Enhanced company profile and brand presentation": "增强的公司资料与品牌展示",
+      "Featured product placement opportunities": "产品推荐展位机会",
+      "Priority placement in relevant categories/search results": "在相关类别/搜索结果中优先展示",
+      "Advanced product and profile analytics": "高级产品与资料数据分析",
+      "Product brochures and promotional media": "产品手册与宣传素材",
+      "Category visibility insights, where available": "类别曝光洞察（如适用）",
+      "Priority support": "优先支持",
+      "Up to 50 product listings": "最多发布 50 个产品",
+      "Premium customized company storefront": "高级定制公司店铺页面",
+      "Higher-priority placement in relevant platform sections": "在平台相关板块中享有更高优先级展示",
+      "Enhanced brand and product promotion opportunities": "更多品牌与产品推广机会",
+      "Advanced catalogue and performance analytics": "高级目录与业绩数据分析",
+      "Bulk product upload assistance": "批量上传产品协助",
+      "Dedicated account manager": "专属客户经理",
+      "Priority onboarding and support": "优先入驻与支持",
+      "Periodic account performance review": "定期账户业绩评估",
+      "Please enter a valid email address": "请输入有效的邮箱地址",
+      "This email is already registered as a supplier. Please sign in instead.": "该邮箱已注册为供应商，请直接登录。",
+      "Please wait a moment before requesting a new code": "请稍候再重新获取验证码",
+      "We could not send the verification email. Please try again.": "无法发送验证邮件，请重试。",
+      "Please enter the 6-digit code": "请输入 6 位验证码",
+      "The code has expired. Please request a new one.": "验证码已过期，请重新获取。",
+      "Too many incorrect attempts. Please request a new code.": "错误次数过多，请重新获取验证码。",
+      "Incorrect code. Please check and try again.": "验证码错误，请检查后重试。",
+      "Please enter your first and last name": "请输入您的姓名",
+      "Please enter your company name": "请输入公司名称",
+      "Please enter a valid phone number": "请输入有效的电话号码",
+      "Please accept the supplier terms to continue": "请接受供应商条款以继续",
+      "Please verify your email address before creating your account": "创建账户前请先验证邮箱",
+      "Please enter your email and password": "请输入邮箱和密码",
+      "Invalid email or password": "邮箱或密码错误",
+      "Password must be at least 8 characters": "密码至少需要 8 个字符",
+      "Password must contain letters and numbers": "密码必须包含字母和数字",
+      "Your supplier account has been deactivated. Please contact the IndoChinaBridge sourcing team.": "您的供应商账户已停用，请联系 IndoChinaBridge 采购团队。",
+      "Your supplier profile is no longer active. Please contact the IndoChinaBridge sourcing team.": "您的供应商资料已失效，请联系 IndoChinaBridge 采购团队。",
+      "We could not send the reset email. Please try again.": "无法发送重置邮件，请重试。",
+      "Too many sign-in attempts. Please try again in a few minutes.": "登录尝试次数过多，请几分钟后重试。",
+      "Too many verification requests. Please try again later.": "验证请求过多，请稍后重试。",
+      "Too many registrations from this network. Please try again later.": "该网络注册次数过多，请稍后重试。",
+      "Too many reset requests. Please try again later.": "重置请求过多，请稍后重试。",
+      "Cannot reach the server. Check your connection.": "无法连接服务器，请检查网络连接。"
+    }
+  },
+  "legal": {
+    "lastUpdated": "最后更新：{{date}}",
+    "privacy": {
+      "title": "隐私政策",
+      "sections": [
+        {
+          "heading": "1. 引言",
+          "blocks": [
+            {
+              "p": "IndoChinaBridge（以下简称“我们”）致力于保护您的隐私。本隐私政策说明您在使用我们的网站和服务时（包括通过 Facebook 验证注册时），我们如何收集、使用、存储和保护您的个人信息。"
+            }
+          ]
+        },
+        {
+          "heading": "2. 我们收集的信息",
+          "blocks": [
+            {
+              "h3": "2.1 您提供的信息"
+            },
+            {
+              "ul": [
+                "姓名（名字、中间名、姓氏）",
+                "电子邮箱地址",
+                "电话号码",
+                "密码（已加密）",
+                "来自 Facebook 的个人资料信息（使用 Facebook 登录时）"
+              ]
+            },
+            {
+              "h3": "2.2 自动收集的信息"
+            },
+            {
+              "ul": [
+                "IP 地址",
+                "浏览器类型和版本",
+                "操作系统",
+                "来源网站",
+                "访问的页面及停留时间"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "3. Facebook 登录信息",
+          "blocks": [
+            {
+              "p": "当您选择使用 Facebook 账户注册或登录时，我们会从 Facebook 收到以下信息："
+            },
+            {
+              "ul": [
+                "您的 Facebook 用户 ID",
+                "您的姓名（名字、姓氏）",
+                "您的电子邮箱地址（如果您已设置为对应用可见）"
+              ]
+            },
+            {
+              "p": "我们使用这些信息在我们的平台上为您创建账户并验证您的身份。我们不会索取或存储您的 Facebook 密码，未经您明确许可，也不会在您的 Facebook 时间线上发布内容。"
+            }
+          ]
+        },
+        {
+          "heading": "4. 我们如何使用您的信息",
+          "blocks": [
+            {
+              "p": "我们将您的个人信息用于以下目的："
+            },
+            {
+              "ul": [
+                "创建和管理您的账户",
+                "在您登录时验证您的身份",
+                "提供服务并处理您的请求",
+                "就您的订单和咨询与您沟通",
+                "改进我们的网站和服务",
+                "向您发送营销信息（经您同意）",
+                "履行法律义务"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "5. 数据存储与安全",
+          "blocks": [
+            {
+              "p": "我们采取合理措施保护您的个人信息，防止未经授权的访问、使用或披露。我们的安全措施包括："
+            },
+            {
+              "ul": [
+                "使用 bcrypt 哈希算法加密密码",
+                "安全的 HTTPS 连接",
+                "定期进行安全审查和更新",
+                "限制对用户数据的访问"
+              ]
+            },
+            {
+              "p": "但是，任何互联网传输方式都无法做到 100% 安全。我们会尽力保护您的信息，但无法保证绝对安全。"
+            }
+          ]
+        },
+        {
+          "heading": "6. 与第三方共享",
+          "blocks": [
+            {
+              "p": "我们不会向第三方出售、交易或出租您的个人信息。我们仅在以下情况下可能共享您的信息："
+            },
+            {
+              "ul": [
+                "与协助我们运营网站的服务提供商共享（例如托管服务、电子邮件服务）",
+                "法律要求时，或为保护我们的权利时",
+                "涉及业务转让或合并时",
+                "经您明确同意时"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "7. Cookie 与跟踪技术",
+          "blocks": [
+            {
+              "p": "我们使用 Cookie 和类似技术来："
+            },
+            {
+              "ul": [
+                "验证您的身份并保持您的登录状态",
+                "记住您的偏好设置",
+                "分析网站流量和使用情况",
+                "提供个性化内容"
+              ]
+            },
+            {
+              "p": "您可以通过浏览器设置管理 Cookie，但禁用 Cookie 可能会影响您使用我们网站的某些功能。"
+            }
+          ]
+        },
+        {
+          "heading": "8. 您的权利与选择",
+          "blocks": [
+            {
+              "p": "对于您的个人信息，您享有以下权利："
+            },
+            {
+              "ul": [
+                "<strong>访问：</strong>索取我们持有的您的个人信息副本",
+                "<strong>更正：</strong>要求更正不准确或不完整的信息",
+                "<strong>删除：</strong>要求删除您的个人信息（见下文相关章节）",
+                "<strong>退订：</strong>选择不再接收营销信息",
+                "<strong>数据可携带：</strong>要求将您的数据转移至其他服务"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "9. 数据删除",
+          "blocks": [
+            {
+              "p": "您可以通过以下方式申请删除您的账户和个人信息："
+            },
+            {
+              "ol": [
+                "登录您的账户并使用账户删除功能（如有提供），或",
+                "通过第 11 节中提供的电子邮箱地址直接联系我们"
+              ]
+            },
+            {
+              "p": "收到删除申请后，我们将："
+            },
+            {
+              "ul": [
+                "核实您的身份",
+                "从我们正在使用的数据库中删除您的账户和个人信息",
+                "根据法律要求或出于正当业务目的保留部分信息"
+              ]
+            },
+            {
+              "p": "请注意，如果您是通过 Facebook 注册的，您可能还需要在 Facebook 账户设置中撤销我们应用的访问权限。"
+            }
+          ]
+        },
+        {
+          "heading": "10. 儿童隐私",
+          "blocks": [
+            {
+              "p": "我们的服务不面向 13 岁以下的儿童。我们不会在知情的情况下收集 13 岁以下儿童的个人信息。如果我们发现已收集此类信息，将采取措施予以删除。"
+            }
+          ]
+        },
+        {
+          "heading": "11. 国际数据传输",
+          "blocks": [
+            {
+              "p": "您的信息可能会被传输到您居住国以外的国家并在当地处理。使用我们的服务即表示您同意按照本隐私政策进行此类传输。"
+            }
+          ]
+        },
+        {
+          "heading": "12. 本隐私政策的变更",
+          "blocks": [
+            {
+              "p": "我们可能会不时更新本隐私政策。如有重大变更，我们将在网站上发布新政策并更新“最后更新”日期，以此通知您。变更后您继续使用我们的服务，即表示您接受更新后的政策。"
+            }
+          ]
+        },
+        {
+          "heading": "13. 联系我们",
+          "blocks": [
+            {
+              "p": "如果您对本隐私政策或您的个人信息有任何疑问、顾虑或请求，请联系我们："
+            },
+            {
+              "box": [
+                "<strong>电子邮箱：</strong>privacy@indochinabridge.com",
+                "<strong>网站：</strong>https://indochinabridge.com"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "deletion": {
+      "title": "数据删除说明",
+      "sections": [
+        {
+          "heading": "如何申请删除账户",
+          "blocks": [
+            {
+              "p": "如果您希望删除您的 IndoChinaBridge 账户及所有相关个人数据，请按以下步骤操作："
+            },
+            {
+              "ol": [
+                "<strong>发送电子邮件申请</strong>至 <a>info@indochinabridge.com</a>，邮件主题请写“Account Deletion Request”（账户删除申请）",
+                {
+                  "text": "<strong>请在邮件中注明以下信息</strong>：",
+                  "ul": [
+                    "您的全名",
+                    "您注册时使用的电子邮箱地址",
+                    "您的电话号码（如曾提供）",
+                    "确认您希望永久删除账户"
+                  ]
+                },
+                "<strong>身份核实：</strong>为确保您的账户安全，我们会在处理删除申请之前核实您的身份",
+                "<strong>处理时间：</strong>核实后，您的账户及相关数据将在您提出申请后的 30 天内被永久删除"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "哪些数据将被删除",
+          "blocks": [
+            {
+              "p": "删除成功后，以下数据将从我们的系统中永久移除："
+            },
+            {
+              "ul": [
+                "账户信息（姓名、电子邮箱、电话）",
+                "个人资料和偏好设置",
+                "订单历史及相关信息",
+                "身份验证凭据",
+                "与您的账户相关的任何其他个人数据"
+              ]
+            },
+            {
+              "p": "<strong>注意：</strong>如果您是通过 Facebook 注册的，您可能还需要在 Facebook 账户设置中撤销我们应用的访问权限，才能将您的 Facebook 账户与我们的服务完全断开。"
+            }
+          ]
+        },
+        {
+          "heading": "数据保留",
+          "blocks": [
+            {
+              "p": "即使账户已删除，我们仍可能出于以下目的保留部分数据："
+            },
+            {
+              "ul": [
+                "<strong>法律要求：</strong>适用法律法规要求保留的数据",
+                "<strong>防范欺诈：</strong>为防范欺诈和确保平台安全所必需的有限数据",
+                "<strong>业务记录：</strong>用于业务分析和报告的匿名或汇总数据"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "Facebook 登录用户",
+          "blocks": [
+            {
+              "p": "如果您是通过 Facebook 验证创建账户的，请注意："
+            },
+            {
+              "ul": [
+                "删除您的 IndoChinaBridge 账户不会影响您的 Facebook 账户",
+                "如需撤销 IndoChinaBridge 对您 Facebook 数据的访问权限，请前往 Facebook 的“设置 > 应用和网站 > IndoChinaBridge > 移除”",
+                "此操作会断开您的 Facebook 账户与我们服务的连接，但不会删除您的 IndoChinaBridge 账户",
+                "如需删除您的 IndoChinaBridge 账户，您仍须按照上述删除说明操作"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "此操作不可撤销",
+          "blocks": [
+            {
+              "warning": "<strong>重要提示：</strong>账户删除是永久且不可撤销的。账户一旦删除，您将无法恢复数据或重新启用账户。如果您有进行中的订单或待处理的交易，请确保在申请删除之前已全部完成。"
+            }
+          ]
+        },
+        {
+          "heading": "联系方式",
+          "blocks": [
+            {
+              "p": "如果您对数据删除流程有任何疑问或需要帮助，请联系我们："
+            },
+            {
+              "box": [
+                "<strong>电子邮箱：</strong><a>info@indochinabridge.com</a>",
+                "<strong>网站：</strong><a>https://indochinabridge.com</a>"
+              ]
+            }
+          ]
+        },
+        {
+          "heading": "其他方式：自助删除",
+          "blocks": [
+            {
+              "p": "如果您希望不联系我们而直接删除账户："
+            },
+            {
+              "ol": [
+                "登录您的 IndoChinaBridge 账户",
+                "进入您的控制面板",
+                "前往账户设置",
+                "点击“删除账户”",
+                "输入密码确认您的决定",
+                "您的账户将被安排删除"
+              ]
+            },
+            {
+              "p": "如果您无法访问账户或不想使用自助方式，请使用上述电子邮件方式。"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "supplierPortal": {
+    "text": {
+      "Verified details can only be changed by our team": "已认证的信息只能由我们的团队修改",
+      "Locked": "已锁定",
+      "Type and press Enter": "输入后按回车键",
+      "Remove {{name}}": "删除{{name}}",
+      "Close": "关闭",
+      "Confirm": "确认",
+      "Cancel": "取消",
+      "Try again": "重试",
+      "You have unsaved changes": "您有未保存的更改",
+      "Discard": "放弃更改",
+      "Save changes": "保存更改",
+      "Included from the {{plan}} plan": "{{plan}}及以上套餐包含",
+      "Upgrade to {{plan}}": "升级到{{plan}}",
+      "View plans": "查看套餐",
+      "Your details": "您的信息",
+      "The person who manages this supplier account.": "负责管理此供应商账户的人员。",
+      "First name": "名",
+      "Last name": "姓",
+      "Job title": "职位",
+      "e.g. Export Manager": "例如：出口经理",
+      "Phone": "电话",
+      "Sign-in email": "登录邮箱",
+      "Contact our team to change the email linked to this account.": "如需更改此账户关联的邮箱，请联系我们的团队。",
+      "Member since {{date}}": "注册于 {{date}}",
+      "Last sign-in {{date}}": "上次登录：{{date}}",
+      "Email verified": "邮箱已验证",
+      "Change password": "修改密码",
+      "Changing your password signs you out on other devices.": "修改密码后，其他设备将自动退出登录。",
+      "Current password": "当前密码",
+      "New password": "新密码",
+      "Confirm new password": "确认新密码",
+      "Update password": "更新密码",
+      "Could not load your analytics": "无法加载数据分析",
+      "Profile and product analytics": "资料与产品数据分析",
+      "See how complete and competitive your catalogue is, and track sourcing activity from our team.": "了解您的产品目录是否完整、是否有竞争力，并跟踪我们团队的采购动态。",
+      "Profile and catalogue": "资料与产品目录",
+      "Updated {{date}}": "更新于 {{date}}",
+      "Refresh": "刷新",
+      "Profile completion": "资料完整度",
+      "Last updated {{date}}": "最近更新：{{date}}",
+      "Products listed": "已发布产品",
+      "+{{n}} added by our team": "另有 {{n}} 个由我们的团队添加",
+      "{{n}} categories": "{{n}} 个类别",
+      "Catalogue quality": "目录质量",
+      "Average detail per product": "产品信息的平均完整度",
+      "Documents approved": "已通过的文件",
+      "{{n}} awaiting review": "{{n}} 份待审核",
+      "{{n}} expiring within 30 days": "{{n}} 份将在 30 天内到期",
+      "All reviewed": "全部已审核",
+      "Product details coverage": "产品信息覆盖情况",
+      "Profile sections": "资料各部分",
+      "With images": "有图片",
+      "With specifications": "有规格参数",
+      "With indicative price": "有参考价格",
+      "Advanced analytics and category insights": "高级数据分析与类别洞察",
+      "Per-product quality scores, category mix, sourcing activity and how visible you are in each category.": "查看每个产品的质量评分、类别分布、采购动态，以及您在各类别中的曝光情况。",
+      "Sourcing activity": "采购动态",
+      "Quotations and samples handled with our team, last 6 months": "近 6 个月与我们团队往来的报价和样品",
+      "Quotations": "报价",
+      "{{a}} shortlisted · {{b}} accepted": "{{a}} 个入围 · {{b}} 个已接受",
+      "Samples": "样品",
+      "{{n}} approved": "{{n}} 个已通过",
+      "Quotations per month": "每月报价数量",
+      "Category mix": "类别分布",
+      "Products per category": "各类别的产品数量",
+      "Add categories to your products to see the mix.": "为产品添加类别后即可查看分布。",
+      "Category visibility insights": "类别曝光洞察",
+      "Other active suppliers in your categories, and how many are ranked above you by plan": "您所在类别中的其他活跃供应商，以及因套餐等级排在您前面的数量",
+      "Add product categories in Capabilities to see insights.": "请在“能力与条款”中添加产品类别以查看洞察。",
+      "Category": "类别",
+      "Your products": "您的产品",
+      "Other suppliers": "其他供应商",
+      "Verified": "已认证",
+      "Ranked above you": "排在您前面",
+      "Competition": "竞争程度",
+      "Low": "低",
+      "Medium": "中",
+      "High": "高",
+      "Product quality": "产品信息质量",
+      "Complete product details get matched with more buyer requests": "产品信息越完整，匹配到的买家需求越多",
+      "No products yet.": "暂无产品。",
+      "★ Featured": "★ 推荐",
+      "Missing: {{items}}": "缺少：{{items}}",
+      "All key details provided": "关键信息已全部填写",
+      "Performance": "业绩表现",
+      "Your track record on orders and samples with IndoChinaBridge": "您与 IndoChinaBridge 合作的订单和样品记录",
+      "Orders": "订单",
+      "{{n}} in progress": "{{n}} 个进行中",
+      "On-time delivery": "准时交付率",
+      "{{n}} delivered": "{{n}} 个已交付",
+      "Quotation win rate": "报价成功率",
+      "Accepted, last 6 months": "近 6 个月被接受的报价",
+      "Sample approval": "样品通过率",
+      "Last 6 months": "近 6 个月",
+      "Performance analytics": "业绩数据分析",
+      "On-time delivery, quotation win rate and sample approval.": "准时交付率、报价成功率和样品通过率。",
+      "Replace": "更换",
+      "Upload": "上传",
+      "Remove": "删除",
+      "Upload {{name}}": "上传{{name}}",
+      "Verified supplier": "认证供应商",
+      "Supplier": "供应商",
+      "Categories:": "类别：",
+      "Company logo": "公司徽标",
+      "Shown on your company profile and next to your products.": "显示在您的公司资料页和产品旁边。",
+      "Logo": "徽标",
+      "Square image, at least 256 × 256 px · JPG, PNG or WEBP · up to 5 MB": "方形图片，至少 256 × 256 像素 · JPG、PNG 或 WEBP · 不超过 5 MB",
+      "Add your company logo": "添加公司徽标",
+      "Build trust with buyers by showing your brand.": "展示您的品牌，赢得买家信任。",
+      "Brand presentation": "品牌展示",
+      "An enhanced company profile with your banner, tagline and story.": "包含横幅、标语和公司故事的增强版公司资料。",
+      "Cover banner": "封面横幅",
+      "Banner": "横幅",
+      "Wide image, 1600 × 530 px recommended · up to 5 MB": "宽幅图片，建议 1600 × 530 像素 · 不超过 5 MB",
+      "Tagline": "标语",
+      "e.g. Precision filling machines, exported to 40+ countries": "例如：精密灌装设备，出口 40 多个国家",
+      "Company story": "公司故事",
+      "What you make, who you serve and what makes you different": "您生产什么、服务哪些客户、有何独特优势",
+      "Founded in 2008, we design and manufacture...": "我们成立于 2008 年，专业设计和制造……",
+      "Stand out with an enhanced company profile": "用增强版公司资料脱颖而出",
+      "Add a cover banner, tagline and company story to present your brand to buyers.": "添加封面横幅、标语和公司故事，向买家展示您的品牌。",
+      "Promotional media": "宣传素材",
+      "Brochures and a company or product video.": "产品手册以及公司或产品视频。",
+      "Video link": "视频链接",
+      "YouTube, Vimeo or another public link": "YouTube、Vimeo 或其他公开链接",
+      "Upload product brochures as <b>Product catalogue</b> documents (up to {{n}}).": "请将产品手册以<b>产品目录</b>类型上传（最多 {{n}} 份）。",
+      "Upload brochure": "上传手册",
+      "Brochures and promotional video": "产品手册与宣传视频",
+      "Share product brochures and a company video with buyers.": "与买家分享产品手册和公司视频。",
+      "Storefront customization": "店铺页面定制",
+      "A premium storefront in your brand colours with key selling points.": "采用您的品牌颜色并突出核心卖点的高级店铺页面。",
+      "Brand colour": "品牌颜色",
+      "Use colour {{colour}}": "使用颜色 {{colour}}",
+      "Custom": "自定义",
+      "Reset": "重置",
+      "Key highlights": "核心亮点",
+      "Up to {{n}}, e.g. \"ISO 9001 certified\", \"20+ years exporting\"": "最多 {{n}} 个，例如“通过 ISO 9001 认证”“20 多年出口经验”",
+      "Type a highlight and press Enter": "输入亮点后按回车键",
+      "Premium customized storefront": "高级定制店铺页面",
+      "Brand colours and highlighted selling points on your storefront.": "在店铺页面使用品牌颜色并突出卖点。",
+      "Storefront preview": "店铺页面预览",
+      "How your company is presented to buyers on IndoChinaBridge.": "您的公司在 IndoChinaBridge 上向买家展示的效果。",
+      "Registration details": "注册信息",
+      "As shown on your business licence. Used by our team to verify your company.": "请与营业执照保持一致，供我们的团队核实您的公司。",
+      "Registered name (English)": "注册名称（英文）",
+      "Registered name (Chinese)": "注册名称（中文）",
+      "Unified Social Credit Code": "统一社会信用代码",
+      "18-character code on Chinese business licences (统一社会信用代码)": "中国营业执照上的 18 位代码",
+      "Company registration number": "公司注册号",
+      "For companies registered outside mainland China": "适用于在中国大陆以外注册的公司",
+      "Registered capital": "注册资本",
+      "e.g. CNY 5,000,000": "例如：500 万元人民币",
+      "Year established": "成立年份",
+      "Registration details are locked after verification. Contact us if they change.": "通过认证后，注册信息将被锁定。如有变更，请联系我们。",
+      "Company scale": "公司规模",
+      "Helps buyers understand the size and setup of your operation.": "帮助买家了解您的经营规模和配置。",
+      "Facility type": "场地类型",
+      "Select": "请选择",
+      "Number of employees": "员工人数",
+      "Years of export experience": "出口经验年限",
+      "Export markets & certifications": "出口市场与认证",
+      "Markets you export to": "您的出口市场",
+      "Add a country or region": "添加国家或地区",
+      "Company certifications": "公司认证",
+      "Upload the certificates themselves in Documents.": "请在“文件”中上传证书原件。",
+      "e.g. ISO 9001": "例如：ISO 9001",
+      "What you make": "您的产品范围",
+      "Product categories and main products are used to match you with sourcing requests.": "我们会根据产品类别和主要产品为您匹配采购需求。",
+      "Product categories": "产品类别",
+      "e.g. Packaging Machinery": "例如：包装机械",
+      "Main products": "主要产品",
+      "Press Enter after each product": "每输入一个产品后按回车键",
+      "e.g. Automatic filling machine": "例如：自动灌装机",
+      "Key specifications & materials": "主要规格与材料",
+      "Models, sizes, materials, power ratings, standards you build to...": "型号、尺寸、材料、功率、执行标准……",
+      "Production capacity": "生产能力",
+      "Monthly capacity": "月产能",
+      "e.g. 50 machines / month or 20,000 pcs / month": "例如：每月 50 台或每月 20,000 件",
+      "Minimum order quantity (MOQ)": "最小起订量（MOQ）",
+      "General MOQ; product-specific MOQs go in the catalogue": "通用起订量；各产品的起订量请在产品目录中填写",
+      "e.g. 1 set, or 500 pcs per model": "例如：1 套，或每个型号 500 件",
+      "Build to the buyer's design": "按买家的设计生产",
+      "Your design, buyer's brand": "您的设计，买家的品牌",
+      "Private label": "贴牌",
+      "Custom logo and packaging": "定制徽标和包装",
+      "Customization notes": "定制说明",
+      "Voltage, colours, packaging, branding options...": "电压、颜色、包装、品牌等可选项……",
+      "Target markets": "目标市场",
+      "Where would you like to sell?": "您希望销往哪里？",
+      "Commercial terms": "商务条款",
+      "Indicative terms. Every order is confirmed by quotation.": "仅供参考，每笔订单以报价单为准。",
+      "Quoting currency": "报价币种",
+      "Typical lead time (days)": "常规交货期（天）",
+      "From deposit to ready for shipment": "从收到定金到可以发货",
+      "Quotation validity (days)": "报价有效期（天）",
+      "Payment terms": "付款条件",
+      "e.g. 30% deposit, 70% before shipment": "例如：30% 定金，70% 发货前付清",
+      "Incoterms you can offer": "可提供的贸易术语",
+      "Ports of loading": "装运港",
+      "e.g. Ningbo": "例如：宁波",
+      "Pricing notes": "价格说明",
+      "Volume discounts, price validity, what's included...": "批量折扣、价格有效期、价格包含的内容……",
+      "Packing & shipping notes": "包装与运输说明",
+      "Export packing, container loading, sea / air options...": "出口包装、装柜数量、海运/空运方式……",
+      "Select province": "选择省份",
+      "State / province": "州/省",
+      "Company information": "公司信息",
+      "Your legal company name and main business location.": "您的公司法定名称和主要经营地点。",
+      "Company name (English)": "公司名称（英文）",
+      "Company name (Chinese)": "公司名称（中文）",
+      "As shown on your business licence, if applicable": "请与营业执照保持一致（如适用）",
+      "Business type": "企业类型",
+      "Country": "国家/地区",
+      "Province / state": "省/州",
+      "City": "城市",
+      "Website": "网站",
+      "Company website or online store": "公司网站或网店",
+      "Company address": "公司地址",
+      "Street, district, building": "街道、区、楼栋",
+      "Your company is verified, so locked details can only be changed by our team. Contact us if they need updating.": "您的公司已通过认证，锁定的信息只能由我们的团队修改。如需更新，请联系我们。",
+      "Contact people": "联系人",
+      "Who our sourcing team should talk to. The primary contact receives all requests.": "我们的采购团队应联系的人员。主要联系人会收到所有需求。",
+      "Add contact": "添加联系人",
+      "No contacts yet. Add at least one.": "暂无联系人，请至少添加一位。",
+      "Contact {{n}}": "联系人 {{n}}",
+      "Primary": "主要",
+      "Make primary": "设为主要联系人",
+      "contact": "联系人",
+      "Full name": "姓名",
+      "e.g. Sales Manager": "例如：销售经理",
+      "Email": "邮箱",
+      "WeChat ID": "微信号",
+      "Factory & other locations": "工厂及其他地点",
+      "Add your factory, warehouse or showroom if they differ from the company address.": "如工厂、仓库或展厅与公司地址不同，请在此添加。",
+      "Add location": "添加地点",
+      "No additional locations added.": "尚未添加其他地点。",
+      "Location": "地点",
+      "Remove location": "删除地点",
+      "Type": "类型",
+      "Label": "名称",
+      "e.g. Plant 2": "例如：二号工厂",
+      "Address": "地址",
+      "Postal code": "邮政编码",
+      "Upload a document": "上传文件",
+      "Files are stored privately and only shared with the IndoChinaBridge sourcing team.": "文件将以私密方式存储，仅供 IndoChinaBridge 采购团队查看。",
+      "Start with your business licence. It is the first thing we check during verification.": "请先上传营业执照，这是我们认证时首先核对的文件。",
+      "Choose a different file": "选择其他文件",
+      "Drag a file here, or": "将文件拖到此处，或",
+      "browse": "点击选择文件",
+      "PDF, JPG, PNG, Word or Excel · up to 10 MB": "PDF、JPG、PNG、Word 或 Excel · 不超过 10 MB",
+      "Choose document file": "选择文件",
+      "Document type": "文件类型",
+      "Product catalogue / brochure": "产品目录/手册",
+      "Product catalogue / brochure (Professional plan)": "产品目录/手册（专业版套餐）",
+      "Title": "标题",
+      "e.g. Business licence 2026": "例如：2026 年营业执照",
+      "Document / certificate number": "文件/证书编号",
+      "Issue date": "签发日期",
+      "Expiry date": "到期日期",
+      "Leave empty if it does not expire": "长期有效请留空",
+      "Upload document": "上传文件",
+      "Your documents": "您的文件",
+      "Documents awaiting review can be withdrawn. Contact us to replace a reviewed document.": "待审核的文件可以撤回。如需更换已审核的文件，请联系我们。",
+      "No documents yet": "暂无文件",
+      "Upload your business licence, certificates and test reports to speed up verification.": "上传营业执照、证书和检测报告，可加快认证速度。",
+      "Expired": "已过期",
+      "Document": "文件",
+      "No. {{number}}": "编号 {{number}}",
+      "Expires {{date}}": "{{date}} 到期",
+      "Uploaded {{date}}": "{{date}} 上传",
+      "View": "查看",
+      "Download {{name}}": "下载{{name}}",
+      "Remove document": "删除文件",
+      "Withdraw <b>{{name}}</b>? It has not been reviewed yet and will be deleted permanently.": "确定撤回<b>{{name}}</b>吗？该文件尚未审核，撤回后将被永久删除。",
+      "Verification status": "认证状态",
+      "Resubmit for review": "重新提交审核",
+      "Submit for verification": "提交认证",
+      "Complete {{sections}} to submit.": "请先完善{{sections}}，然后再提交。",
+      "Complete your profile": "完善您的资料",
+      "Buyers and our sourcing team rely on complete, accurate information.": "买家和我们的采购团队需要完整、准确的信息。",
+      "Your profile is complete. Keep it up to date as your products and capacity change.": "您的资料已完整。产品和产能有变化时，请及时更新。",
+      "Sections marked Required must be complete before you can submit for verification. The rest help us match you with more buyers.": "标有“必填”的部分须全部完成后才能提交认证，其余部分可帮助我们为您匹配更多买家。",
+      "Required": "必填",
+      "{{done}} of {{total}} complete": "已完成 {{done}}/{{total}} 项",
+      "Complete": "去完善",
+      "At a glance": "概况",
+      "Documents": "文件",
+      "Your plan": "您的套餐",
+      "/ month": "/ 月",
+      "{{n}} product listing. Upgrade for more listings, product images, your logo and analytics.": "{{n}} 个产品发布名额。升级可获得更多名额、产品图片、公司徽标和数据分析。",
+      "Active until {{date}}. Up to {{n}} product listings.": "有效期至 {{date}}，最多发布 {{n}} 个产品。",
+      "Your company is verified. Upgrade to Basic or above to show the verification badge to buyers.": "您的公司已通过认证。升级到基础版或更高套餐，即可向买家展示认证标识。",
+      "Manage plan": "管理套餐",
+      "Upgrade or manage plan": "升级或管理套餐",
+      "Need help?": "需要帮助？",
+      "Our supplier team can help you complete your profile or answer questions about verification.": "我们的供应商团队可以协助您完善资料，或解答有关认证的问题。",
+      "Submit": "提交",
+      "Our sourcing team will review your company details, products and documents. We may contact you for more information or to arrange a factory visit.": "我们的采购团队将审核您的公司信息、产品和文件，并可能与您联系以了解更多信息或安排工厂考察。",
+      "You can keep updating your products and documents while the review is in progress.": "审核期间，您仍可继续更新产品和文件。",
+      "Remove image": "删除图片",
+      "Add": "添加",
+      "{{n}} of {{max}} images · JPG, PNG or WEBP · up to 5 MB each": "已上传 {{n}}/{{max}} 张 · JPG、PNG 或 WEBP · 每张不超过 5 MB",
+      "Add product image": "添加产品图片",
+      "e.g. Power": "例如：功率",
+      "e.g. 2 kW": "例如：2 kW",
+      "Specification name": "规格名称",
+      "Specification value": "规格值",
+      "Remove specification": "删除规格",
+      "Add specification": "添加规格",
+      "Edit product": "编辑产品",
+      "Add product": "添加产品",
+      "Complete listings are verified faster and match more buyer requests.": "信息完整的产品审核更快，也能匹配更多买家需求。",
+      "Save product": "保存产品",
+      "Our team asked for changes": "我们的团队要求修改",
+      "Saving your changes sends the product back for review.": "保存更改后，产品将重新提交审核。",
+      "Changing listing details (name, categories, descriptions, features, specifications, MOQ, customization, BIS or images) sends this product back for review.": "修改发布信息（名称、类别、描述、特点、规格、起订量、定制、BIS 或图片）后，该产品将重新提交审核。",
+      " Your website listing stays online meanwhile.": "在此期间，网站上的产品页面会继续显示。",
+      "Product form sections": "产品表单分区",
+      "Missing required fields": "有必填项未填写",
+      "Product name": "产品名称",
+      "e.g. Automatic liquid filling machine": "例如：全自动液体灌装机",
+      "Choose from the list or type your own": "从列表中选择或自行输入",
+      "Sub category": "子类别",
+      "The product type within the category": "该类别下的产品类型",
+      "e.g. Filling Machines": "例如：灌装机",
+      "Model number": "型号",
+      "e.g. GF-4H": "例如：GF-4H",
+      "Brand": "品牌",
+      "Your brand, or OEM": "您的品牌，或填写 OEM",
+      "Short description": "简短描述",
+      "{{n}}/500 · one or two sentences about what it is and who it is for": "{{n}}/500 · 用一两句话说明产品是什么、适合谁使用",
+      "Detailed description": "详细描述",
+      "Materials, how it works, quality standards, what makes it better": "材料、工作原理、质量标准、产品优势",
+      "MOQ": "起订量",
+      "Minimum order quantity": "最小起订量",
+      "MOQ unit": "起订量单位",
+      "How much you can produce per month": "您每月可生产的数量",
+      "e.g. 30 sets / month": "例如：每月 30 套",
+      "Lead time (days)": "交货期（天）",
+      "From order confirmation to ready for shipment": "从确认订单到可以发货",
+      "Currency": "币种",
+      "Indicative unit price": "参考单价",
+      "Optional": "选填",
+      "Price terms (Incoterm)": "价格条款（贸易术语）",
+      "Not specified": "未指定",
+      "Port of loading": "装运港",
+      "e.g. Ningbo, Shenzhen": "例如：宁波、深圳",
+      "HS code": "HS 编码",
+      "Customs tariff code, if known": "海关税则编码（如知道）",
+      "Warranty": "质保",
+      "e.g. 12 months, spare parts included": "例如：12 个月，含备件",
+      "Samples available": "可提供样品",
+      "Buyers can order a sample before bulk production": "买家可在批量生产前订购样品",
+      "Sample cost ({{currency}})": "样品费用（{{currency}}）",
+      "Leave empty if samples are free": "样品免费请留空",
+      "Packaging details": "包装详情",
+      "e.g. Wooden case, 1 set per case, 180 × 90 × 160 cm": "例如：木箱，每箱 1 套，180 × 90 × 160 厘米",
+      "Feature this product": "设为推荐产品",
+      "You've used all {{n}} featured slots. Unfeature another product first.": "您的 {{n}} 个推荐名额已用完，请先取消其他产品的推荐。",
+      "Featured products get priority placement ({{n}} slots on your plan).": "推荐产品可获得优先展示（您的套餐含 {{n}} 个名额）。",
+      "Notes for our sourcing team": "给采购团队的备注",
+      "Anything else we should know (not shown on the website)": "其他需要我们了解的信息（不会显示在网站上）",
+      "Key features": "产品特点",
+      "Short selling points, one per line": "简短的卖点，每行一条",
+      "e.g. 4 filling heads, ±0.5% accuracy": "例如：4 个灌装头，精度 ±0.5%",
+      "Add feature": "添加特点",
+      "Technical specifications": "技术规格",
+      "Product specifications": "产品规格",
+      "Add a full specification table to your products.": "为您的产品添加完整的规格表。",
+      "Applications": "应用领域",
+      "Industries or uses": "适用行业或用途",
+      "e.g. Edible oil bottling": "例如：食用油灌装",
+      "Add application": "添加应用",
+      "Package contents": "包装内容",
+      "What the buyer receives": "买家将收到的物品",
+      "e.g. Main machine, spare parts kit": "例如：主机、备件包",
+      "Add item": "添加物品",
+      "Customization available (OEM / ODM)": "可定制（OEM / ODM）",
+      "Size, voltage, logo, colour, packaging": "尺寸、电压、徽标、颜色、包装",
+      "Customization details": "定制详情",
+      "e.g. Logo printing, custom voltage (110/220/380 V), colour on request": "例如：徽标印刷、定制电压（110/220/380 V）、颜色可按要求",
+      "Country of origin": "原产国",
+      "e.g. China": "例如：China",
+      "BIS certification (India)": "BIS 认证（印度）",
+      "Many products sold in India need a Bureau of Indian Standards licence. Tell us if yours is covered.": "许多在印度销售的产品需要印度标准局（BIS）许可。请告诉我们您的产品是否适用。",
+      "BIS certification": "BIS 认证",
+      "Indian Standard (IS) number": "印度标准（IS）编号",
+      "e.g. IS 13252 (Part 1):2010": "例如：IS 13252 (Part 1):2010",
+      "BIS licence number": "BIS 许可证编号",
+      "If you already hold one": "如您已持有",
+      "BIS note": "BIS 备注",
+      "Product images": "产品图片",
+      "Show buyers what you make.": "向买家展示您的产品。",
+      "Clear photos of the actual product on a plain background are verified fastest. The first image is the cover.": "纯色背景下清晰的实物照片审核最快。第一张图片将作为封面。",
+      "Add the product first. The images step opens right after, so you can upload up to {{n}} photos.": "请先添加产品，随后会自动进入图片步骤，您最多可上传 {{n}} 张照片。",
+      "Optional. 填写中文信息，网站中文版将使用这些内容。": "选填。填写中文信息，网站中文版将使用这些内容。",
+      "产品名称 Product name": "产品名称",
+      "类别 Category": "类别",
+      "子类别 Sub category": "子类别",
+      "简短描述 Short description": "简短描述",
+      "详细描述 Description": "详细描述",
+      "产品特点 Key features": "产品特点",
+      "添加 Add feature": "添加特点",
+      "技术规格 Specifications": "技术规格",
+      "例如 2 kW": "例如：2 kW",
+      "应用 Applications": "应用领域",
+      "添加 Add": "添加",
+      "包装内容 Package contents": "包装内容",
+      "定制说明 Customization details": "定制说明",
+      "Bulk product upload": "批量上传产品",
+      "Add up to 50 products at once from a CSV file · {{n}} listing{{s}} left on your plan": "通过 CSV 文件一次最多添加 50 个产品 · 您的套餐还剩 {{n}} 个发布名额",
+      "Import {{n}} products": "导入 {{n}} 个产品",
+      "Download the template and fill in one product per row (Excel: <i>Save as → CSV UTF-8</i>).": "下载模板，每行填写一个产品（Excel：<i>另存为 → CSV UTF-8</i>）。",
+      "Required: <b>productName, category, subCategory, shortDescription, moq, moqUnit, monthlyCapacity, leadTimeDays</b>.": "必填列：<b>productName, category, subCategory, shortDescription, moq, moqUnit, monthlyCapacity, leadTimeDays</b>（产品名称、类别、子类别、简短描述、起订量、起订量单位、月产能、交货天数）。",
+      "Separate several features, applications or package contents with <b>|</b>, and specifications with <b>;</b> (<i>Power: 2 kW; Weight: 80 kg</i>). Use yes/no for <b>customization</b> and <b>sampleAvailable</b>.": "多个特点、应用或包装内容用 <b>|</b> 分隔，多项规格用 <b>;</b> 分隔（<i>功率: 2 kW; 重量: 80 kg</i>）。<b>customization</b>（可定制）和 <b>sampleAvailable</b>（可提供样品）请填写 yes 或 no。",
+      "Upload the file and review the result. Add images to each product afterwards.": "上传文件并查看结果，之后再为每个产品添加图片。",
+      "Download template": "下载模板",
+      "Choose CSV file": "选择 CSV 文件",
+      "{{n}} rows": "{{n}} 行",
+      "Missing product name": "缺少产品名称",
+      "Ignored columns: {{names}}": "已忽略的列：{{names}}",
+      "Only the first {{n}} valid rows fit in your plan; the rest will be skipped.": "您的套餐只能容纳前 {{n}} 行有效数据，其余将被跳过。",
+      "{{n}} added": "已添加 {{n}} 个",
+      "{{n}} skipped (plan limit)": "跳过 {{n}} 个（套餐限额）",
+      "Row {{n}}: {{message}}": "第 {{n}} 行：{{message}}",
+      "Plan limit reached": "已达到套餐限额",
+      "Product listings": "产品发布数量",
+      "Featured products": "推荐产品",
+      "Plan limit reached. Contact your account manager to list more.": "已达到套餐限额。如需发布更多产品，请联系您的客户经理。",
+      "You've used all {{n}} listing{{s}} on your plan.": "您套餐内的 {{n}} 个产品发布名额已用完。",
+      "Upgrade": "升级",
+      "Product catalogue": "产品目录",
+      "List the products you can supply. Our team verifies each product before it appears in the IndoChinaBridge website catalogue.": "发布您可以供应的产品。每个产品经我们的团队审核后，才会显示在 IndoChinaBridge 网站目录中。",
+      "Bulk upload": "批量上传",
+      "No products yet": "暂无产品",
+      "Add your main products so our sourcing team can match you with buyer requests.": "添加您的主要产品，以便我们的采购团队为您匹配买家需求。",
+      "Add your first product": "添加首个产品",
+      "Search your products": "搜索您的产品",
+      "Product": "产品",
+      "Capacity": "产能",
+      "Lead time": "交货期",
+      "Indicative price": "参考价格",
+      "Actions": "操作",
+      "Live on website ↗": "已在网站上线 ↗",
+      "Featured": "推荐",
+      "Customizable": "可定制",
+      "{{n}} images": "{{n}} 张图片",
+      "Added by IndoChinaBridge": "由 IndoChinaBridge 添加",
+      "Changes needed:": "需要修改：",
+      "{{n}} required field{{s}} missing · complete listing": "缺少 {{n}} 个必填项 · 去完善",
+      "{{n}} days": "{{n}} 天",
+      "Edit": "编辑",
+      "Read only": "只读",
+      "No products match \"{{query}}\"": "没有与“{{query}}”匹配的产品",
+      "Import up to 50 products at once from a spreadsheet.": "通过表格一次最多导入 50 个产品。",
+      "Remove product": "删除产品",
+      "Remove <b>{{name}}</b> from your catalogue?": "确定从您的产品目录中删除<b>{{name}}</b>吗？",
+      "Could not load your subscription": "无法加载您的套餐信息",
+      "Awaiting payment": "待付款",
+      "Keep this plan": "保留此套餐",
+      "Renew plan": "续订套餐",
+      "Your current plan": "您当前的套餐",
+      "Starts {{date}}": "{{date}} 开始",
+      "Choose {{plan}}": "选择{{plan}}",
+      "Switch to {{plan}}": "切换到{{plan}}",
+      "Active until <b>{{date}}</b>": "有效期至 <b>{{date}}</b>",
+      "{{n}} day{{s}} left": "剩余 {{n}} 天",
+      "last payment {{date}}": "上次付款：{{date}}",
+      "Includes your free month: {{start}} – {{end}}": "包含您的免费月份：{{start}} – {{end}}",
+      "Your {{plan}} was cancelled on {{date}}.": "您的{{plan}}已于 {{date}} 取消。",
+      "Your {{plan}} was cancelled.": "您的{{plan}}已取消。",
+      "Your {{plan}} expired on {{date}}.": "您的{{plan}}已于 {{date}} 到期。",
+      "Your {{plan}} expired.": "您的{{plan}}已到期。",
+      "You're on the Free plan with its limits.": "您当前使用免费版套餐，并受其限额约束。",
+      "A basic presence on IndoChinaBridge. Upgrade to list more products and unlock brand and analytics features.": "在 IndoChinaBridge 上的基础展示。升级后可发布更多产品，并使用品牌展示和数据分析功能。",
+      "Your {{plan}} ends on <b>{{date}}</b>.": "您的{{plan}}将于 <b>{{date}}</b> 结束。",
+      "You'll then be invoiced for the {{plan}}.": "届时我们将为您开具{{plan}}的账单。",
+      "Your account then moves to the Free plan.": "届时您的账户将转为免费版套餐。",
+      "Keep {{plan}}": "保留{{plan}}",
+      "Your plan is due for renewal. Renew now to keep your features without interruption.": "您的套餐即将到期。立即续订，功能不中断。",
+      "Renew now": "立即续订",
+      "Above your plan limit: existing products stay listed, new ones need an upgrade.": "已超出套餐限额：现有产品继续展示，发布新产品需要升级。",
+      "Brochures": "产品手册",
+      "Up to <b>{{n}}</b> per product": "每个产品最多 <b>{{n}}</b> 张",
+      "Support": "客户支持",
+      "Account manager": "客户经理",
+      "We're assigning your dedicated account manager. They'll contact you shortly.": "我们正在为您安排专属客户经理，对方将很快与您联系。",
+      "Next performance review": "下次业绩评估",
+      "Questions about billing?": "对账单有疑问？",
+      "invoice": "账单",
+      "<b>{{amount}}</b> due by {{date}}": "<b>{{amount}}</b>，请于 {{date}} 前付款",
+      "includes {{amount}} credit": "已抵扣 {{amount}}",
+      "First-purchase offer: {{free}} included after your paid month": "首次购买优惠：付费月份结束后，{{free}}",
+      "Pay securely online and your plan activates instantly.": "在线安全支付，套餐立即生效。",
+      "Our team will contact you with payment details. Your plan starts as soon as the payment is confirmed.": "我们的团队会与您联系并提供付款信息。付款确认后，套餐立即生效。",
+      "Last attempt failed: {{reason}}. No money was taken; please try again.": "上次付款未成功：{{reason}}。未扣款，请重试。",
+      "Secured by Razorpay · UPI, cards, net banking and wallets": "由 Razorpay 提供安全保障 · 支持 UPI、银行卡、网上银行和电子钱包",
+      "Test mode": "测试模式",
+      "Cancel request": "取消申请",
+      "Pay {{amount}}": "支付 {{amount}}",
+      "Prices are per month. Upgrades start once payment is confirmed; downgrades take effect when your current billing period ends.": "价格按月计算。付款确认后升级立即生效；降级将在当前账单周期结束时生效。",
+      "Billing history": "账单记录",
+      "Plan invoices and payments": "套餐账单与付款",
+      "No invoices yet.": "暂无账单。",
+      "Invoice": "账单",
+      "Plan": "套餐",
+      "Amount": "金额",
+      "Status": "状态",
+      "Period / payment": "周期/付款",
+      "{{n}} months": "{{n}} 个月",
+      "{{amount}} credit": "抵扣 {{amount}}",
+      "Paid {{date}}": "{{date}} 付款",
+      "Due {{date}}": "{{date}} 前付款",
+      "Cancelled {{date}}": "{{date}} 取消",
+      "Change plan": "更改套餐",
+      "Back": "返回",
+      "Continue to pay {{amount}}": "继续支付 {{amount}}",
+      "Confirm and get invoice": "确认并获取账单",
+      "{{plan}} · 1 month": "{{plan}} · 1 个月",
+      "Credit for unused time": "未使用时间抵扣",
+      "First-purchase offer · next month": "首次购买优惠 · 下个月",
+      "Invoiced at renewal": "续订时开具账单",
+      "Total due": "应付总额",
+      "You'll pay securely with Razorpay (UPI, cards, net banking, wallets). Your plan activates as soon as the payment succeeds.": "您将通过 Razorpay 安全支付（UPI、银行卡、网上银行、电子钱包）。付款成功后，套餐立即生效。",
+      "This replaces your pending request for the {{plan}} (invoice {{number}}).": "此操作将取代您待处理的{{plan}}申请（账单 {{number}}）。",
+      "Done": "完成",
+      "Please keep this page open while we confirm your payment with Razorpay.": "我们正在与 Razorpay 确认您的付款，请勿关闭此页面。",
+      "Your <b>{{plan}}</b> is now active, and your next month is free. A receipt has been sent to your email.": "您的<b>{{plan}}</b>已生效，下个月免费。收据已发送至您的邮箱。",
+      "Your <b>{{plan}}</b> is now active. A receipt has been sent to your email.": "您的<b>{{plan}}</b>已生效。收据已发送至您的邮箱。",
+      "Cancel plan request": "取消套餐申请",
+      "Cancel invoice <b>{{number}}</b> for the {{plan}}? You can choose a plan again at any time.": "确定取消{{plan}}的账单 <b>{{number}}</b> 吗？您可以随时重新选择套餐。",
+      "Confirming your payment": "正在确认您的付款",
+      "Payment successful": "付款成功",
+      "Payment not completed": "付款未完成",
+      "Payment processing": "付款处理中",
+      "Payment received": "已收到付款",
+      "Supplier portal": "供应商中心",
+      "Sign in to your supplier account to manage your company profile, products and documents.": "登录供应商账户，管理您的公司资料、产品和文件。",
+      "Supplier sign in": "供应商登录",
+      "Register your company": "注册您的公司",
+      "Learn about becoming a supplier →": "了解如何成为供应商 →",
+      "Could not load your supplier profile": "无法加载您的供应商资料",
+      "Plan & billing": "套餐与账单",
+      "Sign out": "退出登录",
+      "Required information missing": "缺少必填信息",
+      "Action needed": "需要处理",
+      "Welcome to IndoChinaBridge, {{name}}!": "欢迎加入 IndoChinaBridge，{{name}}！",
+      "Your supplier ID is <b>{{code}}</b>. Complete the steps below and submit your profile for verification.": "您的供应商编号是 <b>{{code}}</b>。请完成以下步骤并提交资料进行认证。",
+      "Dismiss": "关闭",
+      "Your <b>{{plan}}</b> is awaiting payment of <b>{{amount}}</b> (invoice {{number}}).": "您的<b>{{plan}}</b>待付款 <b>{{amount}}</b>（账单 {{number}}）。",
+      "Your next month is free with this payment.": "完成此次付款后，下个月免费。",
+      "View invoice": "查看账单",
+      "Your <b>{{plan}}</b> ends in {{n}} day{{s}}. Renew to keep your features.": "您的<b>{{plan}}</b>将在 {{n}} 天后到期。请续订以保留功能。",
+      "Renew": "续订",
+      "Password updated": "密码已更新",
+      "You can now sign in to the supplier portal with your new password.": "您现在可以使用新密码登录供应商中心。",
+      "Set a new password": "设置新密码",
+      "For your IndoChinaBridge supplier account.": "用于您的 IndoChinaBridge 供应商账户。",
+      "Saving...": "正在保存……",
+      "Link expired?": "链接已失效？",
+      "Request a new one": "重新申请",
+      "from the sign-in screen.": "（在登录页面操作）",
+      "← Back to supplier page": "← 返回供应商页面",
+      "{{n}} month{{s}} free": "免费 {{n}} 个月",
+      "Month 1": "第 1 个月",
+      "You pay": "您付费",
+      "Any paid plan": "任意付费套餐",
+      "Months 2–{{n}}": "第 2–{{n}} 个月",
+      "Month 2": "第 2 个月",
+      "Same plan": "同一套餐",
+      "First-purchase offer": "首次购买优惠",
+      "Buy any plan, get {{free}}": "购买任意套餐，{{free}}",
+      "Pay for your first month and the same plan continues through the next month at no charge. It is added automatically when your payment is confirmed.": "支付首月费用后，同一套餐下个月免费继续使用。付款确认后自动添加。",
+      "Offer ends <b>{{date}}</b>.": "优惠截止日期：<b>{{date}}</b>。",
+      "Once per supplier, on your first paid plan.": "每家供应商仅限一次，适用于首个付费套餐。",
+      "First name is required": "请输入名字",
+      "Account details saved": "账户信息已保存",
+      "Could not save your details": "无法保存您的信息",
+      "Enter your current password": "请输入当前密码",
+      "The new passwords do not match": "两次输入的新密码不一致",
+      "Password changed. Other devices have been signed out.": "密码已修改，其他设备已退出登录。",
+      "Could not change your password": "无法修改密码",
+      "Only JPG, PNG and WEBP images are allowed": "仅支持 JPG、PNG 和 WEBP 图片",
+      "Image is too large (maximum 5 MB)": "图片过大（最大 5 MB）",
+      "Upload failed": "上传失败",
+      "Video link must start with https://": "视频链接必须以 https:// 开头",
+      "Brand details saved": "品牌信息已保存",
+      "Could not save your brand details": "无法保存品牌信息",
+      "Please enter valid years of export experience": "请输入有效的出口经验年限",
+      "Business details saved": "企业信息已保存",
+      "Could not save your changes": "无法保存您的更改",
+      "30% deposit, 70% before shipment": "30% 定金，70% 发货前付清",
+      "30% deposit, 70% against B/L copy": "30% 定金，70% 见提单副本付清",
+      "100% T/T in advance": "100% 电汇预付",
+      "L/C at sight": "即期信用证",
+      "Shanghai": "上海",
+      "Ningbo": "宁波",
+      "Shenzhen": "深圳",
+      "Guangzhou": "广州",
+      "Qingdao": "青岛",
+      "Tianjin": "天津",
+      "Xiamen": "厦门",
+      "Please enter valid numbers of days": "请输入有效的天数",
+      "Capabilities and terms saved": "能力与条款已保存",
+      "China": "中国",
+      "Company name is required": "请输入公司名称",
+      "Add at least one contact person with a name": "请至少添加一位联系人并填写姓名",
+      "Company details saved": "公司信息已保存",
+      "Could not load your documents": "无法加载您的文件",
+      "Only PDF, JPG, PNG, WEBP, Word and Excel files are allowed": "仅支持 PDF、JPG、PNG、WEBP、Word 和 Excel 文件",
+      "File is too large (maximum 10 MB)": "文件过大（最大 10 MB）",
+      "Choose a file to upload": "请选择要上传的文件",
+      "Expiry date must be after the issue date": "到期日期必须晚于签发日期",
+      "Document uploaded": "文件已上传",
+      "Could not open the document": "无法打开该文件",
+      "Document removed": "文件已删除",
+      "Could not remove the document": "无法删除该文件",
+      "Submitted for review": "已提交审核",
+      "Could not submit your profile": "无法提交您的资料",
+      "Account created": "账户已创建",
+      "Profile completed": "资料已完善",
+      "In review": "审核中",
+      "Changes needed": "需要修改",
+      "Product details": "产品信息",
+      "Supply & pricing": "供应与价格",
+      "Features & specs": "特点与规格",
+      "Customization & BIS": "定制与 BIS",
+      "Images": "图片",
+      "中文 Chinese": "中文内容",
+      "Please choose a .csv file": "请选择 .csv 文件",
+      "No product rows found in the file": "文件中未找到产品数据",
+      "Upload up to 50 products at a time": "每次最多上传 50 个产品",
+      "Could not read the file": "无法读取该文件",
+      "The file needs a \"productName\" column": "文件必须包含“productName”列",
+      "Could not load your products": "无法加载您的产品",
+      "Product added. Now add some photos.": "产品已添加，接下来请添加照片。",
+      "Product added": "产品已添加",
+      "Product updated": "产品已更新",
+      "Could not save the product": "无法保存该产品",
+      "Product removed": "产品已删除",
+      "Could not remove the product": "无法删除该产品",
+      "Subscribe": "订阅套餐",
+      "Upgrade plan": "升级套餐",
+      "Change plan at renewal": "续订时更改套餐",
+      "Move to the Free plan": "转为免费版套餐",
+      "Keep current plan": "保留当前套餐",
+      "Could not prepare this plan change": "无法准备此次套餐更改",
+      "Plan updated": "套餐已更新",
+      "Could not change your plan": "无法更改您的套餐",
+      "Your plan will continue": "您的套餐将继续有效",
+      "Plan request cancelled": "套餐申请已取消",
+      "Your bank is taking longer than usual to confirm. If money was deducted, your plan activates automatically within a few minutes and you will receive an email receipt.": "银行确认所需的时间比平时更长。如已扣款，您的套餐将在几分钟内自动生效，您也会收到邮件收据。",
+      "The payment did not go through. No money was taken.": "付款未成功，未扣款。",
+      "This invoice is already paid": "此账单已付款",
+      "Payment cancelled. You can pay any time from this page.": "付款已取消。您可以随时在此页面付款。",
+      "Online payment is not available right now": "目前无法使用在线支付",
+      "Overview": "概览",
+      "Company & contacts": "公司与联系人",
+      "Business registration": "企业注册信息",
+      "Capabilities & terms": "能力与条款",
+      "Brand & storefront": "品牌与店铺",
+      "Analytics": "数据分析",
+      "Account settings": "账户设置",
+      "You have unsaved changes. Leave this section without saving?": "您有未保存的更改。确定不保存就离开此部分吗？",
+      "The passwords do not match": "两次输入的密码不一致",
+      "Could not reset your password": "无法重置您的密码",
+      "Manufacturer": "制造商",
+      "Trading company": "贸易公司",
+      "Wholesaler": "批发商",
+      "Agent": "代理商",
+      "Other": "其他",
+      "Own factory": "自有工厂",
+      "Leased factory": "租赁工厂",
+      "Office only": "仅办公室",
+      "Warehouse": "仓库",
+      "Registered office": "注册办公地址",
+      "Factory": "工厂",
+      "Showroom": "展厅",
+      "Business licence": "营业执照",
+      "Product certificate": "产品证书",
+      "Test report": "检测报告",
+      "Factory audit": "工厂审核报告",
+      "ISO certificate": "ISO 证书",
+      "Export licence": "出口许可证",
+      "Price list": "价格表",
+      "Inspection report": "检验报告",
+      "Agreement / contract": "协议/合同",
+      "Awaiting review": "待审核",
+      "Approved": "已通过",
+      "Not accepted": "未通过",
+      "Registered": "已注册",
+      "Complete your profile and submit it for verification to start receiving sourcing requests.": "完善资料并提交认证，即可开始接收采购需求。",
+      "Under review": "审核中",
+      "Our sourcing team is reviewing your company details and documents. We may contact you for more information.": "我们的采购团队正在审核您的公司信息和文件，可能会与您联系以了解更多信息。",
+      "Your company is verified. Keep your products, capacity and documents up to date.": "您的公司已通过认证。请及时更新产品、产能和文件。",
+      "Not approved": "未通过",
+      "Your profile was not approved at this time. Update your details and resubmit, or contact our sourcing team.": "您的资料此次未通过审核。请更新信息后重新提交，或联系我们的采购团队。",
+      "Inactive": "已停用",
+      "Your supplier profile is currently inactive. Please contact our sourcing team to reactivate it.": "您的供应商资料目前已停用。请联系我们的采购团队重新启用。",
+      "Industrial Machinery": "工业机械",
+      "Packaging Machinery": "包装机械",
+      "Food Processing Machinery": "食品加工机械",
+      "CNC & Machine Tools": "数控与机床",
+      "Construction Machinery": "工程机械",
+      "Agricultural Machinery": "农业机械",
+      "Electrical Equipment": "电气设备",
+      "Electronics": "电子产品",
+      "Solar & Renewable Energy": "太阳能与可再生能源",
+      "Auto Parts": "汽车配件",
+      "Hardware & Tools": "五金工具",
+      "Building Materials": "建筑材料",
+      "Furniture": "家具",
+      "Home Appliances": "家用电器",
+      "Textiles & Garments": "纺织服装",
+      "Chemicals": "化工产品",
+      "Plastics & Rubber": "塑料与橡胶",
+      "Medical Equipment": "医疗设备",
+      "Lighting": "照明",
+      "Toys": "玩具",
+      "Sports & Outdoor": "运动与户外",
+      "Kitchenware": "厨房用品",
+      "Furniture Hardware": "家具五金",
+      "Steel & Metals": "钢铁与金属",
+      "India": "印度",
+      "Middle East": "中东",
+      "Africa": "非洲",
+      "Southeast Asia": "东南亚",
+      "Europe": "欧洲",
+      "North America": "北美",
+      "South America": "南美",
+      "Australia": "澳大利亚",
+      "Russia & CIS": "俄罗斯及独联体",
+      "Anhui": "安徽",
+      "Beijing": "北京",
+      "Chongqing": "重庆",
+      "Fujian": "福建",
+      "Gansu": "甘肃",
+      "Guangdong": "广东",
+      "Guangxi": "广西",
+      "Guizhou": "贵州",
+      "Hainan": "海南",
+      "Hebei": "河北",
+      "Heilongjiang": "黑龙江",
+      "Henan": "河南",
+      "Hong Kong": "香港",
+      "Hubei": "湖北",
+      "Hunan": "湖南",
+      "Inner Mongolia": "内蒙古",
+      "Jiangsu": "江苏",
+      "Jiangxi": "江西",
+      "Jilin": "吉林",
+      "Liaoning": "辽宁",
+      "Macau": "澳门",
+      "Ningxia": "宁夏",
+      "Qinghai": "青海",
+      "Shaanxi": "陕西",
+      "Shandong": "山东",
+      "Shanxi": "山西",
+      "Sichuan": "四川",
+      "Taiwan": "台湾",
+      "Tibet": "西藏",
+      "Xinjiang": "新疆",
+      "Yunnan": "云南",
+      "Zhejiang": "浙江",
+      "pcs": "件",
+      "sets": "套",
+      "units": "台",
+      "tons": "吨",
+      "meters": "米",
+      "rolls": "卷",
+      "cartons": "箱",
+      "containers": "集装箱",
+      "At least 8 characters with letters and numbers": "至少 8 个字符，须包含字母和数字",
+      "Paid": "已付款",
+      "Cancelled": "已取消",
+      "New plan": "新套餐",
+      "Renewal": "续订",
+      "Set by IndoChinaBridge": "由 IndoChinaBridge 设置",
+      "Bank transfer": "银行转账",
+      "Card": "银行卡",
+      "Cheque": "支票",
+      "Cash": "现金",
+      "Online payment": "在线支付",
+      "Complimentary": "免费赠送",
+      "Applicable": "适用",
+      "Not applicable": "不适用",
+      "Not sure / not specified": "不确定/未指定",
+      "Net banking": "网上银行",
+      "Wallet": "电子钱包",
+      "EMI": "分期付款",
+      "Pay later": "先享后付",
+      "Price": "价格",
+      "Sample cost": "样品费用",
+      "Description": "描述",
+      "Specifications": "规格参数",
+      "Incoterms": "贸易术语",
+      "Contact person": "联系人",
+      "Contact name": "联系人姓名",
+      "Contact phone": "联系人电话",
+      "Contact email": "联系人邮箱",
+      "Registration number or USCC": "注册号或统一社会信用代码",
+      "Products & capabilities": "产品与能力",
+      "At least one product listed": "至少发布一个产品",
+      "Business licence uploaded": "已上传的营业执照",
+      "Standard help centre support": "标准帮助中心支持",
+      "Dedicated account manager with priority support": "专属客户经理与优先支持",
+      "Your account manager": "您的客户经理",
+      "Enter the Indian Standard (IS) number": "请输入印度标准（IS）编号",
+      "Razorpay did not load": "Razorpay 未能加载",
+      "Could not reach Razorpay. Check your connection or disable any ad blocker, then try again.": "无法连接 Razorpay。请检查网络连接或关闭广告拦截器，然后重试。",
+      "Something went wrong. Please try again.": "出现问题，请重试。",
+      "A company logo": "公司徽标",
+      "Enhanced brand presentation": "增强品牌展示",
+      "Featured product placement": "产品推荐展位",
+      "A customized storefront": "定制店铺页面",
+      "This feature": "此功能",
+      "Upgrade your plan to use it.": "请升级套餐后使用。",
+      "Upgrade your plan to list more products.": "升级套餐可发布更多产品。",
+      "Contact your account manager to list more.": "如需发布更多产品，请联系您的客户经理。",
+      "Remove the featured mark from another product first.": "请先取消其他产品的推荐。",
+      "Remove one or upgrade to add more.": "请删除一份，或升级套餐以添加更多。",
+      "Contact us if you need to share more.": "如需提供更多文件，请联系我们。",
+      "This reset link is invalid or has expired. Please request a new one.": "此重置链接无效或已过期，请重新申请。",
+      "Password updated. You can now sign in with your new password.": "密码已更新，您现在可以使用新密码登录。",
+      "Your current password is incorrect": "当前密码不正确",
+      "Choose a password different from your current one": "新密码不能与当前密码相同",
+      "Password changed": "密码已修改",
+      "Add at least one contact person": "请至少添加一位联系人",
+      "Please enter a valid website address": "请输入有效的网站地址",
+      "This Unified Social Credit Code is already registered with another supplier. Please contact our team.": "此统一社会信用代码已被其他供应商注册，请联系我们的团队。",
+      "Profile saved": "资料已保存",
+      "Your profile is already being reviewed by our team": "您的资料已在审核中",
+      "Your company is already verified": "您的公司已通过认证",
+      "Your supplier profile is inactive. Please contact the IndoChinaBridge sourcing team.": "您的供应商资料已停用，请联系 IndoChinaBridge 采购团队。",
+      "Submitted for review. Our sourcing team will be in touch.": "已提交审核，我们的采购团队会与您联系。",
+      "Product not found": "未找到该产品",
+      "This product was added by our sourcing team. Contact us to change it.": "此产品由我们的采购团队添加，如需修改请联系我们。",
+      "Product added. Our team will review it before it appears on the website.": "产品已添加，经我们的团队审核后将显示在网站上。",
+      "Product updated and sent to our team for review": "产品已更新，并已提交我们的团队审核",
+      "Document not found": "未找到该文件",
+      "Please choose a file to upload": "请选择要上传的文件",
+      "File storage is unavailable. Please try again.": "文件存储暂不可用，请重试。",
+      "Document uploaded. Our team will review it.": "文件已上传，我们的团队将进行审核。",
+      "Reviewed documents can't be removed. Contact our team if this document needs replacing.": "已审核的文件无法删除。如需更换，请联系我们的团队。",
+      "The payment did not go through": "付款未成功",
+      "Your current plan will continue": "您当前的套餐将继续有效",
+      "Invoice not found": "未找到该账单",
+      "This invoice is not awaiting payment": "此账单无需付款",
+      "Online payment isn't available yet. Our team will contact you with payment details for this invoice.": "在线支付尚未开通，我们的团队会与您联系并提供此账单的付款信息。",
+      "This invoice has already been paid. Your plan is active.": "此账单已付款，您的套餐已生效。",
+      "Payment successful. Your plan is now active.": "付款成功，您的套餐已生效。",
+      "We're confirming your payment with the bank. This usually takes a moment.": "我们正在与银行确认您的付款，通常很快就会完成。",
+      "The payment did not go through. No money was taken; please try again.": "付款未成功，未扣款，请重试。",
+      "We received your payment, but this invoice was no longer open. Our team will refund or apply it and contact you.": "我们已收到您的付款，但此账单已关闭。我们的团队将为您退款或抵用该款项，并与您联系。",
+      "Online payment isn't available": "在线支付不可用",
+      "Payment details are missing": "缺少付款信息",
+      "We couldn't verify this payment. If money was deducted, it will be confirmed automatically or refunded.": "我们无法核实此笔付款。如已扣款，系统将自动确认或退款。",
+      "This payment does not match the order": "此笔付款与订单不符",
+      "Keep your tagline under 140 characters": "标语请勿超过 140 个字符",
+      "Keep your company story under 3,000 characters": "公司故事请勿超过 3,000 个字符",
+      "Please enter a valid video link (https://...)": "请输入有效的视频链接（https://...）",
+      "Please choose a valid colour": "请选择有效的颜色",
+      "Not found": "未找到",
+      "Please choose an image to upload": "请选择要上传的图片",
+      "Image storage is unavailable. Please try again.": "图片存储暂不可用，请重试。",
+      "Image removed": "图片已删除",
+      "Image added": "图片已添加",
+      "Image not found": "未找到该图片",
+      "No products found in the file": "文件中未找到产品",
+      "None of the rows could be imported. Check the errors and try again.": "没有可导入的数据，请查看错误后重试。",
+      "No products were added": "未添加任何产品",
+      "Invalid payment": "付款无效",
+      "This payment does not belong to this invoice": "此笔付款不属于该账单",
+      "Paid amount or currency does not match the invoice": "付款金额或币种与账单不符",
+      "We couldn't confirm your payment with Razorpay. If money was deducted, it will be confirmed automatically within a few minutes.": "我们无法与 Razorpay 确认您的付款。如已扣款，将在几分钟内自动确认。",
+      "Razorpay is not reachable right now. Please try again in a moment.": "目前无法连接 Razorpay，请稍后重试。",
+      "This invoice has nothing to pay online. Our team will activate your plan.": "此账单无需在线付款，我们的团队将为您启用套餐。",
+      "We couldn't start the payment. Please try again in a moment.": "无法发起付款，请稍后重试。",
+      "Please choose a valid plan": "请选择有效的套餐",
+      "You are already on the Free plan": "您已在使用免费版套餐",
+      "The month after that is free.": "之后的一个月免费。",
+      "Request received. Our team will activate your plan shortly.": "已收到申请，我们的团队将尽快为您启用套餐。",
+      "There is no scheduled plan change to undo": "没有可撤销的套餐更改",
+      "This invoice was cancelled and can't be paid": "此账单已取消，无法付款",
+      "Only pending invoices can be cancelled": "只能取消待付款的账单",
+      "Please sign in to your supplier account": "请登录您的供应商账户",
+      "Supplier account not found": "未找到供应商账户",
+      "Your session has expired. Please sign in again.": "您的登录已过期，请重新登录。",
+      "A record with these details already exists": "已存在相同信息的记录",
+      "Choose a valid Incoterm": "请选择有效的贸易术语",
+      "Too many payment requests. Please wait a moment and try again.": "付款请求过多，请稍候再试。",
+      "Show password": "显示密码",
+      "Hide password": "隐藏密码"
+    },
+    "messages": {
+      "Year established must be between 1800 and {{year}}": "成立年份须在 1800 至 {{year}} 之间",
+      "Please check the email address for {{name}}": "请检查 {{name}} 的邮箱地址",
+      "Please complete the required fields ({{n}} missing)": "请填写必填项（缺少 {{n}} 项）",
+      "Payment not completed: {{reason}}": "付款未完成：{{reason}}",
+      "Please complete these sections first: {{items}}": "请先完善以下部分：{{items}}",
+      "Please fill in: {{items}}": "请填写：{{items}}",
+      "{{feature}} is available on the {{plan}} and above.": "{{feature}}适用于{{plan}}及以上套餐。",
+      "Your {{plan}} allows {{n}} featured product{{s}}.": "您的{{plan}}最多可设置 {{n}} 个推荐产品。",
+      "Your {{plan}} allows {{n}} images per product": "您的{{plan}}每个产品最多可上传 {{n}} 张图片",
+      "Your {{plan}} includes {{n}} product listing{{s}}.": "您的{{plan}}包含 {{n}} 个产品发布名额。",
+      "Your {{plan}} includes {{n}} brochure{{s}}.": "您的{{plan}}包含 {{n}} 份产品手册。",
+      "You have reached the {{n}}-product limit of your plan.": "您已达到套餐的 {{n}} 个产品上限。",
+      "You have reached the {{n}}-product limit of your plan": "您已达到套餐的 {{n}} 个产品上限",
+      "You can upload up to {{n}} documents.": "最多可上传 {{n}} 份文件。",
+      "You can add up to {{n}} highlights": "最多可添加 {{n}} 个亮点",
+      "Upload up to {{n}} products at a time": "每次最多上传 {{n}} 个产品",
+      "Keep your {{plan}}.": "保留您的{{plan}}。",
+      "It will continue after {{date}} once renewed.": "续订后，将在 {{date}} 之后继续有效。",
+      "Your {{plan}} is active until {{date}}.": "您的{{plan}}有效期至 {{date}}。",
+      "You can renew it from {{date}}.": "您可以从 {{date}} 起续订。",
+      "Renew your {{plan}} for another month, from {{start}} to {{end}}.": "将您的{{plan}}续订一个月，从 {{start}} 至 {{end}}。",
+      "The {{months}} after that are free.": "之后的 {{months}}免费。",
+      "Your {{plan}} stays active until {{date}}, then your account moves to the Free plan.": "您的{{plan}}有效期至 {{date}}，之后您的账户将转为免费版套餐。",
+      "Your {{plan}} stays active until {{date}}.": "您的{{plan}}有效期至 {{date}}。",
+      "You'll then be invoiced for the {{plan}}, which starts once it is paid.": "届时我们将为您开具{{plan}}的账单，付款后生效。",
+      "Your {{plan}} starts as soon as your payment is confirmed and runs for one month.": "付款确认后，您的{{plan}}立即生效，有效期一个月。",
+      "Your {{plan}} starts as soon as your payment is confirmed, with a new one-month billing period.": "付款确认后，您的{{plan}}立即生效，并开始新的一个月账单周期。",
+      "The unused paid time on your {{plan}} is credited.": "{{plan}}未使用的付费时间将折算抵扣。",
+      "Your free month on the {{plan}} ends when you upgrade.": "升级后，您在{{plan}}上的免费月份将终止。",
+      "Your {{plan}} will continue.": "您的{{plan}}将继续有效。",
+      "Renew it before {{date}} to keep your features.": "请在 {{date}} 前续订以保留功能。",
+      "Invoice {{number}} has been raised.": "已开具账单 {{number}}。",
+      "Your {{plan}} starts once payment is confirmed.": "付款确认后，您的{{plan}}立即生效。",
+      "{{n}} product{{s}} added, {{k}} skipped (plan limit reached), {{e}} row{{t}} had errors": "已添加 {{n}} 个产品，跳过 {{k}} 个（已达套餐限额），{{e}} 行有错误",
+      "{{n}} product{{s}} added, {{k}} skipped (plan limit reached)": "已添加 {{n}} 个产品，跳过 {{k}} 个（已达套餐限额）",
+      "{{n}} product{{s}} added, {{e}} row{{t}} had errors": "已添加 {{n}} 个产品，{{e}} 行有错误",
+      "{{n}} product{{s}} added": "已添加 {{n}} 个产品",
+      "Invalid value for {{field}}": "{{field}} 的值无效",
+      "{{field}} must be a positive number": "{{field}}必须为正数",
+      "{{field}} is required": "请填写{{field}}",
+      "{{name}} updated": "{{name}}已更新",
+      "{{name}} removed": "{{name}}已删除",
+      "Missing {{items}}": "缺少{{items}}"
     }
   }
 }

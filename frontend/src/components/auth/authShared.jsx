@@ -105,11 +105,11 @@ export const Flag = ({ iso }) => (
   </span>
 )
 
-export const EyeToggle = ({ shown, onToggle }) => (
+export const EyeToggle = ({ shown, onToggle, showLabel = 'Show password', hideLabel = 'Hide password' }) => (
   <button
     type="button"
     onClick={onToggle}
-    aria-label={shown ? 'Hide password' : 'Show password'}
+    aria-label={shown ? hideLabel : showLabel}
     className="absolute right-2 top-1/2 -translate-y-1/2 rounded text-gray-500 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]"
   >
     {shown ? (
@@ -157,7 +157,17 @@ export const SocialButtons = ({ onSocial }) => (
 /* ------------------------------------------------------------------ */
 /* Country code dropdown: flags, search, keyboard support              */
 /* ------------------------------------------------------------------ */
-export const CountryCodeSelect = ({ value, onChange }) => {
+const CODE_LABELS = {
+  button: 'Country code',
+  search: 'Search country or code',
+  popular: 'Popular',
+  all: 'All countries',
+  none: (query) => `No countries found for "${query}"`
+}
+const englishName = (c) => c.name
+
+// labels and countryName are optional, for translated pages (countryName must be a stable function)
+export const CountryCodeSelect = ({ value, onChange, labels = CODE_LABELS, countryName = englishName }) => {
   const uid = useId()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -174,15 +184,15 @@ export const CountryCodeSelect = ({ value, onChange }) => {
   const groups = useMemo(() => {
     if (!q) {
       return [
-        { label: 'Popular', items: POPULAR },
-        { label: 'All countries', items: COUNTRIES }
+        { label: labels.popular, items: POPULAR },
+        { label: labels.all, items: COUNTRIES }
       ]
     }
-    const items = COUNTRIES.filter((c) => c.search.includes(q) || c.dial.startsWith(q) || c.iso === q).sort(
+    const items = COUNTRIES.filter((c) => c.search.includes(q) || countryName(c).toLowerCase().includes(q) || c.dial.startsWith(q) || c.iso === q).sort(
       (a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q))
     )
     return [{ label: null, items }]
-  }, [q])
+  }, [q, labels.popular, labels.all, countryName])
 
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups])
 
@@ -295,7 +305,7 @@ export const CountryCodeSelect = ({ value, onChange }) => {
         onKeyDown={onTriggerKeyDown}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Country code: ${selected.name} ${selected.code}`}
+        aria-label={`${labels.button}: ${countryName(selected)} ${selected.code}`}
         className={`flex min-w-[104px] flex-shrink-0 items-center gap-2 self-stretch rounded-md border bg-white px-2.5 text-xs transition sm:text-sm ${
           open ? 'border-[#F41703] ring-2 ring-[#F41703]/20' : 'border-gray-200 hover:border-gray-300'
         } focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]`}
@@ -337,12 +347,12 @@ export const CountryCodeSelect = ({ value, onChange }) => {
                   setActive(0)
                 }}
                 onKeyDown={onSearchKeyDown}
-                placeholder="Search country or code"
+                placeholder={labels.search}
                 role="combobox"
                 aria-expanded="true"
                 aria-controls={`${uid}-list`}
                 aria-activedescendant={flat.length ? `${uid}-opt-${active}` : undefined}
-                aria-label="Search countries"
+                aria-label={labels.search}
                 autoComplete="off"
                 className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-800 outline-none placeholder:text-gray-400 focus:border-[#F41703] focus:bg-white focus:ring-2 focus:ring-[#F41703]/15"
               />
@@ -350,10 +360,10 @@ export const CountryCodeSelect = ({ value, onChange }) => {
           </div>
 
           {/* List */}
-          <ul id={`${uid}-list`} role="listbox" aria-label="Country codes" className="min-h-0 flex-1 overflow-y-auto py-1 [scrollbar-width:thin]">
+          <ul id={`${uid}-list`} role="listbox" aria-label={labels.button} className="min-h-0 flex-1 overflow-y-auto py-1 [scrollbar-width:thin]">
             {flat.length === 0 && (
               <li role="presentation" className="px-4 py-8 text-center text-sm text-gray-500">
-                No countries found for "{query}"
+                {labels.none(query)}
               </li>
             )}
 
@@ -380,7 +390,7 @@ export const CountryCodeSelect = ({ value, onChange }) => {
                       className={`flex cursor-pointer items-center gap-3 px-3 py-2 text-sm ${i === active ? 'bg-orange-50' : ''} ${isSelected ? 'font-semibold text-gray-900' : 'text-gray-700'}`}
                     >
                       <Flag iso={c.iso} />
-                      <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                      <span className="min-w-0 flex-1 truncate">{countryName(c)}</span>
                       <span className="flex-shrink-0 tabular-nums text-gray-500">{c.code}</span>
                       {isSelected && (
                         <svg className="h-4 w-4 flex-shrink-0 text-[#F41703]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -403,7 +413,7 @@ export const CountryCodeSelect = ({ value, onChange }) => {
 /* ------------------------------------------------------------------ */
 /* 6-box one-time code input (paste and backspace aware)              */
 /* ------------------------------------------------------------------ */
-export const OtpInput = ({ value, onChange, disabled }) => {
+export const OtpInput = ({ value, onChange, disabled, digitLabel = (n) => `Digit ${n}` }) => {
   const refs = useRef([])
   const setAt = (index, digit) => {
     const next = value.split('')
@@ -421,7 +431,7 @@ export const OtpInput = ({ value, onChange, disabled }) => {
           autoComplete={index === 0 ? 'one-time-code' : 'off'}
           maxLength={1}
           disabled={disabled}
-          aria-label={`Digit ${index + 1}`}
+          aria-label={digitLabel(index + 1)}
           value={value[index] || ''}
           onChange={(e) => {
             const digit = e.target.value.replace(/[^0-9]/g, '').slice(-1)
@@ -471,21 +481,29 @@ export const useCaptcha = () => {
   return { captcha, input, setInput, refresh, matches }
 }
 
-export const CaptchaField = ({ captcha, value, onChange, onRefresh }) => (
+export const CaptchaField = ({
+  captcha,
+  value,
+  onChange,
+  onRefresh,
+  placeholder = 'Enter CAPTCHA',
+  label = 'Enter the CAPTCHA code shown',
+  refreshLabel = 'Refresh CAPTCHA'
+}) => (
   <div className="flex gap-1 sm:gap-2">
     <input
       type="text"
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      placeholder="Enter CAPTCHA"
-      aria-label="Enter the CAPTCHA code shown"
+      placeholder={placeholder}
+      aria-label={label}
       required
       className="flex-1 rounded-md border border-gray-200 px-2 py-2 text-xs placeholder-gray-400 outline-none focus:ring-2 focus:ring-[#F41703] sm:px-3 sm:text-sm"
     />
     <div className="flex min-w-[60px] flex-shrink-0 select-none items-center justify-center rounded-md border border-gray-300 bg-gray-100 px-2 py-2 font-mono text-sm tracking-wider sm:min-w-[80px] sm:px-3 sm:text-base" aria-hidden="true">
       {captcha}
     </div>
-    <button type="button" onClick={onRefresh} className="flex-shrink-0 p-1 text-gray-500 hover:text-gray-700" aria-label="Refresh CAPTCHA">
+    <button type="button" onClick={onRefresh} className="flex-shrink-0 p-1 text-gray-500 hover:text-gray-700" aria-label={refreshLabel}>
       <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
       </svg>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useSupplierAuth } from '../../context/SupplierAuthProvider'
 import { portalOffer, visitorOffer } from '../../utils/supplierOfferSeen'
+import { useSupplierText } from '../../utils/useSupplierText'
 import OfferDialog from './OfferDialog'
 
 // When the first-purchase offer box opens by itself.
@@ -21,6 +22,7 @@ const useOpenOnce = (ready, memory) => {
 
 // Public supplier page: a visitor's first visit
 export const VisitorOfferPopup = ({ offer }) => {
+  const { t } = useSupplierText()
   const { supplierAccount, supplierLoading, authModal, openSupplierAuth } = useSupplierAuth()
   const [open, close] = useOpenOnce(Boolean(offer) && !supplierLoading && !supplierAccount && !authModal.open, visitorOffer)
   if (!open || !offer) return null
@@ -29,8 +31,8 @@ export const VisitorOfferPopup = ({ offer }) => {
       offer={offer}
       onClose={close}
       actions={[
-        { label: 'Sign in to see plans', onClick: () => openSupplierAuth('login', PLANS_PAGE) },
-        { label: 'Register to claim', onClick: () => openSupplierAuth('signup', PLANS_PAGE), primary: true }
+        { label: t('offer.signIn'), onClick: () => openSupplierAuth('login', PLANS_PAGE) },
+        { label: t('offer.claim'), onClick: () => openSupplierAuth('signup', PLANS_PAGE), primary: true }
       ]}
     />
   )
@@ -38,7 +40,8 @@ export const VisitorOfferPopup = ({ offer }) => {
 
 // Supplier portal: once per sign-in, while this supplier can still use the offer
 export const PortalOfferPopup = ({ offer, onViewPlans }) => {
+  const { t } = useSupplierText()
   const [open, close] = useOpenOnce(Boolean(offer), portalOffer)
   if (!open || !offer) return null
-  return <OfferDialog offer={offer} onClose={close} actions={[{ label: 'View plans', onClick: onViewPlans, primary: true }]} />
+  return <OfferDialog offer={offer} onClose={close} actions={[{ label: t('offer.viewPlans'), onClick: onViewPlans, primary: true }]} />
 }

@@ -4,17 +4,25 @@ import { AppContext } from '../context/AppContext'
 import { useTranslation } from 'react-i18next'
 import { getAllServices } from '../services/serviceApi'
 import { getMe } from '../services/authApi'
+import { LightGrid, Reveal } from '../components/effects/Effects'
+import {
+  IconChecklist,
+  IconCostSheet,
+  IconDesign,
+  IconEndToEnd,
+  IconFactory,
+  IconFlask,
+  IconInspect,
+  IconProduct,
+  IconQuality,
+  IconShipping,
+  IconSupplier,
+  IconTruck,
+} from '../components/effects/LineIcons'
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://courtly-papayawhip-coyote-22.hostingersite.com'
 
-/* ------------------------------------------------------------------ */
-/* Data - Will be fetched from API                                    */
-/* ------------------------------------------------------------------ */
-const SERVICE_PHASES = []
-const ALL_SERVICES = []
-const ALL_IDS = []
-
-const PIPELINE = ['Supplier', 'Sample', 'Order', 'Production', 'QC', 'Dispatch', 'Delivery']
+const PIPELINE = ['supplier', 'sample', 'order', 'production', 'qc', 'dispatch', 'delivery']
 
 /* ------------------------------------------------------------------ */
 /* Icons                                                              */
@@ -55,44 +63,37 @@ const PlusIcon = ({ className = 'w-4 h-4' }) => (
   </Svg>
 )
 
-const PHASE_ICONS = {
-  source: (
-    <Svg className="w-6 h-6" sw={1.75}>
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </Svg>
-  ),
-  sample: (
-    <Svg className="w-6 h-6" sw={1.75}>
-      <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2" />
-      <path d="M8.5 2h7M7 16h10" />
-    </Svg>
-  ),
-  order: (
-    <Svg className="w-6 h-6" sw={1.75}>
-      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-      <path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8" />
-    </Svg>
-  ),
-  quality: (
-    <Svg className="w-6 h-6" sw={1.75}>
-      <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
-      <path d="M15 18H9" />
-      <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" />
-      <circle cx="17" cy="18" r="2" />
-      <circle cx="7" cy="18" r="2" />
-    </Svg>
-  )
+// Services and phases come from the database; these match them by id
+const PHASE_ART = { source: IconSupplier, sample: IconFlask, order: IconFactory, quality: IconShipping }
+const SERVICE_ART = {
+  'supplier-identification': IconSupplier,
+  'supplier-evaluation': IconChecklist,
+  'sample-inspection': IconFlask,
+  'buyer-sample-approval': IconQuality,
+  'order-placement': IconCostSheet,
+  'contract-documentation': IconDesign,
+  'production-monitoring': IconFactory,
+  'quality-inspection': IconInspect,
+  'quantity-verification': IconProduct,
+  'dispatch-coordination': IconShipping,
+  'local-transportation': IconTruck,
+  'receiving-delivery': IconEndToEnd,
 }
+// a service added later in the admin panel gets the icon of its phase
+const artFor = (service) => SERVICE_ART[service.id] || PHASE_ART[service.phaseId] || IconProduct
 
 /* ------------------------------------------------------------------ */
 /* Shared styles                                                      */
 /* ------------------------------------------------------------------ */
 const ring =
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#F41703]'
-const brandGrad = 'bg-gradient-to-r from-[#F41703] to-[#F97316]'
+const redButton = 'bg-[#F41703] text-white transition-colors hover:bg-[#d31402]'
+const outlineButton =
+  'border border-gray-300 text-gray-700 transition-colors hover:border-[#F41703] hover:text-[#F41703]'
+const closeButton =
+  'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200'
 const inputCls =
-  'w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 placeholder-gray-400 outline-none transition focus:border-[#F41703] focus:ring-4 focus:ring-[#F41703]/10'
+  'w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-base sm:text-sm text-gray-900 placeholder-gray-400 outline-none transition focus:border-[#F41703] focus:ring-4 focus:ring-[#F41703]/10'
 
 const Field = ({ label, required, as = 'input', className = '', ...props }) => (
   <label className={`block ${className}`}>
@@ -111,203 +112,148 @@ const Field = ({ label, required, as = 'input', className = '', ...props }) => (
 /* ------------------------------------------------------------------ */
 /* Service card                                                       */
 /* ------------------------------------------------------------------ */
-const ServiceCard = ({ service, selected, onToggle, onOpen, wide, t }) => (
-  <article
-    className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-white transition-all duration-300 motion-reduce:transition-none ${
-      selected
-        ? 'border-[#F41703] bg-gradient-to-br from-[#FFF8F5] to-white shadow-xl shadow-[#F41703]/15 ring-2 ring-[#F41703]/20'
-        : 'border-gray-200 bg-gradient-to-br from-white to-gray-50 hover:-translate-y-2 hover:border-[#F41703]/30 hover:shadow-2xl hover:shadow-gray-900/10 motion-reduce:hover:translate-y-0'
-    } ${wide ? 'md:col-span-2' : ''}`}
-  >
-    {/* Subtle pattern overlay */}
-    <div className="absolute inset-0 opacity-[0.02] pointer-events-none">
-      <div className="absolute inset-0" style={{
-        backgroundImage: `radial-gradient(circle at 2px 2px, #000 1px, transparent 0)`,
-        backgroundSize: '24px 24px'
-      }} />
-    </div>
+const ServiceCard = ({ service, selected, onToggle, onOpen, delay, className, t }) => {
+  const Art = artFor(service)
+  return (
+    <Reveal as="article" delay={delay} className={className}>
+      <div className={`fx-card fx-act ${selected ? 'is-selected' : ''}`}>
+        <div className="fx-body flex flex-col p-6 lg:p-7">
+          <div className="mb-5 flex items-start justify-between">
+            <Art />
+            {selected && (
+              <span className="svc-pop flex h-8 w-8 items-center justify-center rounded-full bg-[#F41703] text-white">
+                <CheckIcon className="h-4 w-4" />
+              </span>
+            )}
+          </div>
+          <h3 className="mb-2 text-xl font-semibold leading-snug text-gray-900">{service.title}</h3>
+          <p className="mb-6 leading-relaxed text-gray-600">{service.description}</p>
 
-    {/* Top accent line */}
-    <div className={`h-1 w-full transition-all duration-300 ${
-      selected ? 'bg-gradient-to-r from-[#F41703] to-[#F97316]' : 'bg-gradient-to-r from-gray-200 to-gray-300 group-hover:from-[#F41703]/50 group-hover:to-[#F97316]/50'
-    }`} />
-
-    <div className="relative p-6">
-      <div className="mb-5 flex items-center gap-4">
-        <div className="relative flex-shrink-0">
-          <span
-            className={`flex h-14 w-14 items-center justify-center rounded-2xl text-lg font-extrabold tracking-tight transition-all duration-300 ${
-              selected
-                ? `${brandGrad} text-white shadow-lg shadow-[#F41703]/30 scale-110`
-                : 'bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 group-hover:from-[#F41703]/10 group-hover:to-[#F97316]/10 group-hover:text-[#F41703] group-hover:scale-105'
-            }`}
-          >
-            {service.number}
-          </span>
-          {/* Glow effect for selected state */}
-          {selected && (
-            <div className="absolute -inset-1 bg-gradient-to-r from-[#F41703] to-[#F97316] rounded-2xl blur opacity-30 animate-pulse" />
-          )}
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => onOpen(service)}
+              aria-label={`${t('services.viewDetails')}: ${service.title}`}
+              className={`group/more inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold text-gray-700 transition-colors hover:text-[#F41703] ${ring}`}
+            >
+              {t('services.viewDetails')}
+              <ArrowIcon className="h-4 w-4 transition-transform group-hover/more:translate-x-1" />
+            </button>
+            <button
+              type="button"
+              aria-pressed={selected}
+              aria-label={`${t('services.add')}: ${service.title}`}
+              onClick={() => onToggle(service.id)}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-5 font-semibold ${ring} ${
+                selected
+                  ? redButton
+                  : 'border border-[#F41703] text-[#F41703] transition-colors hover:bg-[#F41703] hover:text-white'
+              }`}
+            >
+              {selected ? <CheckIcon className="h-4 w-4" /> : <PlusIcon />}
+              {selected ? t('services.added') : t('services.add')}
+            </button>
+          </div>
         </div>
-        <div className="flex-1 min-w-0">
-          <h3 className="mb-1 text-xl font-bold leading-snug text-gray-900 group-hover:text-[#F41703] transition-colors">
-            {service.title}
-          </h3>
-          <p className="leading-relaxed text-gray-600 text-sm">
-            {service.description}
-          </p>
-        </div>
-        {selected && (
-          <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#F41703] text-white shadow-lg shadow-[#F41703]/30">
-            <CheckIcon className="h-4 w-4" />
-          </span>
-        )}
       </div>
-
-      <div className="mt-6 flex items-center justify-between gap-3 border-t border-gray-100/50 pt-5">
-        <button
-          type="button"
-          onClick={() => onOpen(service)}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-200 ${
-            selected
-              ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              : 'text-gray-700 hover:text-[#F41703] hover:bg-[#F41703]/5'
-          } ${ring}`}
-        >
-          {t('services.viewDetails')}
-          <ArrowIcon className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={selected}
-          onClick={() => onToggle(service.id)}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 shadow-sm ${ring} ${
-            selected
-              ? 'bg-gradient-to-r from-[#F41703] to-[#F97316] text-white hover:from-[#d31302] hover:to-[#e86a15] hover:shadow-lg hover:shadow-[#F41703]/30'
-              : 'border-2 border-[#F41703]/30 text-[#F41703] hover:border-[#F41703] hover:bg-[#F41703] hover:text-white hover:shadow-md hover:shadow-[#F41703]/20'
-          }`}
-        >
-          {selected ? (
-            <>
-              <CheckIcon className="h-4 w-4" /> {t('services.added')}
-            </>
-          ) : (
-            <>
-              <PlusIcon className="h-4 w-4" /> {t('services.add')}
-            </>
-          )}
-        </button>
-      </div>
-    </div>
-  </article>
-)
+    </Reveal>
+  )
+}
 
 /* ------------------------------------------------------------------ */
 /* Detail modal                                                       */
 /* ------------------------------------------------------------------ */
-const DetailModal = ({ service, selected, onToggle, onClose, t }) => (
-  <div
-    className="svc-fade fixed inset-0 z-50 flex items-end justify-center bg-gray-950/60 backdrop-blur-sm sm:items-center sm:p-4"
-    onClick={onClose}
-  >
+const DetailModal = ({ service, selected, onToggle, onClose, t }) => {
+  const Art = artFor(service)
+  return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t(`services.service.${service.id}.title`)}
-      onClick={(e) => e.stopPropagation()}
-      className="svc-pop flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+      className="svc-fade fixed inset-0 z-[60] flex items-end justify-center bg-gray-950/60 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={onClose}
     >
-      {/* Header */}
-      <div className={`relative overflow-hidden ${brandGrad} px-6 pb-7 pt-6 text-white sm:px-8`}>
-        <span
-          className="pointer-events-none absolute -right-4 -top-8 select-none text-[9rem] font-black leading-none text-white/10"
-          aria-hidden="true"
-        >
-          {service.number}
-        </span>
-        <div className="relative flex items-start justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center rounded-full bg-white/20 px-3 py-1 text-xs font-semibold backdrop-blur">
-              {service.phaseName} {service.phaseNumber} · {service.phaseName}
-            </span>
-            <h3 className="mt-3 text-2xl font-bold leading-tight sm:text-3xl">{service.title}</h3>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={service.title}
+        onClick={(e) => e.stopPropagation()}
+        className="svc-pop flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-6 sm:px-8">
+          <div className="is-in fx-play fx-act flex items-center gap-5">
+            <span className="flex-shrink-0"><Art /></span>
+            <div>
+              <p className="text-sm font-semibold text-[#F41703]">{service.phaseName}</p>
+              <h3 className="mt-1 text-2xl font-bold leading-tight text-gray-900 sm:text-3xl">{service.title}</h3>
+            </div>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors hover:bg-white/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
+          <button type="button" onClick={onClose} aria-label={t('services.close')} className={`${closeButton} ${ring}`}>
             <CloseIcon className="h-5 w-5" />
           </button>
         </div>
-      </div>
 
-      {/* Body */}
-      <div className="flex-1 space-y-8 overflow-y-auto px-6 py-7 sm:px-8">
-        <section>
-          <h4 className="mb-2 text-sm font-bold uppercase tracking-wider text-[#F41703]">What we do</h4>
-          <p className="leading-relaxed text-gray-700">{service.details}</p>
-        </section>
+        <div className="flex-1 space-y-8 overflow-y-auto px-6 py-7 sm:px-8">
+          <section>
+            <h4 className="mb-2 text-lg font-semibold text-gray-900">{t('services.whatWeDo')}</h4>
+            <p className="leading-relaxed text-gray-700">{service.details}</p>
+          </section>
 
-        <section>
-          <h4 className="mb-4 text-sm font-bold uppercase tracking-wider text-[#F41703]">What's included</h4>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {service.included.map((item, index) => (
-              <li key={index} className="flex items-center gap-3 rounded-xl bg-gray-50 px-4 py-3 text-gray-800">
-                <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-green-100 text-green-600">
-                  <CheckIcon className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-sm font-medium">{item}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+          <section>
+            <h4 className="mb-4 text-lg font-semibold text-gray-900">{t('services.whatsIncluded')}</h4>
+            <ul className="is-in grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              {(service.included || []).map((item, index) => (
+                <li key={index} className="flex items-start gap-3 text-gray-800" style={{ '--delay': `${200 + index * 90}ms` }}>
+                  <svg
+                    className="fx-tick mt-0.5 h-5 w-5 flex-shrink-0 text-[#F41703]"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path pathLength="1" d="M4 10.5l4 4 8.5-9" />
+                  </svg>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </section>
 
-        <section className="rounded-2xl border border-[#F41703]/15 bg-gradient-to-br from-[#FFF3EE] to-white p-5">
-          <h4 className="mb-1.5 text-sm font-bold uppercase tracking-wider text-[#F41703]">You receive</h4>
-          <p className="leading-relaxed text-gray-800">{service.deliverable}</p>
-        </section>
-      </div>
+          <section className="rounded-xl bg-gray-50 p-5">
+            <h4 className="mb-1.5 text-lg font-semibold text-gray-900">{t('services.youReceive')}</h4>
+            <p className="leading-relaxed text-gray-700">{service.deliverable}</p>
+          </section>
+        </div>
 
-      {/* Footer */}
-      <div className="flex flex-col-reverse gap-3 border-t border-gray-100 bg-white px-6 py-4 sm:flex-row sm:justify-end sm:px-8">
-        <button
-          onClick={onClose}
-          className={`rounded-xl border border-gray-300 px-6 py-3 font-semibold text-gray-700 transition-colors hover:bg-gray-50 ${ring}`}
-        >
-          Close
-        </button>
-        <button
-          onClick={() => {
-            onToggle(service.id)
-            onClose()
-          }}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl px-8 py-3 font-bold text-white shadow-lg transition-all ${ring} ${
-            selected
-              ? 'bg-green-600 shadow-green-600/25 hover:bg-green-700'
-              : `${brandGrad} shadow-[#F41703]/30 hover:shadow-xl hover:shadow-[#F41703]/40`
-          }`}
-        >
-          {selected ? (
-            <>
-              <CheckIcon className="h-5 w-5" /> {t('services.serviceSelected')}
-            </>
-          ) : (
-            t('services.selectThisService')
-          )}
-        </button>
+        <div className="flex flex-col-reverse gap-3 border-t border-gray-200 bg-white px-6 py-4 sm:flex-row sm:justify-end sm:px-8">
+          <button type="button" onClick={onClose} className={`rounded-lg px-6 py-3 font-semibold ${outlineButton} ${ring}`}>
+            {t('services.close')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onToggle(service.id)
+              onClose()
+            }}
+            className={`inline-flex items-center justify-center gap-2 rounded-lg px-8 py-3 font-semibold ${ring} ${
+              selected ? 'bg-green-600 text-white transition-colors hover:bg-green-700' : redButton
+            }`}
+          >
+            {selected && <CheckIcon className="h-5 w-5" />}
+            {selected ? t('services.serviceSelected') : t('services.selectThisService')}
+          </button>
+        </div>
       </div>
     </div>
-  </div>
-)
+  )
+}
 
 /* ------------------------------------------------------------------ */
 /* Request modal                                                      */
 /* ------------------------------------------------------------------ */
-const RequestModal = ({ selectedIds, user, loading, submitted, error, onRemove, onSubmit, onClose, onDone, t }) => (
+const RequestModal = ({ services, user, loading, submitted, error, onRemove, onSubmit, onClose, onDone, t }) => (
   <div
-    className="svc-fade fixed inset-0 z-50 flex items-end justify-center bg-gray-950/60 backdrop-blur-sm sm:items-center sm:p-4"
+    className="svc-fade fixed inset-0 z-[60] flex items-end justify-center bg-gray-950/60 backdrop-blur-sm sm:items-center sm:p-4"
     onClick={submitted ? undefined : onClose}
   >
     <div
@@ -315,116 +261,100 @@ const RequestModal = ({ selectedIds, user, loading, submitted, error, onRemove, 
       aria-modal="true"
       aria-label={t('services.submitRequest')}
       onClick={(e) => e.stopPropagation()}
-      className="svc-pop flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+      className="svc-pop flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
     >
       {submitted ? (
         <div className="px-8 py-16 text-center">
-          <div className={`mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full ${brandGrad} text-white shadow-xl shadow-[#F41703]/30`}>
-            <CheckIcon className="h-10 w-10" />
+          <div className="is-in fx-play fx-act mb-6 flex justify-center">
+            <IconQuality />
           </div>
-          <h3 className="mb-3 text-3xl font-bold text-gray-900">Request submitted</h3>
-          <p className="mx-auto mb-8 max-w-md leading-relaxed text-gray-600">
-            Your sourcing request has been submitted successfully! Our team will contact you shortly.
-          </p>
-          <button
-            onClick={onDone}
-            className={`rounded-xl px-10 py-3 font-bold text-white shadow-lg shadow-[#F41703]/30 ${brandGrad} ${ring}`}
-          >
-            Done
+          <h3 className="mb-3 text-3xl font-bold text-gray-900">{t('services.requestSubmitted')}</h3>
+          <p className="mx-auto mb-8 max-w-md leading-relaxed text-gray-600">{t('services.requestSubmittedText')}</p>
+          <button type="button" onClick={onDone} className={`rounded-lg px-10 py-3 font-semibold ${redButton} ${ring}`}>
+            {t('services.done')}
           </button>
         </div>
       ) : (
         <>
-          {/* Header */}
-          <div className={`relative overflow-hidden ${brandGrad} px-6 py-6 text-white sm:px-8`}>
-            <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" aria-hidden="true" />
-            <div className="relative flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-2xl font-bold sm:text-3xl">{t('services.submitRequest')}</h3>
-                <p className="mt-1 text-white/90">{t('services.subtitle')}</p>
-              </div>
-              <button
-                onClick={onClose}
-                aria-label="Close"
-                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors hover:bg-white/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <CloseIcon className="h-5 w-5" />
-              </button>
+          <div className="flex items-start justify-between gap-4 border-b border-gray-200 px-6 py-6 sm:px-8">
+            <div>
+              <h3 className="text-2xl font-bold text-gray-900 sm:text-3xl">{t('services.submitRequest')}</h3>
+              <p className="mt-1 text-gray-600">{t('services.subtitle')}</p>
             </div>
+            <button type="button" onClick={onClose} aria-label={t('services.close')} className={`${closeButton} ${ring}`}>
+              <CloseIcon className="h-5 w-5" />
+            </button>
           </div>
 
           <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
             <div className="flex-1 space-y-8 overflow-y-auto px-6 py-7 sm:px-8">
-              {/* Selected services */}
               <section>
-                <h4 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#F41703]">
-                  Selected services
-                  <span className="rounded-full bg-[#F41703]/10 px-2 py-0.5 text-xs">{selectedIds.length}</span>
+                <h4 className="mb-3 text-lg font-semibold text-gray-900">
+                  {t('services.yourSelectedServices')} <span className="text-[#F41703]">({services.length})</span>
                 </h4>
                 <div className="flex flex-wrap gap-2">
-                  {selectedIds.map((id) => {
-                    const s = allServices.find((x) => x.id === id)
-                    if (!s) return null
-                    return (
-                      <span
-                        key={id}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 py-1.5 pl-3 pr-1.5 text-sm font-medium text-gray-800"
+                  {services.map((s) => (
+                    <span
+                      key={s.id}
+                      className="inline-flex items-center gap-1 rounded-lg bg-gray-100 py-1 pl-3 pr-1 text-sm font-medium text-gray-800"
+                    >
+                      {s.title}
+                      <button
+                        type="button"
+                        onClick={() => onRemove(s.id)}
+                        aria-label={t('services.removeService', { name: s.title })}
+                        className={`flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-[#F41703] hover:text-white ${ring}`}
                       >
-                        {s.title}
-                        <button
-                          type="button"
-                          onClick={() => onRemove(id)}
-                          aria-label={`Remove ${s.title}`}
-                          className="flex h-5 w-5 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-[#F41703] hover:text-white"
-                        >
-                          <CloseIcon className="h-3 w-3" />
-                        </button>
-                      </span>
-                    )
-                  })}
+                        <CloseIcon className="h-3.5 w-3.5" />
+                      </button>
+                    </span>
+                  ))}
                 </div>
               </section>
 
-              {/* Requirements */}
               <section>
-                <h4 className="mb-4 text-sm font-bold uppercase tracking-wider text-[#F41703]">Your requirements</h4>
+                <h4 className="mb-4 text-lg font-semibold text-gray-900">{t('services.form.requirements')}</h4>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
-                    label="Product / Category"
+                    label={t('services.form.category')}
                     required
                     name="productCategory"
-                    placeholder="e.g., Industrial Equipment, Textiles, Electronics"
+                    placeholder={t('services.form.categoryHint')}
                     className="sm:col-span-2"
                   />
                   <Field
-                    label="Product Specifications"
+                    label={t('services.form.specs')}
                     as="textarea"
                     rows={3}
                     name="productSpecifications"
-                    placeholder="Describe your product requirements..."
+                    placeholder={t('services.form.specsHint')}
                     className="sm:col-span-2"
                   />
-                  <Field label="Quantity" required name="quantity" placeholder="e.g., 500 units" />
-                  <Field label="Target Price" name="targetPrice" placeholder="e.g., $50 per unit" />
-                  <Field label="Destination Country" required name="destinationCountry" placeholder="e.g., UAE, India, USA" />
-                  <Field label="Required Delivery Date" type="date" name="requiredDeliveryDate" />
+                  <Field label={t('services.form.quantity')} required name="quantity" placeholder={t('services.form.quantityHint')} />
+                  <Field label={t('services.form.price')} name="targetPrice" placeholder={t('services.form.priceHint')} />
+                  <Field
+                    label={t('services.form.country')}
+                    required
+                    name="destinationCountry"
+                    placeholder={t('services.form.countryHint')}
+                  />
+                  <Field label={t('services.form.date')} type="date" name="requiredDeliveryDate" />
                 </div>
               </section>
 
-              {/* Contact */}
               <section>
-                <h4 className="mb-4 text-sm font-bold uppercase tracking-wider text-[#F41703]">Contact information</h4>
+                <h4 className="mb-4 text-lg font-semibold text-gray-900">{t('services.form.contact')}</h4>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Company Name" name="companyName" placeholder="Your company name" />
+                  <Field label={t('services.form.company')} name="companyName" placeholder={t('services.form.companyHint')} />
                   <Field
-                    label="Your Name"
+                    label={t('services.form.name')}
                     required
                     name="name"
                     defaultValue={user?.name || ''}
-                    placeholder="Your full name"
+                    placeholder={t('services.form.nameHint')}
                   />
                   <Field
-                    label="Email"
+                    label={t('services.form.email')}
                     required
                     type="email"
                     name="email"
@@ -432,7 +362,7 @@ const RequestModal = ({ selectedIds, user, loading, submitted, error, onRemove, 
                     placeholder="your@email.com"
                   />
                   <Field
-                    label="WhatsApp / Phone"
+                    label={t('services.form.phone')}
                     required
                     name="phone"
                     defaultValue={user?.phone || ''}
@@ -448,19 +378,14 @@ const RequestModal = ({ selectedIds, user, loading, submitted, error, onRemove, 
               )}
             </div>
 
-            {/* Footer */}
-            <div className="flex flex-col-reverse gap-3 border-t border-gray-100 bg-white px-6 py-4 sm:flex-row sm:px-8">
-              <button
-                type="button"
-                onClick={onClose}
-                className={`rounded-xl border border-gray-300 px-6 py-3 font-semibold text-gray-700 transition-colors hover:bg-gray-50 sm:flex-1 ${ring}`}
-              >
-                Cancel
+            <div className="flex flex-col-reverse gap-3 border-t border-gray-200 bg-white px-6 py-4 sm:flex-row sm:px-8">
+              <button type="button" onClick={onClose} className={`rounded-lg px-6 py-3 font-semibold sm:flex-1 ${outlineButton} ${ring}`}>
+                {t('services.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className={`inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 font-bold text-white shadow-lg shadow-[#F41703]/30 transition-all hover:shadow-xl hover:shadow-[#F41703]/40 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-[2] ${brandGrad} ${ring}`}
+                className={`inline-flex items-center justify-center gap-2 rounded-lg px-6 py-3 font-semibold disabled:cursor-not-allowed disabled:opacity-60 sm:flex-[2] ${redButton} ${ring}`}
               >
                 {loading ? t('services.sending') : t('services.submitRequest')}
                 {!loading && <ArrowIcon />}
@@ -479,13 +404,13 @@ const RequestModal = ({ selectedIds, user, loading, submitted, error, onRemove, 
 const Services = () => {
   const { user, setUser } = useAuth()
   const { openSignup } = React.useContext(AppContext)
-  const { t } = useTranslation()
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   const [servicePhases, setServicePhases] = useState([])
   const [allServices, setAllServices] = useState([])
   const [allServiceIds, setAllServiceIds] = useState([])
   const [servicesLoading, setServicesLoading] = useState(true)
+  const [reload, setReload] = useState(0) // bumped by "Try again"
   const [selectedServices, setSelectedServices] = useState([])
   const [activeService, setActiveService] = useState(null) // detail modal
   const [showRequest, setShowRequest] = useState(false) // request form modal
@@ -516,7 +441,7 @@ const Services = () => {
     }
 
     fetchServices()
-  }, [i18n.language])
+  }, [i18n.language, reload])
 
   const allSelected = allServices.length > 0 && selectedServices.length === allServices.length
   const isSelected = (id) => selectedServices.includes(id)
@@ -597,11 +522,11 @@ const Services = () => {
       if (data.success) {
         setSubmitted(true)
       } else {
-        setSubmitError('Failed to submit request: ' + (data.message || 'Please try again.'))
+        setSubmitError(data.message ? `${t('services.submitFailed')} (${data.message})` : t('services.submitFailed'))
       }
     } catch (error) {
       console.error('Failed to submit request:', error)
-      setSubmitError('Failed to submit request. Please try again.')
+      setSubmitError(t('services.submitFailed'))
     } finally {
       setLoading(false)
     }
@@ -635,248 +560,264 @@ const Services = () => {
     return () => window.removeEventListener('keydown', onKey)
   }, [modalOpen, activeService, submitted, loading])
 
-  if (servicesLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-[#F41703] border-r-transparent"></div>
-          <p className="mt-4 text-gray-600">Loading services...</p>
-        </div>
-      </div>
-    )
-  }
+  const phaseName = (phase) => t(`services.phases.${phase.id}.name`, { defaultValue: phase.name })
+  const pickedServices = allServices.filter((s) => selectedServices.includes(s.id))
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
+    <div className="min-h-screen bg-white text-gray-900">
       <style>{`
         @keyframes svc-fade { from { opacity: 0 } to { opacity: 1 } }
         @keyframes svc-pop { from { opacity: 0; transform: translateY(18px) scale(.97) } to { opacity: 1; transform: none } }
         @keyframes svc-rise { from { opacity: 0; transform: translateY(28px) } to { opacity: 1; transform: none } }
+        @keyframes svc-travel { from { left: 0; opacity: 0 } 8%, 92% { opacity: 1 } to { left: 100%; opacity: 0 } }
         .svc-fade { animation: svc-fade .2s ease both }
         .svc-pop { animation: svc-pop .28s cubic-bezier(.2,.8,.2,1) both }
         .svc-rise { animation: svc-rise .35s cubic-bezier(.2,.8,.2,1) both }
-        @media (prefers-reduced-motion: reduce) { .svc-fade, .svc-pop, .svc-rise { animation: none } }
+        .svc-travel { animation: svc-travel 5s linear infinite }
+        @media (prefers-reduced-motion: reduce) {
+          .svc-fade, .svc-pop, .svc-rise { animation: none }
+          .svc-travel { display: none }
+        }
       `}</style>
 
       {/* ============================ HERO ============================ */}
       <section className="relative w-full h-[340px] sm:h-[420px] overflow-hidden">
         <img
           src="https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1600&h=800&fit=crop"
-          alt="International sourcing and supply chain operations"
-          className="absolute inset-0 w-full h-full object-cover"
+          alt=""
+          className="fx-hero-image absolute inset-0 w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-gray-950 via-gray-950/25 to-[#F41703]/60" />
-        <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-[#F97316]/10 blur-3xl" />
+        <div className="absolute inset-0 bg-gradient-to-br from-gray-950 via-gray-950/50 to-[#F41703]/60" />
 
-        <div className="relative mx-auto max-w-7xl px-4 h-full flex flex-col justify-center sm:px-6 lg:px-8">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-sm font-medium text-white/90 backdrop-blur w-fit">
-            <span className="h-2 w-2 rounded-full bg-[#F97316]" />
-            {t('services.subtitle')}
-          </span>
-          <h1 className="mt-6 max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-6xl">
+        <div className="fx-hero-text relative mx-auto max-w-7xl px-4 h-full flex flex-col justify-center sm:px-6 lg:px-8 sm:pb-12">
+          <h1 className="max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-6xl">
             {t('services.title')}
           </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-white/80 sm:text-xl">
-            {t('services.subtitle')}
-          </p>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-white/90 sm:text-xl">{t('services.subtitle')}</p>
         </div>
       </section>
 
-      {/* ===================== PHASE OVERVIEW STRIP ==================== */}
-      <div className="relative z-10 mx-auto -mt-20 max-w-7xl px-4 sm:px-6 lg:px-8">
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {servicePhases.map((phase) => {
-            const count = phaseCount(phase)
-            const total = phase.services.length
-            return (
-              <li key={phase.id}>
-                <a
-                  href={`#phase-${phase.id}`}
-                  className={`group block h-full rounded-2xl border border-gray-100 bg-white p-5 shadow-lg shadow-gray-900/5 transition-all hover:-translate-y-1 hover:shadow-xl motion-reduce:hover:translate-y-0 ${ring}`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className={`flex h-10 w-10 items-center justify-center rounded-xl text-white ${brandGrad}`}>
-                      {PHASE_ICONS[phase.id]}
-                    </span>
-                    <h3 className="flex-1 text-center text-lg font-bold text-gray-900">{phase.name}</h3>
-                    <span className="text-3xl font-black text-gray-200 transition-colors group-hover:text-[#F41703]/30">
-                      {phase.number}
-                    </span>
-                  </div>
-                  <p className="mt-3 text-center text-sm text-gray-500">
-                    {total} service{total !== 1 ? 's' : ''}
-                    {count > 0 && <span className="font-semibold text-[#F41703]"> · {count} selected</span>}
-                  </p>
-                  <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-gray-100">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${brandGrad}`}
-                      style={{ width: `${(count / total) * 100}%` }}
-                    />
-                  </div>
-                </a>
-              </li>
-            )
-          })}
-        </ol>
-      </div>
-
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        {/* ===================== COMPLETE SOURCING ===================== */}
-        <section
-          id="complete"
-          className="relative scroll-mt-6 overflow-hidden rounded-3xl bg-gray-950 p-8 text-white shadow-2xl sm:p-12"
-        >
-          <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-gradient-to-br from-[#F41703] to-[#F97316] opacity-30 blur-3xl" />
-          <div className="absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-[#F97316]/20 blur-3xl" />
-
-          <div className="relative grid items-center gap-10 lg:grid-cols-[1fr_auto]">
-            <div>
-              <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#F97316]">
-                Full-service option
-              </span>
-              <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Complete Sourcing Management</h2>
-              <p className="mt-3 max-w-2xl text-lg leading-relaxed text-white/75">
-                Let IndoChina Bridge manage your sourcing journey from supplier identification to final receiving.
-              </p>
-
-              <ul className="mt-6 flex flex-wrap items-center gap-y-2 text-sm font-medium">
-                {PIPELINE.map((step, i) => (
-                  <li key={step} className="flex items-center">
-                    <span className="rounded-full bg-white/10 px-3 py-1.5 text-white/90">{step}</span>
-                    {i < PIPELINE.length - 1 && <ArrowIcon className="mx-1.5 h-4 w-4 text-[#F97316]" />}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <button
-              onClick={toggleSelectAll}
-              className={`inline-flex items-center justify-center gap-2 rounded-xl px-8 py-4 text-lg font-bold shadow-xl transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 ${
-                allSelected
-                  ? 'bg-green-500 text-white hover:bg-green-600'
-                  : 'bg-white text-[#F41703] hover:bg-gray-100'
-              }`}
-            >
-              {allSelected ? (
-                <>
-                  <CheckIcon className="h-5 w-5" /> Complete service selected
-                </>
-              ) : (
-                <>
-                  Select complete service <ArrowIcon className="h-5 w-5" />
-                </>
-              )}
-            </button>
+      {servicesLoading ? (
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8" role="status">
+          <span className="sr-only">{t('services.loading')}</span>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="animate-pulse rounded-2xl border border-gray-200 p-7 motion-reduce:animate-none">
+                <div className="h-14 w-14 rounded-xl bg-gray-100" />
+                <div className="mt-6 h-5 w-2/3 rounded bg-gray-100" />
+                <div className="mt-4 h-4 w-full rounded bg-gray-100" />
+                <div className="mt-2 h-4 w-4/5 rounded bg-gray-100" />
+              </div>
+            ))}
           </div>
-        </section>
-
-        {/* ===================== INDIVIDUAL SERVICES ==================== */}
-        <div id="services" className="scroll-mt-6">
-          <div className="my-14 flex items-center gap-4">
-            <div className="h-px flex-1 bg-gray-200" />
-            <p className="text-sm font-semibold uppercase tracking-wider text-gray-500">Or build your own package</p>
-            <div className="h-px flex-1 bg-gray-200" />
+        </div>
+      ) : allServices.length === 0 ? (
+        <div className="mx-auto max-w-xl px-4 py-24 text-center">
+          <p className="text-lg text-gray-700">{t('services.loadFailed')}</p>
+          <button
+            type="button"
+            onClick={() => setReload((n) => n + 1)}
+            className={`mt-6 rounded-lg px-8 py-3 font-semibold ${redButton} ${ring}`}
+          >
+            {t('services.tryAgain')}
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* ===================== PHASE OVERVIEW ==================== */}
+          <div className="relative z-10 mx-auto mt-6 max-w-7xl px-4 sm:-mt-20 sm:px-6 lg:px-8">
+            <LightGrid>
+              <ol className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                {servicePhases.map((phase, i) => {
+                  const count = phaseCount(phase)
+                  const total = phase.services.length
+                  const Art = PHASE_ART[phase.id] || IconProduct
+                  return (
+                    <Reveal as="li" key={phase.id} delay={i * 90}>
+                      <a href={`#phase-${phase.id}`} className={`fx-card fx-act block ${ring}`}>
+                        <div className="fx-body flex flex-col p-4 sm:p-6">
+                          <Art />
+                          <h2 className="mt-4 font-semibold text-gray-900 sm:text-lg">{phaseName(phase)}</h2>
+                          <p className="mb-4 mt-1 text-sm text-gray-600">
+                            {t('services.serviceCount', { count: total })}
+                            {count > 0 && (
+                              <span className="font-semibold text-[#F41703]"> · {t('services.selectedCount', { number: count })}</span>
+                            )}
+                          </p>
+                          <div className="mt-auto h-1 overflow-hidden rounded-full bg-gray-100">
+                            <div
+                              className="h-full rounded-full bg-[#F41703] transition-all duration-500"
+                              style={{ width: `${(count / total) * 100}%` }}
+                            />
+                          </div>
+                        </div>
+                      </a>
+                    </Reveal>
+                  )
+                })}
+              </ol>
+            </LightGrid>
           </div>
 
-          <div className="mb-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <p className="text-lg text-gray-600">
-              <span className="font-bold text-gray-900">{allServices.length}</span> services available
-              {selectedServices.length > 0 && (
-                <span className="text-[#F41703]"> · {selectedServices.length} selected</span>
-              )}
-            </p>
-            <button
-              onClick={toggleSelectAll}
-              className={`rounded-xl border-2 border-[#F41703] px-6 py-2.5 font-semibold text-[#F41703] transition-colors hover:bg-[#F41703] hover:text-white ${ring}`}
-            >
-              {allSelected ? 'Deselect All Services' : 'Select All Services'}
-            </button>
-          </div>
-
-          {servicePhases.map((phase, phaseIndex) => {
-            const count = phase.services.length
-            const phaseAll = phaseCount(phase) === count
-            const gridCols = count === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
-            const oddLast = count % 2 === 1 && count !== 3
-
-            return (
-              <section key={phase.id} id={`phase-${phase.id}`} className="scroll-mt-6">
-                <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-                  <div className="flex items-center gap-5">
-                    <span className="bg-gradient-to-br from-[#F41703] to-[#F97316] bg-clip-text text-5xl font-black leading-none text-transparent sm:text-6xl">
-                      {phase.number}
-                    </span>
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-widest text-gray-400">{phase.name}</p>
-                      <h2 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">{t(`services.phases.${phase.id}.name`, { defaultValue: phase.name })}</h2>
-                      <p className="mt-0.5 text-gray-500">{t(`services.phases.${phase.id}.tagline`, { defaultValue: phase.tagline })}</p>
-                    </div>
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-20 lg:px-8">
+            {/* ===================== COMPLETE SOURCING ===================== */}
+            <Reveal>
+              <section id="complete" className="scroll-mt-24 rounded-2xl bg-gray-950 p-6 text-white sm:p-10 lg:p-12">
+                <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+                  <div>
+                    <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t('services.complete.title')}</h2>
+                    <p className="mt-3 max-w-2xl text-lg leading-relaxed text-white/80">{t('services.complete.text')}</p>
                   </div>
                   <button
-                    onClick={() => togglePhase(phase)}
-                    className={`rounded-full border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 transition-colors hover:border-[#F41703] hover:text-[#F41703] ${ring}`}
+                    type="button"
+                    onClick={toggleSelectAll}
+                    className={`inline-flex flex-shrink-0 items-center justify-center gap-2 rounded-lg px-8 py-4 text-lg font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-gray-950 ${
+                      allSelected ? 'bg-green-600 text-white transition-colors hover:bg-green-700' : redButton
+                    }`}
                   >
-                    {phaseAll ? t('services.added') : t('services.add')}
+                    {allSelected && <CheckIcon className="h-5 w-5" />}
+                    {allSelected ? t('services.complete.selected') : t('services.complete.select')}
+                    {!allSelected && <ArrowIcon className="h-5 w-5" />}
                   </button>
                 </div>
 
-                <div className={`grid grid-cols-1 gap-6 ${gridCols}`}>
-                  {phase.services.map((service, i) => (
-                    <ServiceCard
-                      key={service.id}
-                      service={{ ...service, phaseId: phase.id, phaseName: phase.name, phaseNumber: phase.number }}
-                      selected={isSelected(service.id)}
-                      onToggle={toggleService}
-                      onOpen={setActiveService}
-                      wide={oddLast && i === count - 1}
-                      t={t}
+                {/* the journey: a light travels from the supplier to the delivery */}
+                <div className="relative mt-10 lg:mt-12">
+                  <div className="absolute left-[7.14%] right-[7.14%] top-[9px] hidden h-0.5 bg-white/20 sm:block" aria-hidden="true">
+                    <div
+                      className="h-full bg-[#F41703] transition-[width] duration-1000 ease-out"
+                      style={{ width: allSelected ? '100%' : '0%' }}
                     />
-                  ))}
-                </div>
-
-                {phaseIndex < servicePhases.length - 1 && (
-                  <div className="flex justify-center py-10" aria-hidden="true">
-                    <div className="h-14 border-l-2 border-dashed border-[#F41703]/30" />
+                    {!allSelected && (
+                      <span className="svc-travel absolute -top-[2px] h-1.5 w-10 -translate-x-1/2 rounded-full bg-[#F41703]" />
+                    )}
                   </div>
-                )}
+                  <ol className="relative grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-7 sm:gap-0">
+                    {PIPELINE.map((step, i) => (
+                      <li key={step} className="flex items-center gap-3 font-medium sm:flex-col sm:text-center">
+                        <span
+                          className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-500 ${
+                            allSelected ? 'border-[#F41703] bg-[#F41703]' : 'border-white/60 bg-gray-950'
+                          }`}
+                          style={{ transitionDelay: `${i * 120}ms` }}
+                          aria-hidden="true"
+                        >
+                          {allSelected && <CheckIcon className="h-3 w-3" sw={4} />}
+                        </span>
+                        {t(`services.pipeline.${step}`)}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
               </section>
-            )
-          })}
-        </div>
+            </Reveal>
 
-        {/* Spacer for floating bar */}
-        <div className="h-28" />
-      </div>
+            {/* ===================== INDIVIDUAL SERVICES ==================== */}
+            <div id="services" className="scroll-mt-24 pt-20">
+              <Reveal className="mb-14 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+                <div>
+                  <h2 className="text-3xl font-bold tracking-tight text-gray-900 md:text-4xl">{t('services.buildOwn')}</h2>
+                  <p className="mt-3 text-lg text-gray-600">
+                    {t('services.available', { count: allServices.length })}
+                    {selectedServices.length > 0 && (
+                      <span className="font-semibold text-[#F41703]">
+                        {' '}· {t('services.selectedCount', { number: selectedServices.length })}
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <button type="button" onClick={toggleSelectAll} className={`rounded-lg px-6 py-3 font-semibold ${outlineButton} ${ring}`}>
+                  {allSelected ? t('services.deselectAll') : t('services.selectAll')}
+                </button>
+              </Reveal>
+
+              <LightGrid className="space-y-16 lg:space-y-20">
+                {servicePhases.map((phase) => {
+                  const count = phase.services.length
+                  const phaseAll = phaseCount(phase) === count
+                  return (
+                    <section
+                      key={phase.id}
+                      id={`phase-${phase.id}`}
+                      className="grid scroll-mt-24 gap-8 border-t border-gray-200 pt-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-12"
+                    >
+                      {/* stays in view beside its services while you scroll */}
+                      <div className="lg:sticky lg:top-28 lg:self-start">
+                        <Reveal>
+                          <p className="text-lg font-bold text-[#F41703]">{phase.number}</p>
+                          <h3 className="mt-1 text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">{phaseName(phase)}</h3>
+                          <p className="mt-2 text-gray-600">
+                            {t(`services.phases.${phase.id}.tagline`, { defaultValue: phase.tagline })}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => togglePhase(phase)}
+                            aria-pressed={phaseAll}
+                            className={`mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg px-5 font-semibold ${outlineButton} ${ring}`}
+                          >
+                            {phaseAll ? <CheckIcon className="h-4 w-4 text-[#F41703]" /> : <PlusIcon />}
+                            {phaseAll ? t('services.phaseAdded') : t('services.addPhase')}
+                          </button>
+                        </Reveal>
+                      </div>
+
+                      <div className="grid gap-5 sm:grid-cols-2 lg:gap-6">
+                        {phase.services.map((service, i) => (
+                          <ServiceCard
+                            key={service.id}
+                            service={{ ...service, phaseId: phase.id, phaseName: phaseName(phase) }}
+                            selected={isSelected(service.id)}
+                            onToggle={toggleService}
+                            onOpen={setActiveService}
+                            delay={(i % 2) * 110}
+                            className={count % 2 === 1 && i === count - 1 ? 'sm:col-span-2' : ''}
+                            t={t}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )
+                })}
+              </LightGrid>
+            </div>
+
+            {/* Spacer for floating bar */}
+            <div className="h-20" />
+          </div>
+        </>
+      )}
 
       {/* ===================== FLOATING SELECTION BAR ==================== */}
-      {selectedServices.length > 0 && (
+      {selectedServices.length > 0 && allServices.length > 0 && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-4 sm:pb-6">
-          <div className="svc-rise pointer-events-auto mx-auto flex max-w-4xl flex-col gap-4 rounded-2xl bg-gray-950 p-4 text-white shadow-2xl shadow-gray-900/40 ring-1 ring-white/10 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="svc-rise pointer-events-auto mx-auto flex max-w-4xl flex-col gap-3 rounded-2xl bg-gray-950 p-4 text-white shadow-2xl shadow-gray-900/40 ring-1 ring-white/10 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div className="min-w-0 sm:w-64">
-              <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-bold">{selectedServices.length}</span>
-                <span className="text-white/60">of {allServices.length} services selected</span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+              <p className="font-semibold" aria-live="polite">
+                {t('services.barCount', { number: selectedServices.length, total: allServices.length })}
+              </p>
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/15">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${brandGrad}`}
+                  className="h-full rounded-full bg-[#F41703] transition-all duration-500"
                   style={{ width: `${(selectedServices.length / allServices.length) * 100}%` }}
                 />
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            {/* on phones: leave room for the round chat button */}
+            <div className="flex items-center gap-3 pr-14 sm:pr-0">
               <button
+                type="button"
                 onClick={() => setSelectedServices([])}
-                className="rounded-lg px-3 py-2 text-sm font-semibold text-white/70 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                className="min-h-11 rounded-lg px-3 font-semibold text-white/80 transition-colors hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                Clear
+                {t('services.clear')}
               </button>
               <button
+                type="button"
                 onClick={openRequest}
-                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-6 py-3 font-bold text-white shadow-lg shadow-[#F41703]/40 transition-all hover:shadow-xl hover:shadow-[#F41703]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white sm:flex-none ${brandGrad}`}
+                className={`inline-flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-3 font-semibold leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-white sm:flex-none sm:px-6 ${redButton}`}
               >
-                Request a Sourcing Proposal <ArrowIcon />
+                {t('services.requestProposal')} <ArrowIcon />
               </button>
             </div>
           </div>
@@ -896,7 +837,7 @@ const Services = () => {
 
       {showRequest && (
         <RequestModal
-          selectedIds={selectedServices}
+          services={pickedServices}
           user={user}
           loading={loading}
           submitted={submitted}
@@ -914,34 +855,33 @@ const Services = () => {
 
       {/* Approval notice modal */}
       {approvalNotice && (
-        <div className="svc-fade fixed inset-0 z-50 flex items-center justify-center bg-gray-950/60 p-4 backdrop-blur-sm">
-          <div className="svc-pop w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-2xl">
-            <div className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full ${
-              approvalNotice === 'rejected' ? 'bg-red-100' : 'bg-amber-100'
-            }`}>
+        <div className="svc-fade fixed inset-0 z-[60] flex items-center justify-center bg-gray-950/60 p-4 backdrop-blur-sm">
+          <div role="alertdialog" aria-modal="true" className="svc-pop w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-2xl">
+            <div
+              className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full ${
+                approvalNotice === 'rejected' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'
+              }`}
+            >
               {approvalNotice === 'rejected' ? (
-                <svg className="h-8 w-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
+                <CloseIcon className="h-8 w-8" />
               ) : (
-                <svg className="h-8 w-8 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+                <Svg className="h-8 w-8">
+                  <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </Svg>
               )}
             </div>
             <h3 className="text-xl font-bold text-gray-900">
-              {approvalNotice === 'rejected' ? 'Account Not Approved' : 'Account Under Review'}
+              {approvalNotice === 'rejected' ? t('services.approval.rejectedTitle') : t('services.approval.pendingTitle')}
             </h3>
-            <p className="mt-2 text-sm leading-relaxed text-gray-600">
-              {approvalNotice === 'rejected'
-                ? 'Your account has been rejected. Please contact our support team if you believe this is a mistake.'
-                : 'Your account is pending admin approval. You will be able to submit sourcing requests and quotation requests once your account is approved.'}
+            <p className="mt-2 leading-relaxed text-gray-600">
+              {approvalNotice === 'rejected' ? t('services.approval.rejectedText') : t('services.approval.pendingText')}
             </p>
             <button
+              type="button"
               onClick={() => setApprovalNotice(null)}
-              className={`mt-6 w-full rounded-xl px-6 py-3 font-bold text-white shadow-lg transition-all ${brandGrad} ${ring}`}
+              className={`mt-6 w-full rounded-lg px-6 py-3 font-semibold ${redButton} ${ring}`}
             >
-              Got it
+              {t('services.approval.ok')}
             </button>
           </div>
         </div>

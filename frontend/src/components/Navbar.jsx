@@ -629,7 +629,7 @@ const Navbar = () => {
               </div>
             ) : (
               <button onClick={openSignup} className="bg-[#F41703] text-white px-4 py-2 rounded-lg hover:bg-[#d10f02] transition-colors duration-200 font-medium shadow-sm hover:shadow-md">
-                Sign In
+                {t('nav.signIn')}
               </button>
             )}
 
@@ -1008,7 +1008,7 @@ const Navbar = () => {
                 }}
                 className="w-full bg-[#F41703] text-white px-4 py-2 rounded-lg hover:bg-[#d10f02] transition-colors duration-200 font-medium"
               >
-                Sign In
+                {t('nav.signIn')}
               </button>
             )}
           </div>

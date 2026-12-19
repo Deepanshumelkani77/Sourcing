@@ -1,6 +1,18 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { CountUp, LightCard, LightGrid, Reveal } from '../components/effects/Effects'
+import {
+  IconChecklist,
+  IconClock,
+  IconCostSheet,
+  IconEndToEnd,
+  IconFactory,
+  IconGlobe,
+  IconQuality,
+  IconRisk,
+  IconSavings,
+} from '../components/effects/LineIcons'
 
 /**
  * Images: replace the URLs below with your own photos.
@@ -28,6 +40,21 @@ const ChevronDivider = () => (
   </svg>
 )
 
+const MISSION = [
+  { key: 'qualityFirst', Art: IconQuality },
+  { key: 'trustTransparency', Art: IconCostSheet },
+  { key: 'globalReach', Art: IconGlobe },
+]
+
+const REASONS = [
+  { key: 'expertKnowledge', Art: IconFactory },
+  { key: 'qualityAssurance', Art: IconChecklist },
+  { key: 'costEfficiency', Art: IconSavings },
+  { key: 'endToEndService', Art: IconEndToEnd },
+  { key: 'riskManagement', Art: IconRisk },
+  { key: 'support', Art: IconClock },
+]
+
 const About = () => {
   const { t } = useTranslation()
 
@@ -45,7 +72,7 @@ const About = () => {
         <img
           src={HERO_IMAGE}
           alt="Container port and cargo shipping operations"
-          className="absolute inset-0 w-full h-full object-cover"
+          className="fx-hero-image absolute inset-0 w-full h-full object-cover"
         />
         <div
           className="absolute inset-0"
@@ -54,7 +81,7 @@ const About = () => {
           }}
         />
 
-        <div className="relative z-10 h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-center">
+        <div className="fx-hero-text relative z-10 h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-center">
           <div className="flex items-center gap-2 text-sm text-white/70 mb-4">
             <span>{t('nav.home')}</span>
             <ChevronDivider />
@@ -73,11 +100,13 @@ const About = () => {
       <section className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 text-center">
-            {stats.map(([value, labelKey]) => (
-              <div key={labelKey}>
-                <div className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">{value}</div>
+            {stats.map(([value, labelKey], i) => (
+              <Reveal key={labelKey} delay={i * 90}>
+                <div className="text-4xl md:text-5xl font-bold tracking-tight text-gray-900 mb-2">
+                  <CountUp value={value} />
+                </div>
                 <div className="text-gray-600">{t(labelKey)}</div>
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -89,52 +118,55 @@ const About = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
             {/* Text */}
             <div>
-              <span className="inline-block text-sm font-semibold text-[#F41703] mb-3">
-                {t('about.story.label')}
-              </span>
-              <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6">
-                {t('about.story.title')}
-              </h2>
-              <p className="text-gray-600 leading-relaxed mb-4">
-                {t('about.story.paragraph1')}
-              </p>
-              <p className="text-gray-600 leading-relaxed mb-8">
-                {t('about.story.paragraph2')}
-              </p>
+              <Reveal>
+                <span className="inline-block text-sm font-semibold text-[#F41703] mb-3">
+                  {t('about.story.label')}
+                </span>
+                <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6">
+                  {t('about.story.title')}
+                </h2>
+                <p className="text-gray-600 leading-relaxed mb-4">
+                  {t('about.story.paragraph1')}
+                </p>
+                <p className="text-gray-600 leading-relaxed mb-8">
+                  {t('about.story.paragraph2')}
+                </p>
+              </Reveal>
 
               <ul className="space-y-3">
                 {[
                   'about.story.point1',
                   'about.story.point2',
                   'about.story.point3',
-                ].map((pointKey) => (
-                  <li key={pointKey} className="flex items-start gap-3">
+                ].map((pointKey, i) => (
+                  <Reveal as="li" key={pointKey} delay={i * 120} className="flex items-start gap-3">
                     <svg
-                      className="w-5 h-5 text-[#F41703] mt-0.5 flex-shrink-0"
+                      className="fx-tick w-5 h-5 text-[#F41703] mt-0.5 flex-shrink-0"
                       viewBox="0 0 20 20"
-                      fill="currentColor"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
                     >
-                      <path
-                        fillRule="evenodd"
-                        d="M16.7 5.3a1 1 0 010 1.4l-7.5 7.5a1 1 0 01-1.4 0L3.3 9.7a1 1 0 111.4-1.4l3.8 3.8 6.8-6.8a1 1 0 011.4 0z"
-                        clipRule="evenodd"
-                      />
+                      <path pathLength="1" d="M4 10.5l4 4 8.5-9" />
                     </svg>
                     <span className="text-gray-700">{t(pointKey)}</span>
-                  </li>
+                  </Reveal>
                 ))}
               </ul>
             </div>
 
             {/* Image */}
-            <div className="relative">
+            <Reveal className="fx-photo relative rounded-2xl overflow-hidden">
               <img
                 src={STORY_IMAGE}
                 alt="Warehouse and logistics operations"
-                className="w-full h-[380px] md:h-[500px] object-cover rounded-2xl shadow-lg"
+                className="w-full h-[380px] md:h-[500px] object-cover"
               />
               <div className="absolute inset-0 rounded-2xl ring-1 ring-inset ring-black/5" />
-            </div>
+            </Reveal>
           </div>
         </div>
       </section>
@@ -142,7 +174,7 @@ const About = () => {
       {/* ---------------- Mission ---------------- */}
       <section className="py-20 px-4 sm:px-6 lg:px-8 bg-gray-50 border-y border-gray-200">
         <div className="max-w-7xl mx-auto">
-          <div className="max-w-2xl mb-12">
+          <Reveal className="max-w-2xl mb-12">
             <span className="inline-block text-sm font-semibold text-[#F41703] mb-3">
               {t('about.mission.label')}
             </span>
@@ -152,52 +184,18 @@ const About = () => {
             <p className="text-lg text-gray-600 leading-relaxed">
               {t('about.mission.subtitle')}
             </p>
-          </div>
+          </Reveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              {
-                titleKey: 'about.mission.qualityFirst.title',
-                bodyKey: 'about.mission.qualityFirst.body',
-                icon: (
-                  <path d="M9 12l2 2 4-4M12 3l7 4v5c0 4.4-3 8.4-7 9.5-4-1.1-7-5.1-7-9.5V7l7-4z" />
-                ),
-              },
-              {
-                titleKey: 'about.mission.trustTransparency.title',
-                bodyKey: 'about.mission.trustTransparency.body',
-                icon: <path d="M12 3l8 4v6c0 4.5-3.4 8.6-8 9.5-4.6-.9-8-5-8-9.5V7l8-4z" />,
-              },
-              {
-                titleKey: 'about.mission.globalReach.title',
-                bodyKey: 'about.mission.globalReach.body',
-                icon: (
-                  <>
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M3 12h18M12 3c2.5 2.5 3.8 5.7 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.7-3.8-9s1.3-6.5 3.8-9z" />
-                  </>
-                ),
-              },
-            ].map((item) => (
-              <div
-                key={item.titleKey}
-                className="bg-white p-8 rounded-xl border border-gray-200 hover:border-[#F41703]/40 hover:shadow-md transition-all"
-              >
-                <div className="w-12 h-12 rounded-lg bg-red-50 flex items-center justify-center mb-5">
-                  <svg
-                    className="w-6 h-6 text-[#F41703]"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    {item.icon}
-                  </svg>
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-3">{t(item.titleKey)}</h3>
-                <p className="text-gray-600 leading-relaxed">{t(item.bodyKey)}</p>
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-gray-200">
+            {MISSION.map(({ key, Art }, i) => (
+              <div key={key} className="py-8 md:py-2 md:px-8 lg:px-10 first:pt-0 md:first:pt-2 md:first:pl-0 md:last:pr-0">
+                <Reveal delay={i * 130} className="fx-act">
+                  <Art />
+                  <h3 className="mt-6 mb-2 text-xl lg:text-2xl font-semibold text-gray-900">
+                    {t(`about.mission.${key}.title`)}
+                  </h3>
+                  <p className="text-gray-600 leading-relaxed">{t(`about.mission.${key}.body`)}</p>
+                </Reveal>
               </div>
             ))}
           </div>
@@ -207,7 +205,7 @@ const About = () => {
       {/* ---------------- Why Choose Us ---------------- */}
       <section className="py-20 px-4 sm:px-6 lg:px-8 bg-white">
         <div className="max-w-7xl mx-auto">
-          <div className="max-w-2xl mb-12">
+          <Reveal className="max-w-2xl mb-12">
             <span className="inline-block text-sm font-semibold text-[#F41703] mb-3">
               {t('about.whyChooseUs.label')}
             </span>
@@ -217,30 +215,26 @@ const About = () => {
             <p className="text-lg text-gray-600 leading-relaxed">
               {t('about.whyChooseUs.subtitle')}
             </p>
-          </div>
+          </Reveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-10">
-            {[
-              ['about.whyChooseUs.expertKnowledge.title', 'about.whyChooseUs.expertKnowledge.body'],
-              ['about.whyChooseUs.qualityAssurance.title', 'about.whyChooseUs.qualityAssurance.body'],
-              ['about.whyChooseUs.costEfficiency.title', 'about.whyChooseUs.costEfficiency.body'],
-              ['about.whyChooseUs.endToEndService.title', 'about.whyChooseUs.endToEndService.body'],
-              ['about.whyChooseUs.riskManagement.title', 'about.whyChooseUs.riskManagement.body'],
-              ['about.whyChooseUs.support.title', 'about.whyChooseUs.support.body'],
-            ].map(([titleKey, bodyKey]) => (
-              <div key={titleKey} className="border-t-2 border-gray-100 pt-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-2">{t(titleKey)}</h3>
-                <p className="text-gray-600 leading-relaxed">{t(bodyKey)}</p>
-              </div>
+          <LightGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 lg:gap-6">
+            {REASONS.map(({ key, Art }, i) => (
+              <LightCard
+                key={key}
+                Art={Art}
+                title={t(`about.whyChooseUs.${key}.title`)}
+                body={t(`about.whyChooseUs.${key}.body`)}
+                delay={(i % 3) * 110}
+              />
             ))}
-          </div>
+          </LightGrid>
         </div>
       </section>
 
       {/* ---------------- CTA ---------------- */}
       <section className="px-4 sm:px-6 lg:px-8 pb-20 bg-white">
         <div className="max-w-7xl mx-auto">
-          <div className="relative rounded-2xl overflow-hidden">
+          <Reveal className="relative rounded-2xl overflow-hidden">
             <img
               src={CTA_IMAGE}
               alt="Cargo ship loaded with containers"
@@ -258,7 +252,7 @@ const About = () => {
                 {t('about.cta.button')}
               </Link>
             </div>
-          </div>
+          </Reveal>
         </div>
       </section>
     </div>

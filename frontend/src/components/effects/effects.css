@@ -1,0 +1,162 @@
+/* Shared by the "What We Do" section and the About page: blocks rise in,
+   their icons draw themselves, and each icon acts out its meaning on hover.
+   Put .fx-act on the block whose hover starts the icon movement. */
+
+.fx-card {
+  --x: -400px;
+  --y: -400px;
+  position: relative;
+  height: 100%;
+  padding: 1px; /* the visible border: the layer below shows through */
+  border-radius: 1rem;
+  background:
+    radial-gradient(260px circle at var(--x) var(--y), #f41703, transparent 70%),
+    #e5e7eb;
+  box-shadow: 0 1px 2px rgb(17 24 39 / 0.04);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+}
+.fx-body {
+  height: 100%;
+  border-radius: calc(1rem - 1px);
+  background:
+    radial-gradient(320px circle at var(--x) var(--y), rgb(244 23 3 / 0.05), transparent 70%),
+    #fff;
+}
+
+.fx-card.is-selected {
+  background: #f41703;
+  box-shadow: 0 0 0 1px #f41703;
+}
+
+/* ---------- entrance ---------- */
+.fx-reveal { opacity: 0; }
+.fx-reveal.is-in {
+  opacity: 1;
+  animation: fx-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0ms) backwards;
+}
+.is-in .fx-icon :is(path, circle, rect) {
+  animation: fx-draw 1.1s ease-in-out calc(var(--delay, 0ms) + 250ms) backwards;
+}
+@keyframes fx-rise {
+  from { opacity: 0; transform: translateY(32px); }
+}
+@keyframes fx-draw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+
+.is-in .fx-tick path { animation: fx-draw 0.5s ease-out var(--delay, 0ms) backwards; }
+/* photo uncovers from the left while it settles to its normal size */
+.fx-photo.is-in { animation: fx-uncover 1.1s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.fx-photo.is-in img { animation: fx-settle 1.6s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes fx-uncover {
+  from { clip-path: inset(0 100% 0 0 round 1rem); }
+  to { clip-path: inset(0 0 0 0 round 1rem); }
+}
+@keyframes fx-settle { from { transform: scale(1.12); } }
+/* top of a page: plays at once, without waiting for scrolling */
+.fx-hero-image { animation: fx-settle 2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.fx-hero-text > * { animation: fx-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.fx-hero-text > :nth-child(2) { animation-delay: 120ms; }
+.fx-hero-text > :nth-child(3) { animation-delay: 240ms; }
+
+/* ---------- shipping routes: lines draw out from China, then shipments travel along them ---------- */
+.fx-route { stroke-opacity: 0.3; transition: stroke-opacity 0.3s ease; }
+.fx-routes .is-active .fx-route { stroke-opacity: 1; }
+.fx-port { transition: fill 0.3s ease; }
+.fx-routes .is-active .fx-port { fill: #f41703; }
+.is-in .fx-route { animation: fx-draw 1.4s ease-in-out 0.3s backwards; }
+.fx-ship { stroke-dasharray: 0.05 1.05; stroke-dashoffset: 0.06; opacity: 0; }
+.is-in .fx-ship {
+  opacity: 1;
+  animation:
+    fx-fade 0.4s ease 1.7s backwards,
+    fx-travel 3.5s linear var(--ship-delay, 0s) infinite;
+}
+@keyframes fx-fade { from { opacity: 0; } }
+@keyframes fx-travel {
+  from { stroke-dashoffset: 0.06; }
+  to { stroke-dashoffset: -1.04; }
+}
+
+/* ---------- icon movements ---------- */
+.fx-icon { overflow: visible; }
+.fx-tile .fx-icon { width: 32px; height: 32px; stroke-width: 2.8; }
+.fx-icon g { transform-box: fill-box; transform-origin: center; }
+.fx-lid { transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes fx-turn { to { transform: rotate(120deg); } }
+@keyframes fx-turn-back { to { transform: rotate(-180deg); } }
+@keyframes fx-spin { to { transform: rotate(360deg); } }
+@keyframes fx-nudge {
+  20%, 60% { transform: translateY(-3px); }
+  40%, 80% { transform: translateY(0); }
+}
+@keyframes fx-lift { 50% { transform: translateY(-6px); } }
+@keyframes fx-scan {
+  25% { transform: translate(-3px, -2px); }
+  50% { transform: translate(3px, -3px); }
+  75% { transform: translate(2px, 3px); }
+}
+@keyframes fx-rock {
+  25% { transform: rotate(-4deg); }
+  75% { transform: rotate(4deg); }
+}
+@keyframes fx-wave {
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+@media (hover: hover) {
+  .fx-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 40px -16px rgb(17 24 39 / 0.18);
+  }
+  .fx-act:hover .fx-turn { animation: fx-turn 1.6s ease-in-out; }
+  .fx-act:hover .fx-turn-back { animation: fx-turn-back 1.6s ease-in-out; }
+  .fx-act:hover .fx-lid { transform: translateY(-6px); }
+  .fx-act:hover .fx-scan { animation: fx-scan 1.8s ease-in-out; }
+  .fx-act:hover .fx-spin { animation: fx-spin 1.8s ease-in-out; }
+  .fx-act:hover .fx-nudge { animation: fx-nudge 1.2s ease-in-out; }
+  .fx-act:hover .fx-redraw { animation: fx-draw 0.8s ease-in-out; }
+  .fx-act:hover .fx-rock { animation: fx-rock 1.8s ease-in-out infinite; }
+  .fx-act:hover .fx-wave { animation: fx-wave 1.8s ease-in-out infinite; }
+}
+
+/* Phones have no hover: play each movement once, after the icon is drawn. */
+@media (hover: none) {
+  .is-in .fx-turn { animation: fx-turn 1.6s ease-in-out 1.4s; }
+  .is-in .fx-turn-back { animation: fx-turn-back 1.6s ease-in-out 1.4s; }
+  .is-in .fx-lid { animation: fx-lift 1s ease-in-out 1.4s; }
+  .is-in .fx-scan { animation: fx-scan 1.8s ease-in-out 1.4s; }
+  .is-in .fx-spin { animation: fx-spin 1.8s ease-in-out 1.4s; }
+  .is-in .fx-nudge { animation: fx-nudge 1.2s ease-in-out 1.4s; }
+  .is-in .fx-rock { animation: fx-rock 1.8s ease-in-out 1.4s 2; }
+  .is-in .fx-wave { animation: fx-wave 1.8s ease-in-out 1.4s 2; }
+}
+
+/* .fx-play: the same, on every screen, for an icon shown one at a time */
+.fx-play .fx-turn { animation: fx-turn 1.6s ease-in-out 1.4s; }
+.fx-play .fx-turn-back { animation: fx-turn-back 1.6s ease-in-out 1.4s; }
+.fx-play .fx-lid { animation: fx-lift 1s ease-in-out 1.4s; }
+.fx-play .fx-scan { animation: fx-scan 1.8s ease-in-out 1.4s; }
+.fx-play .fx-spin { animation: fx-spin 1.8s ease-in-out 1.4s; }
+.fx-play .fx-nudge { animation: fx-nudge 1.2s ease-in-out 1.4s; }
+.fx-play .fx-rock { animation: fx-rock 1.8s ease-in-out 1.4s 2; }
+.fx-play .fx-wave { animation: fx-wave 1.8s ease-in-out 1.4s 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-reveal { opacity: 1; }
+  .is-in .fx-ship { opacity: 0; }
+  .fx-reveal.is-in,
+  .fx-photo.is-in img,
+  .is-in .fx-tick path,
+  .is-in .fx-route,
+  .is-in .fx-ship,
+  .fx-hero-image,
+  .fx-hero-text > *,
+  .fx-card,
+  .fx-act .fx-icon * { animation: none !important; transition: none !important; }
+  .fx-card:hover,
+  .fx-act:hover .fx-lid { transform: none; }
+}

@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react'
+import { tx, msg } from '../../../utils/portalText'
 
 // Small UI kit for the supplier portal, styled to match the website.
 
@@ -96,14 +97,14 @@ export const Field = ({ label, required, hint, error, children, className, locke
           {label}
           {required && <span className="text-[#F41703]">*</span>}
           {locked && (
-            <span title="Verified details can only be changed by our team" className="inline-flex items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">
-              <Icon d={ICONS.lock} className="h-3 w-3" strokeWidth={2.2} /> Locked
+            <span title={tx('Verified details can only be changed by our team')} className="inline-flex items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+              <Icon d={ICONS.lock} className="h-3 w-3" strokeWidth={2.2} /> {' '}{tx('Locked')}
             </span>
           )}
         </label>
       )}
       {child}
-      {error ? <p role="alert" className="mt-1 text-xs font-medium text-red-600">{error}</p> : hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
+      {error ? <p role="alert" className="mt-1 text-xs font-medium text-red-600">{msg(error)}</p> : hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
     </div>
   )
 }
@@ -116,7 +117,7 @@ export const Textarea = ({ className, rows = 3, ...props }) => <textarea rows={r
 export const Select = ({ options = [], placeholder, className, children, ...props }) => (
   <select className={cx(CONTROL, className)} {...props}>
     {placeholder !== undefined && <option value="">{placeholder}</option>}
-    {options.map((o) => (typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>))}
+    {options.map((o) => (typeof o === 'string' ? <option key={o} value={o}>{tx(o)}</option> : <option key={o.value} value={o.value}>{tx(o.label)}</option>))}
     {children}
   </select>
 )
@@ -141,10 +142,12 @@ export const Toggle = ({ checked, onChange, label, hint, disabled }) => (
 )
 
 // Free-text chips with optional suggestions; Enter or comma adds a value
-export const TagInput = ({ value = [], onChange, placeholder = 'Type and press Enter', suggestions = [], max = 30 }) => {
+export const TagInput = ({ value = [], onChange, placeholder = tx('Type and press Enter'), suggestions = [], max = 30 }) => {
   const [text, setText] = useState('')
   const add = (raw) => {
-    const v = String(raw || '').trim().replace(/,$/, '')
+    const typed = String(raw || '').trim().replace(/[,，]$/, '')
+    // A suggestion typed in Chinese is saved under its usual English name
+    const v = suggestions.find((s) => tx(s) === typed) || typed
     if (!v || value.length >= max) return
     if (!value.some((x) => x.toLowerCase() === v.toLowerCase())) onChange([...value, v])
     setText('')
@@ -155,13 +158,13 @@ export const TagInput = ({ value = [], onChange, placeholder = 'Type and press E
       <div className="flex min-h-[44px] flex-wrap items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2 py-1.5 focus-within:border-[#F41703] focus-within:ring-2 focus-within:ring-[#F41703]/15">
         {value.map((v) => (
           <span key={v} className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-1 text-xs font-medium text-red-700">
-            {v}
-            <button type="button" onClick={() => onChange(value.filter((x) => x !== v))} aria-label={`Remove ${v}`} className="text-red-400 hover:text-red-700">×</button>
+            {tx(v)}
+            <button type="button" onClick={() => onChange(value.filter((x) => x !== v))} aria-label={tx('Remove {{name}}', { name: tx(v) })} className="text-red-400 hover:text-red-700">×</button>
           </span>
         ))}
         <input
           value={text}
-          onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value) : setText(e.target.value))}
+          onChange={(e) => (/[,，]$/.test(e.target.value) ? add(e.target.value) : setText(e.target.value))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') { e.preventDefault(); add(text) }
             if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1))
@@ -175,7 +178,7 @@ export const TagInput = ({ value = [], onChange, placeholder = 'Type and press E
         <div className="mt-2 flex flex-wrap gap-1.5">
           {remaining.slice(0, 12).map((s) => (
             <button key={s} type="button" onClick={() => add(s)} className="rounded-full border border-dashed border-gray-300 px-2.5 py-0.5 text-xs text-gray-500 hover:border-[#F41703] hover:text-[#F41703]">
-              + {s}
+              + {tx(s)}
             </button>
           ))}
         </div>
@@ -226,7 +229,7 @@ export const Modal = ({ open, title, subtitle, onClose, children, footer, size =
             <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
             {subtitle && <p className="mt-0.5 text-sm text-gray-500">{subtitle}</p>}
           </div>
-          <button onClick={onClose} aria-label="Close" className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600">✕</button>
+          <button onClick={onClose} aria-label={tx('Close')} className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-gray-100 bg-gray-50 px-6 py-3">{footer}</div>}
@@ -235,7 +238,7 @@ export const Modal = ({ open, title, subtitle, onClose, children, footer, size =
   )
 }
 
-export const ConfirmDialog = ({ open, title, message, confirmLabel = 'Confirm', tone = 'danger', busy, onConfirm, onClose }) => (
+export const ConfirmDialog = ({ open, title, message, confirmLabel = tx('Confirm'), tone = 'danger', busy, onConfirm, onClose }) => (
   <Modal
     open={open}
     title={title}
@@ -243,7 +246,7 @@ export const ConfirmDialog = ({ open, title, message, confirmLabel = 'Confirm', 
     onClose={onClose}
     footer={
       <>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+        <Button variant="secondary" onClick={onClose} disabled={busy}>{tx('Cancel')}</Button>
         <Button variant={tone === 'danger' ? 'primary' : tone} loading={busy} onClick={onConfirm}>{confirmLabel}</Button>
       </>
     }
@@ -268,8 +271,8 @@ export const EmptyState = ({ icon = 'box', title, message, action }) => (
 export const ErrorBanner = ({ message, onRetry }) =>
   message ? (
     <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-      <span>{message}</span>
-      {onRetry && <button onClick={onRetry} className="font-semibold underline">Try again</button>}
+      <span>{msg(message)}</span>
+      {onRetry && <button onClick={onRetry} className="font-semibold underline">{tx('Try again')}</button>}
     </div>
   ) : null
 
@@ -278,11 +281,11 @@ export const SaveBar = ({ dirty, saving, onSave, onReset }) =>
   dirty ? (
     <div className="sticky bottom-4 z-20 mt-6 flex flex-col items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white/95 px-5 py-3 shadow-lg backdrop-blur sm:flex-row">
       <p className="flex items-center gap-2 text-sm font-medium text-gray-700">
-        <span className="h-2 w-2 rounded-full bg-amber-500" /> You have unsaved changes
+        <span className="h-2 w-2 rounded-full bg-amber-500" /> {' '}{tx('You have unsaved changes')}
       </p>
       <div className="flex gap-2">
-        <Button variant="secondary" onClick={onReset} disabled={saving}>Discard</Button>
-        <Button icon="check" loading={saving} onClick={onSave}>Save changes</Button>
+        <Button variant="secondary" onClick={onReset} disabled={saving}>{tx('Discard')}</Button>
+        <Button icon="check" loading={saving} onClick={onSave}>{tx('Save changes')}</Button>
       </div>
     </div>
   ) : null
@@ -311,7 +314,7 @@ export const Toaster = () => {
           )}
         >
           <Icon d={t.type === 'error' ? ICONS.info : ICONS.check} className="mt-0.5 h-4 w-4 flex-shrink-0" strokeWidth={2.2} />
-          {t.message}
+          {msg(t.message)}
         </div>
       ))}
     </div>
@@ -344,7 +347,7 @@ const PLAN_BADGE = {
 export const PlanBadge = ({ plan, name, className }) => (
   <Badge className={cx(PLAN_BADGE[plan] || PLAN_BADGE.free, className)}>
     <Icon d={plan === 'enterprise' ? ICONS.crown : ICONS.star} className="h-3 w-3" strokeWidth={2.2} />
-    {name || 'Free Plan'}
+    {tx(name || 'Free Plan')}
   </Badge>
 )
 
@@ -375,11 +378,11 @@ export const LockedFeature = ({ title, message, plan = 'Basic', onUpgrade, compa
     <div className={cx(compact ? 'min-w-0 flex-1' : 'mt-4 max-w-md')}>
       <p className={cx('font-semibold text-gray-900', compact ? 'text-sm' : '')}>{title}</p>
       {message && <p className={cx('text-gray-600', compact ? 'text-xs' : 'mt-1 text-sm')}>{message}</p>}
-      {!compact && <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-indigo-600">Included from the {plan} plan</p>}
+      {!compact && <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-indigo-600">{tx('Included from the {{plan}} plan', { plan: tx(plan) })}</p>}
     </div>
     {onUpgrade && (
       <Button size="sm" icon="star" onClick={onUpgrade} className={compact ? 'flex-shrink-0' : 'mt-5'}>
-        {compact ? `Upgrade to ${plan}` : 'View plans'}
+        {compact ? tx('Upgrade to {{plan}}', { plan: tx(plan) }) : tx('View plans')}
       </Button>
     )}
   </div>

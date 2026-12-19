@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { apiError, updateSupplierProfile } from '../../../services/supplierPortalApi'
 import { CATEGORY_SUGGESTIONS, CURRENCIES, INCOTERMS, MARKET_SUGGESTIONS } from '../../../utils/supplierOptions'
 import { Card, ChipSelect, Field, Input, SaveBar, Select, TagInput, Textarea, Toggle, toast, useForm } from './ui'
+import { tx, isZh } from '../../../utils/portalText'
 
 const numOrEmpty = (n) => (n === null || n === undefined ? '' : String(n))
 
@@ -71,70 +72,70 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange }) => {
 
   return (
     <div className="space-y-6">
-      <Card title="What you make" subtitle="Product categories and main products are used to match you with sourcing requests.">
+      <Card title={tx('What you make')} subtitle={tx('Product categories and main products are used to match you with sourcing requests.')}>
         <div className="space-y-5">
-          <Field label="Product categories" required>
-            <TagInput value={cap.categories} onChange={(val) => setIn('capabilities', 'categories', val)} suggestions={CATEGORY_SUGGESTIONS} placeholder="e.g. Packaging Machinery" />
+          <Field label={tx('Product categories')} required>
+            <TagInput value={cap.categories} onChange={(val) => setIn('capabilities', 'categories', val)} suggestions={CATEGORY_SUGGESTIONS} placeholder={tx('e.g. Packaging Machinery')} />
           </Field>
-          <Field label="Main products" required hint="Press Enter after each product">
-            <TagInput value={cap.mainProducts} onChange={(val) => setIn('capabilities', 'mainProducts', val)} placeholder="e.g. Automatic filling machine" />
+          <Field label={tx('Main products')} required hint={tx('Press Enter after each product')}>
+            <TagInput value={cap.mainProducts} onChange={(val) => setIn('capabilities', 'mainProducts', val)} placeholder={tx('e.g. Automatic filling machine')} />
           </Field>
-          <Field label="Key specifications & materials">
-            <Textarea rows={4} value={cap.specifications} onChange={(e) => setIn('capabilities', 'specifications', e.target.value)} placeholder="Models, sizes, materials, power ratings, standards you build to..." />
+          <Field label={tx('Key specifications & materials')}>
+            <Textarea rows={4} value={cap.specifications} onChange={(e) => setIn('capabilities', 'specifications', e.target.value)} placeholder={tx('Models, sizes, materials, power ratings, standards you build to...')} />
           </Field>
         </div>
       </Card>
 
-      <Card title="Production capacity">
+      <Card title={tx('Production capacity')}>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Monthly capacity" required hint="e.g. 50 machines / month or 20,000 pcs / month">
+          <Field label={tx('Monthly capacity')} required hint={tx('e.g. 50 machines / month or 20,000 pcs / month')}>
             <Input value={cap.monthlyCapacity} onChange={(e) => setIn('capabilities', 'monthlyCapacity', e.target.value)} />
           </Field>
-          <Field label="Minimum order quantity (MOQ)" hint="General MOQ; product-specific MOQs go in the catalogue">
-            <Input value={cap.moqNotes} onChange={(e) => setIn('capabilities', 'moqNotes', e.target.value)} placeholder="e.g. 1 set, or 500 pcs per model" />
+          <Field label={tx('Minimum order quantity (MOQ)')} hint={tx('General MOQ; product-specific MOQs go in the catalogue')}>
+            <Input value={cap.moqNotes} onChange={(e) => setIn('capabilities', 'moqNotes', e.target.value)} placeholder={tx('e.g. 1 set, or 500 pcs per model')} />
           </Field>
         </div>
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
-          <Toggle checked={cap.oem} onChange={(val) => setIn('capabilities', 'oem', val)} label="OEM" hint="Build to the buyer's design" />
-          <Toggle checked={cap.odm} onChange={(val) => setIn('capabilities', 'odm', val)} label="ODM" hint="Your design, buyer's brand" />
-          <Toggle checked={cap.privateLabel} onChange={(val) => setIn('capabilities', 'privateLabel', val)} label="Private label" hint="Custom logo and packaging" />
+          <Toggle checked={cap.oem} onChange={(val) => setIn('capabilities', 'oem', val)} label="OEM" hint={tx('Build to the buyer\'s design')} />
+          <Toggle checked={cap.odm} onChange={(val) => setIn('capabilities', 'odm', val)} label="ODM" hint={tx('Your design, buyer\'s brand')} />
+          <Toggle checked={cap.privateLabel} onChange={(val) => setIn('capabilities', 'privateLabel', val)} label={tx('Private label')} hint={tx('Custom logo and packaging')} />
         </div>
-        <Field label="Customization notes" className="mt-5">
-          <Textarea value={cap.customizationNotes} onChange={(e) => setIn('capabilities', 'customizationNotes', e.target.value)} placeholder="Voltage, colours, packaging, branding options..." />
+        <Field label={tx('Customization notes')} className="mt-5">
+          <Textarea value={cap.customizationNotes} onChange={(e) => setIn('capabilities', 'customizationNotes', e.target.value)} placeholder={tx('Voltage, colours, packaging, branding options...')} />
         </Field>
-        <Field label="Target markets" className="mt-5">
-          <TagInput value={cap.targetMarkets} onChange={(val) => setIn('capabilities', 'targetMarkets', val)} suggestions={MARKET_SUGGESTIONS} placeholder="Where would you like to sell?" />
+        <Field label={tx('Target markets')} className="mt-5">
+          <TagInput value={cap.targetMarkets} onChange={(val) => setIn('capabilities', 'targetMarkets', val)} suggestions={MARKET_SUGGESTIONS} placeholder={tx('Where would you like to sell?')} />
         </Field>
       </Card>
 
-      <Card title="Commercial terms" subtitle="Indicative terms. Every order is confirmed by quotation.">
+      <Card title={tx('Commercial terms')} subtitle={tx('Indicative terms. Every order is confirmed by quotation.')}>
         <div className="grid gap-5 sm:grid-cols-3">
-          <Field label="Quoting currency">
+          <Field label={tx('Quoting currency')}>
             <Select value={com.currency} onChange={(e) => setIn('commercial', 'currency', e.target.value)} options={CURRENCIES} />
           </Field>
-          <Field label="Typical lead time (days)" hint="From deposit to ready for shipment">
+          <Field label={tx('Typical lead time (days)')} hint={tx('From deposit to ready for shipment')}>
             <Input type="number" inputMode="numeric" min={0} value={com.leadTimeDays} onChange={(e) => setIn('commercial', 'leadTimeDays', e.target.value)} />
           </Field>
-          <Field label="Quotation validity (days)">
+          <Field label={tx('Quotation validity (days)')}>
             <Input type="number" inputMode="numeric" min={0} value={com.quotationValidityDays} onChange={(e) => setIn('commercial', 'quotationValidityDays', e.target.value)} />
           </Field>
-          <Field label="Payment terms" required className="sm:col-span-3">
-            <Input value={com.paymentTerms} onChange={(e) => setIn('commercial', 'paymentTerms', e.target.value)} list="payment-term-options" placeholder="e.g. 30% deposit, 70% before shipment" />
+          <Field label={tx('Payment terms')} required className="sm:col-span-3">
+            <Input value={com.paymentTerms} onChange={(e) => setIn('commercial', 'paymentTerms', e.target.value)} list="payment-term-options" placeholder={tx('e.g. 30% deposit, 70% before shipment')} />
           </Field>
-          <datalist id="payment-term-options">{PAYMENT_SUGGESTIONS.map((p) => <option key={p} value={p} />)}</datalist>
+          <datalist id="payment-term-options">{PAYMENT_SUGGESTIONS.map((p) => <option key={p} value={p} label={isZh() ? tx(p) : undefined} />)}</datalist>
         </div>
-        <Field label="Incoterms you can offer" className="mt-5">
+        <Field label={tx('Incoterms you can offer')} className="mt-5">
           <ChipSelect options={INCOTERMS} value={com.incoterms} onChange={(val) => setIn('commercial', 'incoterms', val)} />
         </Field>
-        <Field label="Ports of loading" className="mt-5">
-          <TagInput value={com.portsOfLoading} onChange={(val) => setIn('commercial', 'portsOfLoading', val)} suggestions={PORT_SUGGESTIONS} placeholder="e.g. Ningbo" />
+        <Field label={tx('Ports of loading')} className="mt-5">
+          <TagInput value={com.portsOfLoading} onChange={(val) => setIn('commercial', 'portsOfLoading', val)} suggestions={PORT_SUGGESTIONS} placeholder={tx('e.g. Ningbo')} />
         </Field>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
-          <Field label="Pricing notes">
-            <Textarea value={com.priceNotes} onChange={(e) => setIn('commercial', 'priceNotes', e.target.value)} placeholder="Volume discounts, price validity, what's included..." />
+          <Field label={tx('Pricing notes')}>
+            <Textarea value={com.priceNotes} onChange={(e) => setIn('commercial', 'priceNotes', e.target.value)} placeholder={tx('Volume discounts, price validity, what\'s included...')} />
           </Field>
-          <Field label="Packing & shipping notes">
-            <Textarea value={com.shippingNotes} onChange={(e) => setIn('commercial', 'shippingNotes', e.target.value)} placeholder="Export packing, container loading, sea / air options..." />
+          <Field label={tx('Packing & shipping notes')}>
+            <Textarea value={com.shippingNotes} onChange={(e) => setIn('commercial', 'shippingNotes', e.target.value)} placeholder={tx('Export packing, container loading, sea / air options...')} />
           </Field>
         </div>
       </Card>

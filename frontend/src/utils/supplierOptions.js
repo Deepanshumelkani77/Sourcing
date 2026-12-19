@@ -1,6 +1,8 @@
 // Option lists and labels for the supplier portal.
 // Values mirror backend/utils/supplierConstants.js
 
+import { dateText } from './portalText'
+
 export const SUPPLIER_TYPES = {
   manufacturer: 'Manufacturer',
   trading_company: 'Trading company',
@@ -106,7 +108,7 @@ export const CHINA_PROVINCES = [
 
 export const toOptions = (map) => Object.entries(map).map(([value, label]) => ({ value, label }))
 
-export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
+export const fmtDate = (d) => (d ? dateText(d) : '—')
 export const toInputDate = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '')
 export const fmtFileSize = (b) => {
   if (!b && b !== 0) return ''
