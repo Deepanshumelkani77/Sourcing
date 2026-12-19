@@ -57,14 +57,18 @@ export const LightGrid = ({ className = '', children }) => {
   )
 }
 
-/** White card with an animated line icon. */
-export const LightCard = ({ Art, title, body, delay }) => (
+/** White card with an animated line icon: above the text, or beside it with `row`. */
+export const LightCard = ({ Art, title, body, delay, row = false }) => (
   <Reveal delay={delay}>
     <div className="fx-card fx-act">
-      <div className="fx-body p-7 lg:p-8">
-        <Art />
-        <h3 className="mt-7 mb-2 text-xl lg:text-2xl font-semibold text-gray-900">{title}</h3>
-        <p className="text-gray-600 leading-relaxed">{body}</p>
+      <div className={`fx-body ${row ? 'flex items-start gap-5 p-6 lg:p-7' : 'p-7 lg:p-8'}`}>
+        <div className="shrink-0">
+          <Art />
+        </div>
+        <div className={row ? 'min-w-0' : 'mt-7'}>
+          <h3 className={`mb-2 text-xl font-semibold text-gray-900 ${row ? '' : 'lg:text-2xl'}`}>{title}</h3>
+          <p className="text-gray-600 leading-relaxed">{body}</p>
+        </div>
       </div>
     </div>
   </Reveal>

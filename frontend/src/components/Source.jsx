@@ -171,7 +171,7 @@ const Source = () => {
   const { t } = useTranslation()
 
   return (
-    <section className="py-20 md:py-24 px-4 bg-white overflow-hidden">
+    <section className="py-20 md:py-12 px-4 bg-white overflow-hidden">
       <div className="max-w-7xl mx-auto">
         <Reveal className="text-center mb-14 md:mb-16">
           <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-gray-900 mb-4">{t('source.title')}</h2>

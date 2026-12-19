@@ -39,6 +39,7 @@ const WhatWeDo = () => {
           {SERVICES.map(({ key, Art }, i) => (
             <LightCard
               key={key}
+              row
               Art={Art}
               title={t(`whatWeDo.${key}.title`)}
               body={t(`whatWeDo.${key}.body`)}
