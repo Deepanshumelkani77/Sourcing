@@ -3,8 +3,8 @@ import { formatMoney } from '../../utils/supplierPlans'
 import { freeMonthsText } from './OfferBanner'
 
 // Subscription plan table, laid out like the approved plan sheet: plan, price and
-// audience on the left, included benefits on the right. Used on the public
-// supplier page and inside the supplier portal.
+// audience on the left, included benefits on the right. Shown to signed-in
+// suppliers, on the supplier page and inside the supplier portal.
 //
 // renderAction(plan) → optional node shown under the plan's price (e.g. a button)
 // currentPlan        → highlights the supplier's current plan
@@ -16,14 +16,9 @@ const Check = () => (
   </svg>
 )
 
-const PlanTable = ({ plans = [], currentPlan, offer, renderAction, title = 'Recommended Subscription Plans', subtitle }) => (
+const PlanTable = ({ plans = [], currentPlan, offer, renderAction, subtitle }) => (
   <div>
-    {title && (
-      <div className="mb-5">
-        <h2 className="text-2xl font-bold tracking-tight text-[#1d3b5c] sm:text-3xl">{title}</h2>
-        {subtitle && <p className="mt-1 text-sm text-gray-500">{subtitle}</p>}
-      </div>
-    )}
+    {subtitle && <p className="mb-5 text-sm text-gray-500">{subtitle}</p>}
     <div className="space-y-4">
       {plans.map((p) => {
         const current = currentPlan === p.key

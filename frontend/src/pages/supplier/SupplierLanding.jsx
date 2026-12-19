@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSupplierAuth } from '../../context/SupplierAuthProvider'
-import { getSupplierPlans } from '../../services/supplierPortalApi'
+import { getSupplierPlans, getSupplierSubscription } from '../../services/supplierPortalApi'
 import PlanTable from '../../components/supplier/PlanTable'
-import OfferBanner, { freeMonthsText } from '../../components/supplier/OfferBanner'
-import OfferPopup from '../../components/supplier/OfferPopup'
+import { VisitorOfferPopup } from '../../components/supplier/OfferPopup'
 import { fmtDate } from '../../utils/supplierOptions'
+
+const PLANS_PAGE = '/supplier/portal?section=subscription'
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=1800&q=80'
 const SIDE_IMAGE = 'https://images.unsplash.com/photo-1565793298595-6a879b1d9492?auto=format&fit=crop&w=1200&q=80'
@@ -113,35 +114,44 @@ const PrimaryCta = ({ supplierAccount, openSupplierAuth, className = '' }) =>
   )
 
 const SupplierLanding = () => {
-  const { supplierAccount, openSupplierAuth } = useSupplierAuth()
+  const { supplierAccount, supplierLoading, openSupplierAuth } = useSupplierAuth()
   const [plans, setPlans] = useState([])
+  const [currentPlan, setCurrentPlan] = useState(null)
   const [offer, setOffer] = useState(null)
+  const accountId = supplierAccount?._id || supplierAccount?.id || null
+  const signedIn = Boolean(supplierAccount)
 
+  // Plans and prices are only shown to signed-in suppliers, with the offer only while that
+  // supplier can still use it. Visitors just get the offer itself.
   useEffect(() => {
-    getSupplierPlans().then((res) => { setPlans(res.data); setOffer(res.offer || null) }).catch(() => setPlans([]))
-  }, [])
+    if (supplierLoading) return undefined
+    let active = true
+    const request = signedIn
+      ? getSupplierSubscription().then(({ data }) => ({ plans: data.plans, currentPlan: data.subscription.plan, offer: data.subscription.offer }))
+      : getSupplierPlans().then((res) => ({ plans: [], currentPlan: null, offer: res.offer }))
+    request
+      .catch(() => ({ plans: [], currentPlan: null, offer: null }))
+      .then((next) => {
+        if (!active) return
+        setPlans(next.plans)
+        setCurrentPlan(next.currentPlan)
+        setOffer(next.offer || null)
+      })
+    return () => { active = false }
+  }, [supplierLoading, signedIn, accountId])
 
-  const planAction = (p) =>
-    supplierAccount ? (
-      <Link
-        to="/supplier/portal?section=subscription"
-        className={`inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition sm:w-auto ${p.recommended ? 'bg-[#F41703] text-white hover:bg-[#d10f02]' : 'bg-white text-[#1d3b5c] ring-1 ring-[#1d3b5c]/20 hover:bg-white/70'}`}
-      >
-        {p.price ? `Choose ${p.shortName}` : 'Manage plan'}
-      </Link>
-    ) : (
-      <button
-        type="button"
-        onClick={() => openSupplierAuth('signup')}
-        className={`inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition sm:w-auto ${p.recommended ? 'bg-[#F41703] text-white hover:bg-[#d10f02]' : 'bg-white text-[#1d3b5c] ring-1 ring-[#1d3b5c]/20 hover:bg-white/70'}`}
-      >
-        {p.price ? `Start with ${p.shortName}` : 'Register free'}
-      </button>
-    )
+  const planAction = (p) => (
+    <Link
+      to={PLANS_PAGE}
+      className={`inline-flex w-full items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition sm:w-auto ${p.recommended ? 'bg-[#F41703] text-white hover:bg-[#d10f02]' : 'bg-white text-[#1d3b5c] ring-1 ring-[#1d3b5c]/20 hover:bg-white/70'}`}
+    >
+      {p.price && p.key !== currentPlan ? `Choose ${p.shortName}` : 'Manage plan'}
+    </Link>
+  )
 
   return (
     <div className="min-h-screen bg-white pt-16">
-      <OfferPopup offer={offer} onSeePlans={() => document.getElementById('plans')?.scrollIntoView()} />
+      <VisitorOfferPopup offer={offer} />
 
       {/* Hero */}
       <section className="relative overflow-hidden">
@@ -169,12 +179,6 @@ const SupplierLanding = () => {
               )}
             </div>
             <p className="mt-5 text-sm text-white/60">Free to join · Takes about 10 minutes · Reviewed by our team</p>
-            {offer && (
-              <a href="#plans" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#e6cd9c] underline-offset-4 hover:underline">
-                New: buy any plan, get {freeMonthsText(offer.freeMonths)}
-                <Svg d="M5 12h14M13 6l6 6-6 6" className="h-4 w-4" />
-              </a>
-            )}
           </div>
         </div>
       </section>
@@ -242,26 +246,16 @@ const SupplierLanding = () => {
         </div>
       </section>
 
-      {/* Plans & pricing */}
-      {plans.length > 0 && (
-        <section id="plans" className="mx-auto max-w-5xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
-          <p className="text-sm font-semibold uppercase tracking-wider text-[#F41703]">Plans & pricing</p>
-          <OfferBanner
-            className="mb-10 mt-4"
-            offer={offer}
-            action={
-              supplierAccount ? (
-                <Link to="/supplier/portal?section=subscription" className="inline-flex items-center justify-center rounded-lg bg-[#F41703] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#d10f02]">Choose a plan</Link>
-              ) : (
-                <button type="button" onClick={() => openSupplierAuth('signup')} className="inline-flex items-center justify-center rounded-lg bg-[#F41703] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#d10f02]">Register to claim</button>
-              )
-            }
-          />
+      {/* Plans & pricing: signed-in suppliers only */}
+      {signedIn && plans.length > 0 && (
+        <section id="plans" className="mx-auto max-w-5xl scroll-mt-24 px-4 pb-16 sm:px-6 sm:pb-20 lg:px-8">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-[#F41703]">Plans & pricing</h2>
           <PlanTable
             plans={plans}
+            currentPlan={currentPlan}
             offer={offer}
             renderAction={planAction}
-            subtitle="Register free, then choose the plan that fits your business. Prices are per month; change or cancel any time from your supplier portal."
+            subtitle="Choose the plan that fits your business. Prices are per month; change or cancel any time from your supplier portal."
           />
         </section>
       )}

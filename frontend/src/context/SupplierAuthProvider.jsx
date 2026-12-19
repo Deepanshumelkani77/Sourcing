@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { clearSupplierToken, getSupplierSession, saveSupplierToken, supplierLogout } from '../services/supplierPortalApi'
+import { portalOffer } from '../utils/supplierOfferSeen'
 
 // Supplier portal session. Independent of the customer session in AuthProvider,
 // so the same browser can be signed in as a customer and as a supplier.
@@ -31,6 +32,7 @@ export const SupplierAuthProvider = ({ children }) => {
 
   const signIn = (account, token) => {
     saveSupplierToken(token)
+    portalOffer.reset()
     setSupplierAccount(account)
   }
 

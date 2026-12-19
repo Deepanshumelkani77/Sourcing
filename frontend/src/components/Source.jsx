@@ -92,7 +92,7 @@ const machineryItems = [
     descKey: 'source.machinery.packagingMachinery.desc',
   },
   {
-    image: 'https://images.unsplash.com/photo-1563770095-39d468f95742?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1567789884554-0b844b597180?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
     icon: 'cnc',
     titleKey: 'source.machinery.cncAutomation.title',
     descKey: 'source.machinery.cncAutomation.desc',
@@ -113,7 +113,7 @@ const productItems = [
     descKey: 'source.products.homeKitchen.desc',
   },
   {
-    image: 'https://images.unsplash.com/photo-1563770095-39d468f95742?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1537462715879-360eeb61a0ad?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
     icon: 'bolt',
     titleKey: 'source.products.industrialProducts.title',
     descKey: 'source.products.industrialProducts.desc',

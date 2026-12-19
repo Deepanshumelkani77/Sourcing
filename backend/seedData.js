@@ -5,7 +5,7 @@ require("dotenv").config();
 // Connect to database
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
+    await mongoose.connect("mongodb://care_db_user:R7yO9wtn7VbwJnVA@ac-dbftkej-shard-00-00.baqpaj3.mongodb.net:27017,ac-dbftkej-shard-00-01.baqpaj3.mongodb.net:27017,ac-dbftkej-shard-00-02.baqpaj3.mongodb.net:27017/?ssl=true&replicaSet=atlas-y7ewdv-shard-0&authSource=admin");
     console.log("Database connected successfully");
   } catch (error) {
     console.error("Error connecting to database:", error);

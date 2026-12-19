@@ -7,6 +7,7 @@ import { useSupplierAuth } from '../context/SupplierAuthProvider'
 import { createPortal } from 'react-dom'
 import { getAllProducts } from '../services/productApi'
 import { useTranslation } from 'react-i18next'
+import NavMoreMenu from './NavMoreMenu'
 
 /* Inline SVG flags — crisper and more consistent across OS/browsers than emoji flags */
 const FlagUK = ({ className = 'w-5 h-5' }) => (
@@ -262,7 +263,7 @@ const Navbar = () => {
         .animate-loc-in { animation: loc-in 0.18s ease both; }
       `}</style>
       <nav className="fixed top-0 left-0 right-0 bg-white shadow-md z-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-0">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-4">
         <div className="flex justify-between items-center h-16">
           {/* Logo - Left Side */}
           <div className="flex-shrink-0 flex items-center">
@@ -272,7 +273,7 @@ const Navbar = () => {
           </div>
 
           {/* Navigation Links - Center (Desktop Only) */}
-          <div className="hidden md:flex items-center space-x-8">
+          <div className="hidden lg:flex items-center space-x-6 xl:space-x-8">
             <Link
               to="/"
               className={`transition-colors  duration-200 text-lg font-medium ${location.pathname === '/' ? 'text-[#F41703] border-b-2 border-[#F41703]' : 'text-gray-700 hover:text-[#F41703]'}`}
@@ -463,33 +464,15 @@ const Navbar = () => {
                 )}
             </div>
             <Link
-              to="/blog"
-              className={`transition-colors duration-200  text-lg font-medium ${location.pathname === '/blog' ? 'text-[#F41703] border-b-2 border-[#F41703]' : 'text-gray-700 hover:text-[#F41703]'}`}
-            >
-              {t('nav.blog')}
-            </Link>
-            <Link
               to="/contact"
               className={`transition-colors duration-200 text-lg font-medium ${location.pathname === '/contact' ? 'text-[#F41703] border-b-2 border-[#F41703]' : 'text-gray-700 hover:text-[#F41703]'}`}
             >
               {t('nav.contact')}
             </Link>
-            <Link
-              to="/career"
-              className={`transition-colors duration-200 text-lg font-medium ${location.pathname === '/career' ? 'text-[#F41703] border-b-2 border-[#F41703]' : 'text-gray-700 hover:text-[#F41703]'}`}
-            >
-              {t('nav.career')}
-            </Link>
-            <Link
-              to="/reviews"
-              className={`transition-colors duration-200 text-lg font-medium ${location.pathname === '/reviews' ? 'text-[#F41703] border-b-2 border-[#F41703]' : 'text-gray-700 hover:text-[#F41703]'}`}
-            >
-              {t('nav.reviews')}
-            </Link>
           </div>
 
           {/* Right Side - Language Dropdown and Sign In (Desktop) */}
-          <div className="hidden md:flex items-center space-x-4">
+          <div className="hidden lg:flex items-center space-x-4">
             {/* Language Dropdown */}
             <div className="relative" ref={languageTriggerRef}>
               <button
@@ -649,10 +632,12 @@ const Navbar = () => {
                 Sign In
               </button>
             )}
+
+            <NavMoreMenu />
           </div>
 
           {/* Mobile Right Side */}
-          <div className="flex md:hidden items-center space-x-3">
+          <div className="flex lg:hidden items-center space-x-3">
             {/* Language Dropdown (Mobile) */}
             <div className="relative" ref={mobileLanguageTriggerRef}>
               <button
@@ -779,7 +764,7 @@ const Navbar = () => {
 
       {/* Mobile Menu */}
       {showMobileMenu && (
-        <div className="md:hidden bg-white border-t border-gray-200 shadow-lg">
+        <div className="lg:hidden bg-white border-t border-gray-200 shadow-lg">
           <div className="px-4 py-4 space-y-3">
             <Link
               to="/"
@@ -1034,4 +1019,4 @@ const Navbar = () => {
   )
 }
 
-export default Navbar
+export default Navbar

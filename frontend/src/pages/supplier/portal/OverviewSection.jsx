@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { apiError, submitSupplierProfile } from '../../../services/supplierPortalApi'
 import { PORTAL_STATUS, fmtDate } from '../../../utils/supplierOptions'
 import { formatMoney } from '../../../utils/supplierPlans'
-import OfferBanner from '../../../components/supplier/OfferBanner'
+import { PortalOfferPopup } from '../../../components/supplier/OfferPopup'
 import { Badge, Button, Card, ConfirmDialog, ICONS, Icon, PlanBadge, cx, toast } from './ui'
 
 // Which portal section completes each completion group
@@ -52,9 +52,7 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
 
   return (
     <div className="space-y-6">
-      {!sub.pendingInvoice && (
-        <OfferBanner compact offer={sub.offer} action={<Button icon="star" onClick={() => goTo('subscription')}>View plans</Button>} />
-      )}
+      <PortalOfferPopup offer={sub.pendingInvoice ? null : sub.offer} onViewPlans={() => goTo('subscription')} />
 
       {/* Status */}
       <Card>
@@ -102,7 +100,7 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
         </ol>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* Checklist */}
         <Card title="Complete your profile" subtitle="Buyers and our sourcing team rely on complete, accurate information.">
           <div className="mb-5 flex items-center gap-4">
