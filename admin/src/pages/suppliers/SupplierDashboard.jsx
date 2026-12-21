@@ -132,7 +132,6 @@ const SupplierDashboard = () => {
           sub={orders.overdue ? `${orders.overdue} past delivery date` : 'None overdue'}
           tone={orders.overdue ? 'red' : 'purple'}
           icon="truck"
-          to="/suppliers/samples-orders?view=orders"
         />
       </div>
 
@@ -190,13 +189,12 @@ const SupplierDashboard = () => {
       {productReviews && productReviews.pending > 0 && (
         <Card
           title={`Products awaiting verification (${productReviews.pending})`}
-          subtitle="Products suppliers added on the website. Verify them to publish on the website catalogue."
-          actions={<Link to="/suppliers/product-reviews" className="text-sm font-semibold text-[#F41703] hover:underline">Review all →</Link>}
+          subtitle="Products suppliers added on the website. Open one to verify it in the supplier's Products tab and publish it on the website catalogue."
         >
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {productReviews.recent.map((p) => (
               <li key={p._id}>
-                <Link to={p.supplier ? `/suppliers/${p.supplier._id}?tab=products` : '/suppliers/product-reviews'} className="flex items-center gap-3 rounded-lg border border-gray-200 p-3 transition hover:border-amber-300 hover:bg-amber-50/40">
+                <Link to={p.supplier ? `/suppliers/${p.supplier._id}?tab=products` : '/suppliers/directory'} className="flex items-center gap-3 rounded-lg border border-gray-200 p-3 transition hover:border-amber-300 hover:bg-amber-50/40">
                   <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-50">
                     {p.images?.[0] ? <img src={p.images[0].url} alt="" className="h-full w-full object-cover" /> : <Icon name="box" className="h-5 w-5 text-gray-300" />}
                   </div>
@@ -347,7 +345,7 @@ const SupplierDashboard = () => {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Samples */}
-        <Card title="Sample pipeline" actions={<Link to="/suppliers/samples-orders" className="text-xs font-semibold text-[#F41703] hover:underline">View all</Link>}>
+        <Card title="Sample pipeline">
           {sampleTotal === 0 ? (
             <EmptyState compact icon="box" title="No samples tracked" />
           ) : (
@@ -360,7 +358,7 @@ const SupplierDashboard = () => {
         </Card>
 
         {/* Orders */}
-        <Card title="Delivery performance" actions={<Link to="/suppliers/samples-orders?view=orders" className="text-xs font-semibold text-[#F41703] hover:underline">View all</Link>}>
+        <Card title="Delivery performance">
           <div className="mb-4 flex items-end gap-3">
             <p className={cx('text-4xl font-bold', orders.onTimeRate === null ? 'text-gray-300' : orders.onTimeRate >= 85 ? 'text-emerald-600' : orders.onTimeRate >= 60 ? 'text-amber-600' : 'text-red-600')}>
               {orders.onTimeRate === null ? '—' : `${orders.onTimeRate}%`}
@@ -375,12 +373,12 @@ const SupplierDashboard = () => {
                 </span>
               ) : null
             )}
-            {!Object.keys(orders.byStatus).length && <p className="text-sm text-gray-400">No purchase orders yet</p>}
+            {!Object.keys(orders.byStatus).length && <p className="text-sm text-gray-400">No orders linked to suppliers yet</p>}
           </div>
           {orders.overdue > 0 && (
-            <Link to="/suppliers/samples-orders?view=orders&status=overdue" className="mt-4 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100">
+            <p className="mt-4 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
               <Icon name="alert" /> {orders.overdue} order{orders.overdue > 1 ? 's are' : ' is'} past the agreed delivery date
-            </Link>
+            </p>
           )}
         </Card>
 
@@ -416,13 +414,13 @@ const SupplierDashboard = () => {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Follow-ups */}
-        <Card title="Follow-up reminders" subtitle="Overdue and due in the next 7 days" noBody>
+        <Card title="Open follow-ups" subtitle="Supplier communications waiting on the person handling them" noBody>
           {followUps.length === 0 ? (
-            <EmptyState compact icon="clock" title="All caught up" message="No supplier follow-ups due this week." />
+            <EmptyState compact icon="clock" title="All caught up" message="No open supplier follow-ups." />
           ) : (
             <ul className="divide-y divide-gray-100">
               {followUps.map((f) => {
-                const due = dueLabel(f.followUpDate)
+                const due = f.followUpDate ? dueLabel(f.followUpDate) : { text: 'Open', cls: 'text-amber-600 font-semibold' }
                 return (
                   <li key={f._id}>
                     <Link to={`/suppliers/${f.supplier._id}?tab=communication`} className="block px-6 py-3 hover:bg-gray-50">
@@ -430,7 +428,7 @@ const SupplierDashboard = () => {
                         <p className="truncate text-sm font-medium text-gray-900">{f.subject}</p>
                         <span className={cx('flex-shrink-0 text-xs', due.cls)}>{due.text}</span>
                       </div>
-                      <p className="truncate text-xs text-gray-500">{f.supplier.companyName} · {userName(f.createdBy)}</p>
+                      <p className="truncate text-xs text-gray-500">{f.supplier.companyName} · {f.handledBy ? `Handled by ${userName(f.handledBy)}` : userName(f.createdBy)}</p>
                     </Link>
                   </li>
                 )

@@ -5,7 +5,9 @@ const SupplierProduct = require("../models/SupplierProduct");
 const SupplierDocument = require("../models/SupplierDocument");
 const SupplierQuotation = require("../models/SupplierQuotation");
 const SupplierSample = require("../models/SupplierSample");
-const SupplierOrder = require("../models/SupplierOrder");
+const Order = require("../models/Order");
+const Issue = require("../models/Issue");
+const { DELIVERED, overdueFilter } = require("../utils/supplierOrders");
 const SupplierEvaluation = require("../models/SupplierEvaluation");
 const SupplierActivity = require("../models/SupplierActivity");
 const SupplierAuditLog = require("../models/SupplierAuditLog");
@@ -41,6 +43,8 @@ const EDITABLE_FIELDS = [
   "province",
   "city",
   "address",
+  "latitude",
+  "longitude",
   "website",
   "contacts",
   "addresses",
@@ -57,14 +61,25 @@ const EDITABLE_FIELDS = [
 const cleanList = (arr) =>
   Array.isArray(arr) ? [...new Set(arr.map((s) => String(s || "").trim()).filter(Boolean))] : arr;
 
+// A map pin is kept only when both numbers are valid; otherwise it is cleared
+const cleanCoords = ({ latitude, longitude }) => {
+  const lat = latitude === "" || latitude === null || latitude === undefined ? NaN : Number(latitude);
+  const lng = longitude === "" || longitude === null || longitude === undefined ? NaN : Number(longitude);
+  const ok = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  return ok ? { latitude: Math.round(lat * 1e6) / 1e6, longitude: Math.round(lng * 1e6) / 1e6 } : { latitude: null, longitude: null };
+};
+
 const sanitizeSupplierInput = (body = {}) => {
   const data = pick(body, EDITABLE_FIELDS);
   if ("assignedTo" in data && !data.assignedTo) data.assignedTo = null;
   if ("tags" in data) data.tags = cleanList(data.tags);
   if (Array.isArray(data.contacts)) data.contacts = data.contacts.filter((c) => c && String(c.name || "").trim());
   if (Array.isArray(data.addresses)) {
-    data.addresses = data.addresses.filter((a) => a && (String(a.address || "").trim() || String(a.city || "").trim()));
+    data.addresses = data.addresses
+      .filter((a) => a && (String(a.address || "").trim() || String(a.city || "").trim()))
+      .map((a) => ({ ...a, ...cleanCoords(a) }));
   }
+  if ("latitude" in data || "longitude" in data) Object.assign(data, cleanCoords(data));
   ["business", "capabilities", "commercial"].forEach((group) => {
     if (data[group] && typeof data[group] === "object") {
       Object.keys(data[group]).forEach((k) => {
@@ -246,17 +261,11 @@ const buildAlerts = async (supplierId) => {
       SupplierDocument.countDocuments({ supplier: supplierId, reviewStatus: "pending" }),
       SupplierQuotation.countDocuments({ supplier: supplierId, status: { $in: ACTIVE_QUOTATION_STATUSES }, validUntil: { $gte: now, $lte: in7 } }),
       SupplierActivity.countDocuments({ supplier: supplierId, followUpStatus: "pending", followUpDate: { $lt: now } }),
-      SupplierOrder.countDocuments({
-        supplier: supplierId,
-        status: { $nin: ["delivered", "cancelled", "draft"] },
-        expectedDeliveryDate: { $lt: now },
-      }),
-      SupplierOrder.aggregate([
-        { $match: { supplier: new mongoose.Types.ObjectId(String(supplierId)) } },
-        { $unwind: "$issues" },
-        { $match: { "issues.status": "open" } },
-        { $count: "count" },
-      ]),
+      Order.countDocuments(overdueFilter(now, supplierId)),
+      // Customer issues still open on orders this supplier fulfils
+      Order.distinct("_id", { supplier: supplierId }).then((ids) =>
+        ids.length ? Issue.countDocuments({ orderId: { $in: ids }, status: { $in: ["Pending", "In Review"] } }) : 0
+      ),
     ]);
 
   const pendingProducts = await SupplierProduct.countDocuments({ supplier: supplierId, source: "supplier_portal", "verification.status": "pending" });
@@ -266,7 +275,7 @@ const buildAlerts = async (supplierId) => {
   if (expiredDocs) alerts.push({ level: "danger", tab: "documents", message: `${expiredDocs} document${expiredDocs > 1 ? "s have" : " has"} expired` });
   if (overdueFollowUps) alerts.push({ level: "danger", tab: "communication", message: `${overdueFollowUps} overdue follow-up${overdueFollowUps > 1 ? "s" : ""}` });
   if (overdueOrders) alerts.push({ level: "danger", tab: "orders", message: `${overdueOrders} order${overdueOrders > 1 ? "s are" : " is"} past the agreed delivery date` });
-  if (openIssues[0]?.count) alerts.push({ level: "warning", tab: "orders", message: `${openIssues[0].count} open order issue${openIssues[0].count > 1 ? "s" : ""}` });
+  if (openIssues) alerts.push({ level: "warning", tab: "orders", message: `${openIssues} open customer issue${openIssues > 1 ? "s" : ""} on this supplier's orders` });
   if (expiringDocs) alerts.push({ level: "warning", tab: "documents", message: `${expiringDocs} document${expiringDocs > 1 ? "s expire" : " expires"} within 30 days` });
   if (expiringQuotes) alerts.push({ level: "warning", tab: "quotations", message: `${expiringQuotes} quotation${expiringQuotes > 1 ? "s expire" : " expires"} within 7 days` });
   if (pendingDocs) alerts.push({ level: "info", tab: "documents", message: `${pendingDocs} document${pendingDocs > 1 ? "s are" : " is"} awaiting review` });
@@ -296,7 +305,7 @@ exports.getSupplier = handle(async (req, res) => {
     SupplierDocument.countDocuments(q),
     SupplierQuotation.countDocuments(q),
     SupplierSample.countDocuments(q),
-    SupplierOrder.countDocuments(q),
+    Order.countDocuments(q),
     SupplierEvaluation.countDocuments(q),
     SupplierActivity.countDocuments(q),
     buildAlerts(supplier._id),
@@ -602,7 +611,8 @@ exports.deleteSupplier = handle(async (req, res) => {
     SupplierDocument.deleteMany(q),
     SupplierQuotation.deleteMany(q),
     SupplierSample.deleteMany(q),
-    SupplierOrder.deleteMany(q),
+    // Customer orders stay; they are only unlinked from the deleted supplier
+    Order.updateMany(q, { $set: { supplier: null }, $unset: { supplierDetails: 1 } }),
     SupplierEvaluation.deleteMany(q),
     SupplierActivity.deleteMany(q),
     SupplierAccount.deleteMany(q),
@@ -746,11 +756,14 @@ exports.getDashboard = handle(async (req, res) => {
       .sort({ validUntil: 1 })
       .limit(6),
     SupplierSample.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
-    SupplierOrder.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
-    SupplierOrder.find({ actualDeliveryDate: { $ne: null }, expectedDeliveryDate: { $ne: null } }).select(
-      "actualDeliveryDate expectedDeliveryDate"
-    ),
-    SupplierOrder.countDocuments({ status: { $nin: ["delivered", "cancelled", "draft"] }, expectedDeliveryDate: { $lt: now } }),
+    Order.aggregate([{ $match: { supplier: { $ne: null } } }, { $group: { _id: "$status", count: { $sum: 1 } } }]),
+    Order.find({
+      supplier: { $ne: null },
+      status: DELIVERED,
+      "supplierDetails.actualDeliveryDate": { $ne: null },
+      "supplierDetails.expectedDeliveryDate": { $ne: null },
+    }).select("supplierDetails.actualDeliveryDate supplierDetails.expectedDeliveryDate"),
+    Order.countDocuments(overdueFilter(now)),
     Supplier.aggregate([
       { $match: { ...active, "rating.average": { $ne: null } } },
       {
@@ -770,10 +783,12 @@ exports.getDashboard = handle(async (req, res) => {
       .select("supplierCode companyName status rating")
       .sort({ "rating.average": -1, "rating.count": -1 })
       .limit(5),
-    SupplierActivity.find({ followUpStatus: "pending", followUpDate: { $lte: in7 } })
+    // Open follow-ups: handled by an employee, or (older records) dated within the week
+    SupplierActivity.find({ followUpStatus: "pending", $or: [{ handledBy: { $ne: null } }, { followUpDate: { $lte: in7 } }] })
       .populate("supplier", "supplierCode companyName isArchived")
       .populate("createdBy", USER_FIELDS)
-      .sort({ followUpDate: 1 })
+      .populate("handledBy", USER_FIELDS)
+      .sort({ followUpDate: 1, activityDate: 1 })
       .limit(10),
     SupplierDocument.find({ expiryDate: { $gte: now, $lte: in30 }, reviewStatus: { $ne: "rejected" } })
       .populate("supplier", "supplierCode companyName")
@@ -797,10 +812,10 @@ exports.getDashboard = handle(async (req, res) => {
   const toMap = (agg) => agg.reduce((m, r) => ({ ...m, [r._id]: r.count }), {});
   const statusCounts = toMap(statusAgg);
   const total = statusAgg.reduce((s, r) => s + r.count, 0);
-  const onTime = deliveredOrders.filter((o) => o.actualDeliveryDate <= o.expectedDeliveryDate).length;
+  const onTime = deliveredOrders.filter((o) => o.supplierDetails.actualDeliveryDate <= o.supplierDetails.expectedDeliveryDate).length;
   const orderCounts = toMap(orderAgg);
   const activeOrders = Object.entries(orderCounts)
-    .filter(([s]) => !["delivered", "cancelled", "draft"].includes(s))
+    .filter(([s]) => s !== DELIVERED)
     .reduce((sum, [, c]) => sum + c, 0);
   const quotationCounts = toMap(quotationAgg);
 

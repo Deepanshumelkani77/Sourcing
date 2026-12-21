@@ -1,8 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthProvider'
-import { apiError, checkDuplicateSupplier, createSupplier, getAssignees, getSupplier, getSupplierFilters, updateSupplier } from '../../services/supplierApi'
+import { can } from '../../utils/permissions'
 import {
+  apiError, checkDuplicateSupplier, createRecord, createSupplier, getAssignees, getCatalogueCategories, getSupplier, getSupplierFilters, updateSupplier
+} from '../../services/supplierApi'
+import {
+  ADDRESS_TYPES,
   ADDRESS_TYPE_OPTIONS,
   CHINA_PROVINCES,
   CURRENCIES,
@@ -10,22 +14,38 @@ import {
   INCOTERMS,
   LEAD_SOURCE_OPTIONS,
   SUPPLIER_TYPE_OPTIONS,
+  fmtMoney,
+  fmtNumber,
   userName
 } from '../../utils/supplierConstants'
-import { Alert, Button, Card, Checkbox, Field, Icon, Input, PageHeader, PageLoader, Select, TagInput, Textarea, cx, toast } from '../../components/suppliers/ui'
+import SupplierProductForm from '../../components/suppliers/SupplierProductForm'
+import ProductsTab, { CataloguePicker } from './tabs/ProductsTab'
+import {
+  Alert, Badge, Button, Card, EmptyState, Field, Icon, Input, PageHeader, PageLoader, Select, TagInput, Textarea, cx, toast, useSupplierPerms
+} from '../../components/suppliers/ui'
 
+// Same steps and wording as the supplier portal on the website, plus admin-only controls
 const SECTIONS = [
-  { key: 'basic', label: 'Basic information', icon: 'building', hint: 'Company name, type and location' },
-  { key: 'contacts', label: 'Contacts & addresses', icon: 'users', hint: 'People and business addresses' },
-  { key: 'business', label: 'Business details', icon: 'shield', hint: 'Registration and company profile' },
-  { key: 'capabilities', label: 'Product capabilities', icon: 'box', hint: 'Categories, products and capacity' },
-  { key: 'commercial', label: 'Commercial terms', icon: 'quote', hint: 'Currency, payment and shipping' },
+  { key: 'company', label: 'Company & contacts', icon: 'building', hint: 'Company, people and locations' },
+  { key: 'business', label: 'Business registration', icon: 'shield', hint: 'Licence, scale and certifications' },
+  { key: 'capabilities', label: 'Capabilities & terms', icon: 'quote', hint: 'What they make and how they sell' },
+  { key: 'products', label: 'Product catalogue', icon: 'box', hint: 'Products they can supply' },
   { key: 'internal', label: 'Internal controls', icon: 'info', hint: 'Owner, lead source and notes' }
 ]
 
+const COUNTRY_SUGGESTIONS = ['China', 'Hong Kong', 'Taiwan', 'India', 'Vietnam', 'Thailand', 'Malaysia', 'Indonesia', 'South Korea', 'Japan', 'Turkey', 'United Arab Emirates', 'Germany', 'Italy', 'United States']
+const EMPLOYEE_RANGES = ['1-10', '11-50', '51-200', '201-500', '501-1000', '1000+']
+const CATEGORY_SUGGESTIONS = [
+  'Industrial Machinery', 'Packaging Machinery', 'Food Processing Machinery', 'CNC & Machine Tools', 'Construction Machinery',
+  'Agricultural Machinery', 'Electrical Equipment', 'Electronics', 'Solar & Renewable Energy', 'Auto Parts', 'Hardware & Tools',
+  'Building Materials', 'Furniture', 'Home Appliances', 'Textiles & Garments', 'Chemicals', 'Plastics & Rubber',
+  'Medical Equipment', 'Lighting', 'Toys', 'Sports & Outdoor', 'Kitchenware', 'Furniture Hardware', 'Steel & Metals'
+]
+const PAYMENT_SUGGESTIONS = ['30% deposit, 70% before shipment', '30% deposit, 70% against B/L copy', '100% T/T in advance', 'L/C at sight']
 const PORT_SUGGESTIONS = ['Shanghai', 'Ningbo', 'Shenzhen', 'Yantian', 'Guangzhou', 'Qingdao', 'Xiamen', 'Tianjin', 'Dalian', 'Hong Kong']
-const MARKET_SUGGESTIONS = ['India', 'UAE', 'Saudi Arabia', 'USA', 'European Union', 'United Kingdom', 'Southeast Asia', 'Africa', 'Australia', 'Latin America']
-const CERT_SUGGESTIONS = ['ISO 9001', 'ISO 14001', 'CE', 'RoHS', 'FCC', 'UL', 'BIS', 'BSCI', 'SGS', 'FDA', 'REACH']
+const MARKET_SUGGESTIONS = ['India', 'Middle East', 'UAE', 'Saudi Arabia', 'Africa', 'Southeast Asia', 'Europe', 'United Kingdom', 'North America', 'South America', 'Australia', 'Russia & CIS']
+const CERT_SUGGESTIONS = ['ISO 9001', 'ISO 14001', 'ISO 45001', 'CE', 'RoHS', 'FCC', 'UL', 'BIS', 'BSCI', 'SGS', 'FDA', 'REACH', 'GMP', 'CCC']
+const THIS_YEAR = new Date().getFullYear()
 
 const emptyContact = () => ({ name: '', designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false, notes: '' })
 const emptyAddress = () => ({ type: 'factory', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', isPrimary: false })
@@ -112,37 +132,77 @@ const validate = (f) => {
   const uscc = f.business.unifiedSocialCreditCode.trim().toUpperCase()
   if (uscc && !USCC_RX.test(uscc)) errors.uscc = 'A Unified Social Credit Code has 18 characters (digits and capital letters, no I, O, Z, S or V)'
   const year = f.business.yearEstablished
-  if (year !== '' && (Number(year) < 1800 || Number(year) > new Date().getFullYear())) errors.year = 'Enter a valid year'
+  if (year !== '' && (Number(year) < 1800 || Number(year) > THIS_YEAR)) errors.year = `Enter a year between 1800 and ${THIS_YEAR}`
+  const exp = f.business.exportExperienceYears
+  if (exp !== '' && (Number(exp) < 0 || Number(exp) > 100)) errors.exportYears = 'Enter between 0 and 100 years'
+  const badDays = (d) => d !== '' && Number(d) < 0
+  if (badDays(f.commercial.leadTimeDays)) errors.leadTime = 'Enter a valid number of days'
+  if (badDays(f.commercial.quotationValidityDays)) errors.validity = 'Enter a valid number of days'
   return errors
 }
 
 const sectionOfError = (key) => {
-  if (['companyName', 'website'].includes(key)) return 'basic'
-  if (key.startsWith('contact.')) return 'contacts'
-  if (['uscc', 'year'].includes(key)) return 'business'
-  return 'basic'
+  if (['uscc', 'year', 'exportYears'].includes(key)) return 'business'
+  if (['leadTime', 'validity'].includes(key)) return 'capabilities'
+  return 'company'
 }
+
+/* ---------- small pieces matching the portal ---------- */
+const Toggle = ({ checked, onChange, label, hint }) => (
+  <div className={cx('flex items-start gap-3 rounded-xl border p-4 transition', checked ? 'border-red-200 bg-red-50/40' : 'border-gray-200 bg-white')}>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={!!checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cx('relative mt-0.5 inline-flex h-5 w-9 flex-shrink-0 rounded-full transition', checked ? 'bg-[#F41703]' : 'bg-gray-300')}
+    >
+      <span className={cx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all', checked ? 'left-[18px]' : 'left-0.5')} />
+    </button>
+    <button type="button" onClick={() => onChange(!checked)} className="text-left">
+      <span className="block text-sm font-semibold text-gray-800">{label}</span>
+      {hint && <span className="block text-xs text-gray-500">{hint}</span>}
+    </button>
+  </div>
+)
+
+const ProvinceField = ({ country, value, onChange }) =>
+  country === 'China' ? (
+    <Select value={value} onChange={(e) => onChange(e.target.value)} placeholder="Select province" options={CHINA_PROVINCES.includes(value) || !value ? CHINA_PROVINCES : [value, ...CHINA_PROVINCES]} />
+  ) : (
+    <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="State / province" />
+  )
+
+// Keeps an older free-text value selectable
+const withCurrent = (options, value) => (!value || options.includes(value) ? options : [value, ...options])
 
 const SupplierForm = () => {
   const { id } = useParams()
   const isEdit = Boolean(id)
   const navigate = useNavigate()
   const { user } = useAuth()
+  const perms = useSupplierPerms(user, can)
 
   const [form, setForm] = useState(EMPTY)
   const [initial, setInitial] = useState(EMPTY)
   const [supplierMeta, setSupplierMeta] = useState(null)
-  const [section, setSection] = useState('basic')
+  const [section, setSection] = useState('company')
   const [loading, setLoading] = useState(isEdit)
   const [saving, setSaving] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
   const [assignees, setAssignees] = useState([])
   const [categoryOptions, setCategoryOptions] = useState([])
+  const [taxonomy, setTaxonomy] = useState({ categories: [], subCategories: [], tree: {} })
   const [duplicates, setDuplicates] = useState([])
+  // New supplier: products are kept here and saved right after the supplier is created
+  const [products, setProducts] = useState([])
+  const [editingProduct, setEditingProduct] = useState(null) // null | { index (null = new), body, link (catalogue product) }
 
   useEffect(() => {
     getAssignees().then((r) => setAssignees(r.data || [])).catch(() => {})
     getSupplierFilters().then((r) => setCategoryOptions(r.data?.categories || [])).catch(() => {})
+    getCatalogueCategories().then((r) => setTaxonomy({ categories: [], subCategories: [], tree: {}, ...(r.data || {}) })).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -173,7 +233,7 @@ const SupplierForm = () => {
       .finally(() => setLoading(false))
   }, [id, isEdit, navigate, user?.id, user?._id])
 
-  const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(initial), [form, initial])
+  const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(initial) || products.length > 0, [form, initial, products])
 
   // Warn before leaving with unsaved changes (browser reload / close)
   useEffect(() => {
@@ -186,16 +246,21 @@ const SupplierForm = () => {
   // Errors appear after the first save attempt, then update live as the user types
   const errors = useMemo(() => (showErrors ? validate(form) : {}), [form, showErrors])
 
+  // Category suggestions: website catalogue, existing suppliers, common categories
+  const allCategories = useMemo(
+    () => [...new Set([...taxonomy.categories, ...categoryOptions, ...CATEGORY_SUGGESTIONS])],
+    [taxonomy.categories, categoryOptions]
+  )
+  const productTaxonomy = useMemo(
+    () => ({ ...taxonomy, categories: [...new Set([...taxonomy.categories, ...form.capabilities.categories, ...CATEGORY_SUGGESTIONS])] }),
+    [taxonomy, form.capabilities.categories]
+  )
+
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }))
   const setGroup = (group, key, value) => setForm((f) => ({ ...f, [group]: { ...f[group], [key]: value } }))
-  const setListItem = (list, index, key, value) =>
-    setForm((f) => ({
-      ...f,
-      [list]: f[list].map((item, i) => {
-        if (key === 'isPrimary') return { ...item, isPrimary: i === index }
-        return i === index ? { ...item, [key]: value } : item
-      })
-    }))
+  const setListItem = (list, index, patch) =>
+    setForm((f) => ({ ...f, [list]: f[list].map((item, i) => (i === index ? { ...item, ...patch } : item)) }))
+  const setPrimary = (list, index) => setForm((f) => ({ ...f, [list]: f[list].map((item, i) => ({ ...item, isPrimary: i === index })) }))
   const addListItem = (list, item) => setForm((f) => ({ ...f, [list]: [...f[list], { ...item, isPrimary: f[list].length === 0 }] }))
   const removeListItem = (list, index) =>
     setForm((f) => {
@@ -217,13 +282,21 @@ const SupplierForm = () => {
     }
   }
 
+  // The body holds only the catalogue product id; keep the whole linked product so the list can show its name
+  const saveProduct = (body) => {
+    const item = { ...body, product: body.product ? editingProduct.link || null : null }
+    setProducts((list) => (editingProduct.index === null ? [...list, item] : list.map((p, i) => (i === editingProduct.index ? item : p))))
+    toast(editingProduct.index === null ? 'Product added to the list' : 'Product updated')
+    setEditingProduct(null)
+  }
+
   const handleCancel = () => {
     if (dirty && !window.confirm('Discard unsaved changes?')) return
     navigate(isEdit ? `/suppliers/${id}` : '/suppliers/directory')
   }
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
+    e?.preventDefault()
     const errs = validate(form)
     setShowErrors(true)
     const keys = Object.keys(errs)
@@ -246,9 +319,24 @@ const SupplierForm = () => {
     setSaving(true)
     try {
       const res = isEdit ? await updateSupplier(id, payload) : await createSupplier(payload)
+      const newId = res.data._id
+      let failed = 0
+      if (!isEdit) {
+        for (const p of products) {
+          const body = { ...p, product: p.product?._id || '' }
+          try {
+            await createRecord(newId, 'products', body)
+          } catch {
+            failed += 1
+          }
+        }
+      }
       setInitial(form) // clears dirty flag before navigating
-      toast(isEdit ? 'Supplier updated' : `Supplier ${res.data.supplierCode} created`)
-      navigate(`/suppliers/${res.data._id}`)
+      setProducts([])
+      if (failed) toast(`Supplier ${res.data.supplierCode} created, but ${failed} product${failed > 1 ? 's' : ''} could not be saved. Add ${failed > 1 ? 'them' : 'it'} again from the Products tab.`, 'error')
+      else if (isEdit) toast('Supplier updated')
+      else toast(`Supplier ${res.data.supplierCode} created${products.length ? ` with ${products.length} product${products.length > 1 ? 's' : ''}` : ''}`)
+      navigate(`/suppliers/${newId}${!isEdit && products.length ? '?tab=products' : ''}`)
     } catch (err) {
       toast(apiError(err, 'Failed to save supplier'), 'error')
     } finally {
@@ -260,17 +348,31 @@ const SupplierForm = () => {
 
   const sectionErrors = (key) => Object.keys(errors).filter((k) => sectionOfError(k) === key).length
   const sectionIndex = SECTIONS.findIndex((s) => s.key === section)
+  const cap = form.capabilities
+  const com = form.commercial
+  const biz = form.business
+
+  // A light "filled in" check per step, shown as a tick in the step list
+  const filled = {
+    company: !!(form.companyName.trim() && form.city.trim() && form.contacts.some((c) => c.name.trim())),
+    business: !!(biz.unifiedSocialCreditCode || biz.registrationNumber || biz.yearEstablished),
+    capabilities: !!(cap.categories.length && cap.mainProducts.length),
+    products: isEdit ? false : products.length > 0,
+    internal: !!(form.assignedTo && form.leadSource)
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 pb-20">
+    // Not a <form>: the product dialogs open inside this page and have forms of their own,
+    // and a form inside a form is ignored by the browser
+    <div className="space-y-6 pb-20">
       <PageHeader
         breadcrumb={[
           { label: 'Suppliers', to: '/suppliers' },
           { label: 'Directory', to: '/suppliers/directory' },
           ...(isEdit ? [{ label: supplierMeta?.companyName || 'Supplier', to: `/suppliers/${id}` }, { label: 'Edit' }] : [{ label: 'New supplier' }])
         ]}
-        title={isEdit ? `Edit ${supplierMeta?.companyName || 'supplier'}` : 'Add supplier'}
-        subtitle={isEdit ? `${supplierMeta?.supplierCode} · Status and verification are managed from the supplier profile` : 'Create a supplier record. Only the company name is required – you can complete the rest later.'}
+        title={isEdit ? `Edit ${supplierMeta?.companyName || 'supplier'}` : 'Add new supplier'}
+        subtitle={isEdit ? `${supplierMeta?.supplierCode} · Status and verification are managed from the supplier profile` : 'The same details a supplier fills in on the website portal. Only the company name is required – you can complete the rest later.'}
       />
 
       {duplicates.length > 0 && (
@@ -287,115 +389,127 @@ const SupplierForm = () => {
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_1fr]">
-        {/* Section navigation */}
-        <nav className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
-          {SECTIONS.map((s, i) => {
-            const errCount = sectionErrors(s.key)
-            const active = s.key === section
-            return (
-              <button
-                type="button"
-                key={s.key}
-                onClick={() => setSection(s.key)}
-                className={cx(
-                  'flex min-w-max items-center gap-3 rounded-xl border px-4 py-3 text-left transition lg:min-w-0',
-                  active ? 'border-[#F41703] bg-white shadow-sm' : 'border-transparent hover:bg-white'
-                )}
-              >
-                <span className={cx('flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-sm font-bold', active ? 'bg-[#F41703] text-white' : 'bg-gray-200 text-gray-600')}>
-                  {i + 1}
-                </span>
-                <span className="min-w-0">
-                  <span className={cx('block text-sm font-semibold', active ? 'text-gray-900' : 'text-gray-700')}>{s.label}</span>
-                  <span className="hidden text-xs text-gray-500 lg:block">{s.hint}</span>
-                </span>
-                {errCount > 0 && <span className="ml-auto rounded-full bg-red-100 px-1.5 text-[10px] font-bold text-red-700">{errCount}</span>}
-              </button>
-            )
-          })}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
+        {/* Step navigation (same layout as the portal) */}
+        <nav className="lg:sticky lg:top-6 lg:self-start">
+          <ul className="flex gap-1 overflow-x-auto rounded-2xl border border-gray-200 bg-white p-2 shadow-sm lg:flex-col">
+            {SECTIONS.map((s) => {
+              const errCount = sectionErrors(s.key)
+              const active = s.key === section
+              return (
+                <li key={s.key} className="flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setSection(s.key)}
+                    aria-current={active ? 'step' : undefined}
+                    className={cx(
+                      'flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-left transition',
+                      active ? 'bg-red-50 text-[#F41703]' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                    )}
+                  >
+                    <Icon name={s.icon} className="h-[18px] w-[18px] flex-shrink-0" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">{s.label}</span>
+                      <span className={cx('hidden text-xs lg:block', active ? 'text-red-400' : 'text-gray-400')}>{s.hint}</span>
+                    </span>
+                    {errCount > 0 ? (
+                      <span className="rounded-full bg-red-100 px-1.5 text-[10px] font-bold text-red-700">{errCount}</span>
+                    ) : filled[s.key] ? (
+                      <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white" title="Filled in"><Icon name="check" className="h-2.5 w-2.5" strokeWidth={3} /></span>
+                    ) : null}
+                    {s.key === 'products' && !isEdit && products.length > 0 && <span className="rounded-full bg-gray-100 px-1.5 text-[10px] font-bold text-gray-600">{products.length}</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
         </nav>
 
         <div className="min-w-0 space-y-6">
-          {section === 'basic' && (
-            <Card title="Basic information" subtitle="The supplier ID is generated automatically when the record is saved">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Company name (English)" required error={errors.companyName} className="sm:col-span-2">
-                  <Input
-                    value={form.companyName}
-                    onChange={(e) => set('companyName', e.target.value)}
-                    onBlur={(e) => e.target.value.trim().length >= 3 && runDuplicateCheck({ name: e.target.value })}
-                    placeholder="e.g. Ningbo Bright Lighting Co., Ltd."
-                    autoFocus={!isEdit}
-                  />
-                </Field>
-                <Field label="Company name (Chinese)">
-                  <Input value={form.companyNameChinese} onChange={(e) => set('companyNameChinese', e.target.value)} placeholder="宁波明亮照明有限公司" />
-                </Field>
-                <Field label="Supplier type">
-                  <Select value={form.supplierType} onChange={(e) => set('supplierType', e.target.value)} options={SUPPLIER_TYPE_OPTIONS} />
-                </Field>
-                <Field label="Country">
-                  <Input value={form.country} onChange={(e) => set('country', e.target.value)} />
-                </Field>
-                <Field label="Province / state">
-                  <Input value={form.province} onChange={(e) => set('province', e.target.value)} list={form.country === 'China' ? 'province-list' : undefined} placeholder="e.g. Zhejiang" />
-                  <datalist id="province-list">{CHINA_PROVINCES.map((p) => <option key={p} value={p} />)}</datalist>
-                </Field>
-                <Field label="City">
-                  <Input value={form.city} onChange={(e) => set('city', e.target.value)} placeholder="e.g. Ningbo" />
-                </Field>
-                <Field label="Website" error={errors.website}>
-                  <Input value={form.website} onChange={(e) => set('website', e.target.value)} placeholder="https://" />
-                </Field>
-                <Field label="Full business address" className="sm:col-span-2">
-                  <Textarea rows={2} value={form.address} onChange={(e) => set('address', e.target.value)} placeholder="Street, district, city, postal code" />
-                </Field>
-              </div>
-            </Card>
-          )}
-
-          {section === 'contacts' && (
+          {/* ---------------- 1. Company & contacts ---------------- */}
+          {section === 'company' && (
             <>
+              <Card title="Company information" subtitle="Legal company name and main business location. The supplier ID is created automatically on save.">
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Company name (English)" required error={errors.companyName} className="sm:col-span-2">
+                    <Input
+                      value={form.companyName}
+                      onChange={(e) => set('companyName', e.target.value)}
+                      onBlur={(e) => e.target.value.trim().length >= 3 && runDuplicateCheck({ name: e.target.value })}
+                      placeholder="e.g. Ningbo Bright Lighting Co., Ltd."
+                      maxLength={200}
+                      autoFocus={!isEdit}
+                    />
+                  </Field>
+                  <Field label="Company name (Chinese)" hint="As shown on the business licence, if applicable">
+                    <Input value={form.companyNameChinese} onChange={(e) => set('companyNameChinese', e.target.value)} placeholder="例如：宁波明亮照明有限公司" />
+                  </Field>
+                  <Field label="Business type">
+                    <Select value={form.supplierType} onChange={(e) => set('supplierType', e.target.value)} options={SUPPLIER_TYPE_OPTIONS} />
+                  </Field>
+                  <Field label="Country">
+                    <Input value={form.country} list="sf-countries" onChange={(e) => setForm((f) => ({ ...f, country: e.target.value, province: f.country === e.target.value ? f.province : '' }))} />
+                  </Field>
+                  <Field label="Province / state">
+                    <ProvinceField country={form.country} value={form.province} onChange={(v) => set('province', v)} />
+                  </Field>
+                  <Field label="City">
+                    <Input value={form.city} onChange={(e) => set('city', e.target.value)} placeholder="e.g. Ningbo" />
+                  </Field>
+                  <Field label="Website" error={errors.website} hint="Company website or online store">
+                    <Input value={form.website} onChange={(e) => set('website', e.target.value)} placeholder="www.example.com" inputMode="url" />
+                  </Field>
+                  <Field label="Company address" className="sm:col-span-2">
+                    <Input value={form.address} onChange={(e) => set('address', e.target.value)} placeholder="Street, district, building" />
+                  </Field>
+                </div>
+                <datalist id="sf-countries">{COUNTRY_SUGGESTIONS.map((c) => <option key={c} value={c} />)}</datalist>
+              </Card>
+
               <Card
-                title="Contact persons"
-                subtitle="Mark one contact as primary – it is shown in the directory"
+                title="Contact people"
+                subtitle="Who our sourcing team talks to. The primary contact is shown in the directory and receives all requests."
                 actions={<Button size="sm" variant="secondary" icon="plus" onClick={() => addListItem('contacts', emptyContact())}>Add contact</Button>}
               >
-                {form.contacts.length === 0 && <p className="text-sm text-gray-500">No contacts added.</p>}
+                {form.contacts.length === 0 && <p className="text-sm text-gray-500">No contacts yet.</p>}
                 <div className="space-y-4">
                   {form.contacts.map((c, i) => (
-                    <div key={c._id || i} className={cx('rounded-xl border p-4', c.isPrimary ? 'border-red-200 bg-red-50/30' : 'border-gray-200')}>
-                      <div className="mb-3 flex items-center justify-between">
-                        <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-gray-700">
-                          <input type="radio" name="primaryContact" checked={c.isPrimary} onChange={() => setListItem('contacts', i, 'isPrimary', true)} className="h-4 w-4 text-[#F41703] focus:ring-[#F41703]" />
-                          {c.isPrimary ? 'Primary contact' : 'Set as primary'}
-                        </label>
-                        <button type="button" onClick={() => removeListItem('contacts', i)} className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600" title="Remove contact">
-                          <Icon name="trash" />
-                        </button>
+                    <div key={c._id || `new-${i}`} className={cx('rounded-xl border p-4', c.isPrimary ? 'border-red-200 bg-red-50/40' : 'border-gray-200')}>
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-gray-800">
+                          {c.name || `Contact ${i + 1}`}
+                          {c.isPrimary && <span className="ml-2 rounded bg-[#F41703] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">Primary</span>}
+                        </p>
+                        <div className="flex gap-1">
+                          {!c.isPrimary && <Button variant="ghost" size="sm" onClick={() => setPrimary('contacts', i)}>Make primary</Button>}
+                          {form.contacts.length > 1 && (
+                            <button type="button" onClick={() => removeListItem('contacts', i)} className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600" title="Remove contact" aria-label={`Remove ${c.name || 'contact'}`}>
+                              <Icon name="trash" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        <Field label="Name" required error={errors[`contact.${i}.name`]}>
-                          <Input value={c.name} onChange={(e) => setListItem('contacts', i, 'name', e.target.value)} />
+                        <Field label="Full name" required error={errors[`contact.${i}.name`]}>
+                          <Input value={c.name} onChange={(e) => setListItem('contacts', i, { name: e.target.value })} />
                         </Field>
-                        <Field label="Designation">
-                          <Input value={c.designation} onChange={(e) => setListItem('contacts', i, 'designation', e.target.value)} placeholder="Sales Manager" />
+                        <Field label="Job title">
+                          <Input value={c.designation} onChange={(e) => setListItem('contacts', i, { designation: e.target.value })} placeholder="e.g. Sales Manager" />
                         </Field>
                         <Field label="Email" error={errors[`contact.${i}.email`]}>
-                          <Input type="email" value={c.email} onChange={(e) => setListItem('contacts', i, 'email', e.target.value)} />
+                          <Input type="email" value={c.email} onChange={(e) => setListItem('contacts', i, { email: e.target.value })} />
                         </Field>
                         <Field label="Phone">
-                          <Input value={c.phone} onChange={(e) => setListItem('contacts', i, 'phone', e.target.value)} placeholder="+86" />
+                          <Input type="tel" value={c.phone} onChange={(e) => setListItem('contacts', i, { phone: e.target.value })} placeholder="+86 ..." />
                         </Field>
                         <Field label="WhatsApp">
-                          <Input value={c.whatsapp} onChange={(e) => setListItem('contacts', i, 'whatsapp', e.target.value)} />
+                          <Input type="tel" value={c.whatsapp} onChange={(e) => setListItem('contacts', i, { whatsapp: e.target.value })} />
                         </Field>
                         <Field label="WeChat ID">
-                          <Input value={c.wechatId} onChange={(e) => setListItem('contacts', i, 'wechatId', e.target.value)} />
+                          <Input value={c.wechatId} onChange={(e) => setListItem('contacts', i, { wechatId: e.target.value })} />
                         </Field>
-                        <Field label="Notes" className="sm:col-span-2 lg:col-span-3">
-                          <Input value={c.notes} onChange={(e) => setListItem('contacts', i, 'notes', e.target.value)} placeholder="e.g. Speaks English, best reached after 2 pm IST" />
+                        <Field label="Internal note" hint="Only the team sees this" className="sm:col-span-2 lg:col-span-3">
+                          <Input value={c.notes} onChange={(e) => setListItem('contacts', i, { notes: e.target.value })} placeholder="e.g. Speaks English, best reached after 2 pm IST" />
                         </Field>
                       </div>
                     </div>
@@ -404,147 +518,163 @@ const SupplierForm = () => {
               </Card>
 
               <Card
-                title="Additional addresses"
-                subtitle="Registered office, factory, warehouse or showroom"
-                actions={<Button size="sm" variant="secondary" icon="plus" onClick={() => addListItem('addresses', emptyAddress())}>Add address</Button>}
+                title="Factory & other locations"
+                subtitle="Factory, warehouse or showroom if they differ from the company address."
+                actions={<Button size="sm" variant="secondary" icon="plus" onClick={() => addListItem('addresses', emptyAddress())}>Add location</Button>}
               >
-                {form.addresses.length === 0 && <p className="text-sm text-gray-500">No additional addresses. The main business address is on the Basic information step.</p>}
-                <div className="space-y-4">
-                  {form.addresses.map((a, i) => (
-                    <div key={a._id || i} className="rounded-xl border border-gray-200 p-4">
-                      <div className="mb-3 flex items-center justify-between">
-                        <Select className="w-48" value={a.type} onChange={(e) => setListItem('addresses', i, 'type', e.target.value)} options={ADDRESS_TYPE_OPTIONS} />
-                        <button type="button" onClick={() => removeListItem('addresses', i)} className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600" title="Remove address">
-                          <Icon name="trash" />
-                        </button>
+                {form.addresses.length === 0 ? (
+                  <p className="text-sm text-gray-500">No additional locations added.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {form.addresses.map((a, i) => (
+                      <div key={a._id || `new-${i}`} className="rounded-xl border border-gray-200 p-4">
+                        <div className="mb-3 flex items-center justify-between">
+                          <p className="text-sm font-semibold text-gray-800">{ADDRESS_TYPES[a.type] || 'Location'}{a.label ? ` – ${a.label}` : ''}</p>
+                          <button type="button" onClick={() => removeListItem('addresses', i)} className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600" title="Remove location" aria-label="Remove location">
+                            <Icon name="trash" />
+                          </button>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          <Field label="Type"><Select value={a.type} onChange={(e) => setListItem('addresses', i, { type: e.target.value })} options={ADDRESS_TYPE_OPTIONS} /></Field>
+                          <Field label="Label"><Input value={a.label} onChange={(e) => setListItem('addresses', i, { label: e.target.value })} placeholder="e.g. Plant 2" /></Field>
+                          <Field label="Country"><Input value={a.country} list="sf-countries" onChange={(e) => setListItem('addresses', i, { country: e.target.value, province: '' })} /></Field>
+                          <Field label="Address" className="sm:col-span-2 lg:col-span-3"><Input value={a.address} onChange={(e) => setListItem('addresses', i, { address: e.target.value })} /></Field>
+                          <Field label="Province / state"><ProvinceField country={a.country} value={a.province} onChange={(v) => setListItem('addresses', i, { province: v })} /></Field>
+                          <Field label="City"><Input value={a.city} onChange={(e) => setListItem('addresses', i, { city: e.target.value })} /></Field>
+                          <Field label="Postal code"><Input value={a.postalCode} onChange={(e) => setListItem('addresses', i, { postalCode: e.target.value })} /></Field>
+                        </div>
                       </div>
-                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <Field label="Address" className="sm:col-span-2 lg:col-span-4">
-                          <Input value={a.address} onChange={(e) => setListItem('addresses', i, 'address', e.target.value)} />
-                        </Field>
-                        <Field label="City"><Input value={a.city} onChange={(e) => setListItem('addresses', i, 'city', e.target.value)} /></Field>
-                        <Field label="Province"><Input value={a.province} list="province-list" onChange={(e) => setListItem('addresses', i, 'province', e.target.value)} /></Field>
-                        <Field label="Country"><Input value={a.country} onChange={(e) => setListItem('addresses', i, 'country', e.target.value)} /></Field>
-                        <Field label="Postal code"><Input value={a.postalCode} onChange={(e) => setListItem('addresses', i, 'postalCode', e.target.value)} /></Field>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <datalist id="province-list">{CHINA_PROVINCES.map((p) => <option key={p} value={p} />)}</datalist>
+                    ))}
+                  </div>
+                )}
               </Card>
             </>
           )}
 
+          {/* ---------------- 2. Business registration ---------------- */}
           {section === 'business' && (
-            <Card title="Business details" subtitle="Registration information used during verification">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Registered name (English)">
-                  <Input value={form.business.registeredNameEnglish} onChange={(e) => setGroup('business', 'registeredNameEnglish', e.target.value)} />
-                </Field>
-                <Field label="Registered name (Chinese)">
-                  <Input value={form.business.registeredNameChinese} onChange={(e) => setGroup('business', 'registeredNameChinese', e.target.value)} />
-                </Field>
-                <Field label="Unified Social Credit Code" error={errors.uscc} hint="18-character code on the Chinese business licence (统一社会信用代码)">
-                  <Input
-                    value={form.business.unifiedSocialCreditCode}
-                    onChange={(e) => setGroup('business', 'unifiedSocialCreditCode', e.target.value.toUpperCase())}
-                    onBlur={(e) => e.target.value.trim() && runDuplicateCheck({ uscc: e.target.value.trim().toUpperCase() })}
-                    maxLength={18}
-                    className="font-mono uppercase"
-                  />
-                </Field>
-                <Field label="Other registration number">
-                  <Input value={form.business.registrationNumber} onChange={(e) => setGroup('business', 'registrationNumber', e.target.value)} />
-                </Field>
-                <Field label="Registered capital">
-                  <Input value={form.business.registeredCapital} onChange={(e) => setGroup('business', 'registeredCapital', e.target.value)} placeholder="e.g. CNY 5,000,000" />
-                </Field>
-                <Field label="Year established" error={errors.year}>
-                  <Input type="number" value={form.business.yearEstablished} onChange={(e) => setGroup('business', 'yearEstablished', e.target.value)} placeholder="e.g. 2009" />
-                </Field>
-                <Field label="Factory / office type">
-                  <Select value={form.business.facilityType} onChange={(e) => setGroup('business', 'facilityType', e.target.value)} placeholder="Not specified" options={FACILITY_TYPE_OPTIONS} />
-                </Field>
-                <Field label="Number of employees">
-                  <Input value={form.business.employeeCount} onChange={(e) => setGroup('business', 'employeeCount', e.target.value)} placeholder="e.g. 51–200" />
-                </Field>
-                <Field label="Export experience (years)">
-                  <Input type="number" min="0" value={form.business.exportExperienceYears} onChange={(e) => setGroup('business', 'exportExperienceYears', e.target.value)} />
-                </Field>
-                <Field label="Current export markets">
-                  <TagInput value={form.business.exportMarkets} onChange={(v) => setGroup('business', 'exportMarkets', v)} suggestions={MARKET_SUGGESTIONS} />
-                </Field>
-                <Field label="Certifications held" className="sm:col-span-2" hint="Upload the certificates themselves in the Documents tab of the profile">
-                  <TagInput value={form.business.certifications} onChange={(v) => setGroup('business', 'certifications', v)} suggestions={CERT_SUGGESTIONS} />
-                </Field>
-              </div>
-            </Card>
-          )}
-
-          {section === 'capabilities' && (
-            <Card title="Product capabilities" subtitle="Link specific catalogue products with MOQ and pricing from the Products tab of the profile">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Product categories" className="sm:col-span-2" hint="Used for category coverage reporting and directory filters">
-                  <TagInput value={form.capabilities.categories} onChange={(v) => setGroup('capabilities', 'categories', v)} suggestions={categoryOptions} placeholder="e.g. LED Lighting" />
-                </Field>
-                <Field label="Main products supplied" className="sm:col-span-2">
-                  <TagInput value={form.capabilities.mainProducts} onChange={(v) => setGroup('capabilities', 'mainProducts', v)} placeholder="e.g. LED panel lights" />
-                </Field>
-                <Field label="Specifications" className="sm:col-span-2">
-                  <Textarea rows={3} value={form.capabilities.specifications} onChange={(e) => setGroup('capabilities', 'specifications', e.target.value)} placeholder="Materials, sizes, standards, technical capabilities..." />
-                </Field>
-                <Field label="Minimum order quantity">
-                  <Input value={form.capabilities.moqNotes} onChange={(e) => setGroup('capabilities', 'moqNotes', e.target.value)} placeholder="e.g. 500 pcs per model" />
-                </Field>
-                <Field label="Monthly production capacity">
-                  <Input value={form.capabilities.monthlyCapacity} onChange={(e) => setGroup('capabilities', 'monthlyCapacity', e.target.value)} placeholder="e.g. 50,000 pcs / month" />
-                </Field>
-                <div className="space-y-2 sm:col-span-2">
-                  <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Customization capability</p>
-                  <div className="flex flex-wrap gap-6">
-                    <Checkbox label="OEM" checked={form.capabilities.oem} onChange={(v) => setGroup('capabilities', 'oem', v)} />
-                    <Checkbox label="ODM" checked={form.capabilities.odm} onChange={(v) => setGroup('capabilities', 'odm', v)} />
-                    <Checkbox label="Private label" checked={form.capabilities.privateLabel} onChange={(v) => setGroup('capabilities', 'privateLabel', v)} />
-                  </div>
+            <>
+              <Card title="Registration details" subtitle="As shown on the business licence. Used when verifying the company.">
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Registered name (English)">
+                    <Input value={biz.registeredNameEnglish} onChange={(e) => setGroup('business', 'registeredNameEnglish', e.target.value)} />
+                  </Field>
+                  <Field label="Registered name (Chinese)">
+                    <Input value={biz.registeredNameChinese} onChange={(e) => setGroup('business', 'registeredNameChinese', e.target.value)} />
+                  </Field>
+                  <Field label="Unified Social Credit Code" error={errors.uscc} hint="18-character code on Chinese business licences (统一社会信用代码)">
+                    <Input
+                      value={biz.unifiedSocialCreditCode}
+                      onChange={(e) => setGroup('business', 'unifiedSocialCreditCode', e.target.value.toUpperCase().replace(/\s/g, ''))}
+                      onBlur={(e) => e.target.value.trim() && runDuplicateCheck({ uscc: e.target.value.trim().toUpperCase() })}
+                      maxLength={18}
+                      className="font-mono uppercase"
+                    />
+                  </Field>
+                  <Field label="Company registration number" hint="For companies registered outside mainland China">
+                    <Input value={biz.registrationNumber} onChange={(e) => setGroup('business', 'registrationNumber', e.target.value)} />
+                  </Field>
+                  <Field label="Registered capital" hint="e.g. CNY 5,000,000">
+                    <Input value={biz.registeredCapital} onChange={(e) => setGroup('business', 'registeredCapital', e.target.value)} />
+                  </Field>
+                  <Field label="Year established" error={errors.year}>
+                    <Input type="number" inputMode="numeric" min={1800} max={THIS_YEAR} value={biz.yearEstablished} onChange={(e) => setGroup('business', 'yearEstablished', e.target.value)} placeholder={String(THIS_YEAR - 10)} />
+                  </Field>
                 </div>
-                <Field label="Customization notes" className="sm:col-span-2">
-                  <Textarea rows={2} value={form.capabilities.customizationNotes} onChange={(e) => setGroup('capabilities', 'customizationNotes', e.target.value)} placeholder="Logo printing, packaging, colour options, tooling..." />
-                </Field>
-                <Field label="Target markets" className="sm:col-span-2">
-                  <TagInput value={form.capabilities.targetMarkets} onChange={(v) => setGroup('capabilities', 'targetMarkets', v)} suggestions={MARKET_SUGGESTIONS} />
-                </Field>
-              </div>
-            </Card>
+              </Card>
+
+              <Card title="Company scale" subtitle="Helps the team understand the size and setup of the operation.">
+                <div className="grid gap-5 sm:grid-cols-3">
+                  <Field label="Facility type">
+                    <Select value={biz.facilityType} onChange={(e) => setGroup('business', 'facilityType', e.target.value)} placeholder="Select" options={FACILITY_TYPE_OPTIONS} />
+                  </Field>
+                  <Field label="Number of employees">
+                    <Select value={biz.employeeCount} onChange={(e) => setGroup('business', 'employeeCount', e.target.value)} placeholder="Select" options={withCurrent(EMPLOYEE_RANGES, biz.employeeCount)} />
+                  </Field>
+                  <Field label="Years of export experience" error={errors.exportYears}>
+                    <Input type="number" inputMode="numeric" min={0} max={100} value={biz.exportExperienceYears} onChange={(e) => setGroup('business', 'exportExperienceYears', e.target.value)} />
+                  </Field>
+                </div>
+              </Card>
+
+              <Card title="Export markets & certifications">
+                <div className="space-y-5">
+                  <Field label="Markets they export to">
+                    <TagInput value={biz.exportMarkets} onChange={(v) => setGroup('business', 'exportMarkets', v)} suggestions={MARKET_SUGGESTIONS} placeholder="Add a country or region" />
+                  </Field>
+                  <Field label="Company certifications" hint="Upload the certificates themselves in the Documents tab of the profile">
+                    <TagInput value={biz.certifications} onChange={(v) => setGroup('business', 'certifications', v)} suggestions={CERT_SUGGESTIONS} placeholder="e.g. ISO 9001" />
+                  </Field>
+                </div>
+              </Card>
+            </>
           )}
 
-          {section === 'commercial' && (
-            <Card title="Commercial terms" subtitle="General terms – product-specific offers are recorded as quotations">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Currency">
-                  <Select value={form.commercial.currency} onChange={(e) => setGroup('commercial', 'currency', e.target.value)} options={CURRENCIES} />
+          {/* ---------------- 3. Capabilities & terms ---------------- */}
+          {section === 'capabilities' && (
+            <>
+              <Card title="What they make" subtitle="Product categories and main products are used to match the supplier with sourcing requests.">
+                <div className="space-y-5">
+                  <Field label="Product categories" hint="Used for category coverage reporting and directory filters">
+                    <TagInput value={cap.categories} onChange={(v) => setGroup('capabilities', 'categories', v)} suggestions={allCategories} placeholder="e.g. Packaging Machinery" />
+                  </Field>
+                  <Field label="Main products" hint="Press Enter after each product">
+                    <TagInput value={cap.mainProducts} onChange={(v) => setGroup('capabilities', 'mainProducts', v)} placeholder="e.g. Automatic filling machine" />
+                  </Field>
+                  <Field label="Key specifications & materials">
+                    <Textarea rows={4} value={cap.specifications} onChange={(e) => setGroup('capabilities', 'specifications', e.target.value)} placeholder="Models, sizes, materials, power ratings, standards they build to..." />
+                  </Field>
+                </div>
+              </Card>
+
+              <Card title="Production capacity">
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Monthly capacity" hint="e.g. 50 machines / month or 20,000 pcs / month">
+                    <Input value={cap.monthlyCapacity} onChange={(e) => setGroup('capabilities', 'monthlyCapacity', e.target.value)} />
+                  </Field>
+                  <Field label="Minimum order quantity (MOQ)" hint="General MOQ; product-specific MOQs go in the product catalogue">
+                    <Input value={cap.moqNotes} onChange={(e) => setGroup('capabilities', 'moqNotes', e.target.value)} placeholder="e.g. 1 set, or 500 pcs per model" />
+                  </Field>
+                </div>
+                <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                  <Toggle checked={cap.oem} onChange={(v) => setGroup('capabilities', 'oem', v)} label="OEM" hint="Build to the buyer's design" />
+                  <Toggle checked={cap.odm} onChange={(v) => setGroup('capabilities', 'odm', v)} label="ODM" hint="Their design, buyer's brand" />
+                  <Toggle checked={cap.privateLabel} onChange={(v) => setGroup('capabilities', 'privateLabel', v)} label="Private label" hint="Custom logo and packaging" />
+                </div>
+                <Field label="Customization notes" className="mt-5">
+                  <Textarea value={cap.customizationNotes} onChange={(e) => setGroup('capabilities', 'customizationNotes', e.target.value)} placeholder="Voltage, colours, packaging, branding options..." />
                 </Field>
-                <Field label="Payment terms">
-                  <Input value={form.commercial.paymentTerms} onChange={(e) => setGroup('commercial', 'paymentTerms', e.target.value)} placeholder="e.g. 30% deposit, 70% before shipment" />
+                <Field label="Target markets" className="mt-5">
+                  <TagInput value={cap.targetMarkets} onChange={(v) => setGroup('capabilities', 'targetMarkets', v)} suggestions={MARKET_SUGGESTIONS} placeholder="Where would they like to sell?" />
                 </Field>
-                <Field label="Typical lead time (days)">
-                  <Input type="number" min="0" value={form.commercial.leadTimeDays} onChange={(e) => setGroup('commercial', 'leadTimeDays', e.target.value)} />
-                </Field>
-                <Field label="Quotation validity (days)">
-                  <Input type="number" min="0" value={form.commercial.quotationValidityDays} onChange={(e) => setGroup('commercial', 'quotationValidityDays', e.target.value)} />
-                </Field>
-                <Field label="Indicative prices" className="sm:col-span-2">
-                  <Textarea rows={2} value={form.commercial.priceNotes} onChange={(e) => setGroup('commercial', 'priceNotes', e.target.value)} placeholder="e.g. Panels USD 4–6 / pc FOB Ningbo depending on wattage" />
-                </Field>
-                <div className="sm:col-span-2">
-                  <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gray-500">Incoterms offered</p>
+              </Card>
+
+              <Card title="Commercial terms" subtitle="Indicative terms. Product-specific offers are recorded as quotations.">
+                <div className="grid gap-5 sm:grid-cols-3">
+                  <Field label="Quoting currency">
+                    <Select value={com.currency} onChange={(e) => setGroup('commercial', 'currency', e.target.value)} options={CURRENCIES} />
+                  </Field>
+                  <Field label="Typical lead time (days)" error={errors.leadTime} hint="From deposit to ready for shipment">
+                    <Input type="number" inputMode="numeric" min={0} value={com.leadTimeDays} onChange={(e) => setGroup('commercial', 'leadTimeDays', e.target.value)} />
+                  </Field>
+                  <Field label="Quotation validity (days)" error={errors.validity}>
+                    <Input type="number" inputMode="numeric" min={0} value={com.quotationValidityDays} onChange={(e) => setGroup('commercial', 'quotationValidityDays', e.target.value)} />
+                  </Field>
+                  <Field label="Payment terms" className="sm:col-span-3">
+                    <Input value={com.paymentTerms} onChange={(e) => setGroup('commercial', 'paymentTerms', e.target.value)} list="sf-payment-terms" placeholder="e.g. 30% deposit, 70% before shipment" />
+                  </Field>
+                  <datalist id="sf-payment-terms">{PAYMENT_SUGGESTIONS.map((p) => <option key={p} value={p} />)}</datalist>
+                </div>
+                <Field label="Incoterms they can offer" className="mt-5">
                   <div className="flex flex-wrap gap-2">
                     {INCOTERMS.map((t) => {
-                      const on = form.commercial.incoterms.includes(t)
+                      const on = com.incoterms.includes(t)
                       return (
                         <button
                           type="button"
                           key={t}
-                          onClick={() => setGroup('commercial', 'incoterms', on ? form.commercial.incoterms.filter((x) => x !== t) : [...form.commercial.incoterms, t])}
+                          aria-pressed={on}
+                          onClick={() => setGroup('commercial', 'incoterms', on ? com.incoterms.filter((x) => x !== t) : [...com.incoterms, t])}
                           className={cx('rounded-lg border px-3 py-1.5 text-xs font-bold transition', on ? 'border-[#F41703] bg-[#F41703] text-white' : 'border-gray-300 text-gray-600 hover:border-gray-400')}
                         >
                           {t}
@@ -552,17 +682,94 @@ const SupplierForm = () => {
                       )
                     })}
                   </div>
+                </Field>
+                <Field label="Ports of loading" className="mt-5">
+                  <TagInput value={com.portsOfLoading} onChange={(v) => setGroup('commercial', 'portsOfLoading', v)} suggestions={PORT_SUGGESTIONS} placeholder="e.g. Ningbo" />
+                </Field>
+                <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                  <Field label="Pricing notes">
+                    <Textarea value={com.priceNotes} onChange={(e) => setGroup('commercial', 'priceNotes', e.target.value)} placeholder="Volume discounts, price validity, what's included..." />
+                  </Field>
+                  <Field label="Packing & shipping notes">
+                    <Textarea value={com.shippingNotes} onChange={(e) => setGroup('commercial', 'shippingNotes', e.target.value)} placeholder="Export packing, container loading, sea / air options..." />
+                  </Field>
                 </div>
-                <Field label="Preferred ports of loading" className="sm:col-span-2">
-                  <TagInput value={form.commercial.portsOfLoading} onChange={(v) => setGroup('commercial', 'portsOfLoading', v)} suggestions={PORT_SUGGESTIONS} />
-                </Field>
-                <Field label="Shipping arrangements" className="sm:col-span-2">
-                  <Textarea rows={2} value={form.commercial.shippingNotes} onChange={(e) => setGroup('commercial', 'shippingNotes', e.target.value)} placeholder="Preferred forwarders, consolidation, packing standards..." />
-                </Field>
-              </div>
+              </Card>
+            </>
+          )}
+
+          {/* ---------------- 4. Product catalogue ---------------- */}
+          {section === 'products' && isEdit && supplierMeta && (
+            <>
+              <Alert level="info">Products are saved as soon as you add or change them here – they don't wait for "Save changes".</Alert>
+              <ProductsTab supplier={supplierMeta} perms={perms} readOnly={false} />
+            </>
+          )}
+
+          {section === 'products' && !isEdit && (
+            <Card
+              title="Product catalogue"
+              subtitle="Add the products this supplier can supply, with the same details a supplier enters on the website. They are saved together with the supplier."
+              actions={<Button size="sm" icon="plus" onClick={() => setEditingProduct({ index: null, body: null, link: null })}>Add product</Button>}
+              noBody
+            >
+              {products.length === 0 ? (
+                <EmptyState
+                  icon="box"
+                  title="No products yet"
+                  message="Optional. You can also add products later from the supplier's Products tab."
+                  action={<Button size="sm" icon="plus" onClick={() => setEditingProduct({ index: null, body: null, link: null })}>Add first product</Button>}
+                />
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                      <tr>
+                        <th className="px-5 py-3">Product</th>
+                        <th className="px-4 py-3">MOQ</th>
+                        <th className="px-4 py-3">Capacity</th>
+                        <th className="px-4 py-3">Lead time</th>
+                        <th className="px-4 py-3">Indicative price</th>
+                        <th className="px-5 py-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {products.map((p, i) => (
+                        <tr key={i} className="align-top hover:bg-gray-50">
+                          <td className="px-5 py-3">
+                            <div className="flex gap-3">
+                              <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+                                {p.images?.[0]?.url ? <img src={p.images[0].url} alt="" className="h-full w-full object-cover" /> : <Icon name="box" className="h-5 w-5 text-gray-300" />}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-semibold text-gray-900">{p.productName}</p>
+                                <div className="mt-1 flex flex-wrap gap-1.5">
+                                  {p.category && <span className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">{[p.category, p.subCategory].filter(Boolean).join(' › ')}</span>}
+                                  {p.customization && <span className="rounded bg-blue-50 px-2 py-0.5 text-xs text-blue-700">Customizable</span>}
+                                  {p.product?.productName && <Badge className="bg-emerald-50 text-emerald-700"><Icon name="link" className="h-3 w-3" /> {p.product.productName}</Badge>}
+                                </div>
+                                {p.shortDescription && <p className="mt-1 max-w-md text-xs text-gray-500 line-clamp-2">{p.shortDescription}</p>}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-gray-700">{p.moq !== null && p.moq !== '' && p.moq !== undefined ? `${fmtNumber(p.moq)} ${p.moqUnit || ''}` : '—'}</td>
+                          <td className="px-4 py-3 text-gray-700">{p.monthlyCapacity || '—'}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-gray-700">{p.leadTimeDays !== null && p.leadTimeDays !== '' && p.leadTimeDays !== undefined ? `${p.leadTimeDays} days` : '—'}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-gray-700">{p.indicativePrice !== null && p.indicativePrice !== '' && p.indicativePrice !== undefined ? fmtMoney(p.indicativePrice, p.currency) : '—'}</td>
+                          <td className="whitespace-nowrap px-5 py-3 text-right font-medium">
+                            <button type="button" onClick={() => setEditingProduct({ index: i, body: p, link: p.product || null })} className="mr-3 text-blue-600 hover:text-blue-900">Edit</button>
+                            <button type="button" onClick={() => window.confirm(`Remove ${p.productName}?`) && setProducts((list) => list.filter((_, j) => j !== i))} className="text-red-600 hover:text-red-800">Remove</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </Card>
           )}
 
+          {/* ---------------- 5. Internal controls ---------------- */}
           {section === 'internal' && (
             <Card title="Internal controls" subtitle="Visible only inside the admin panel">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -604,17 +811,38 @@ const SupplierForm = () => {
         </div>
       </div>
 
+      {!isEdit && (
+        <SupplierProductForm
+          open={editingProduct !== null}
+          initial={editingProduct?.body ? { ...editingProduct.body, _id: `draft-${editingProduct.index}` } : null}
+          supplierName={form.companyName || 'New supplier'}
+          taxonomy={productTaxonomy}
+          saving={false}
+          onSave={saveProduct}
+          onClose={() => setEditingProduct(null)}
+          renderLink={(value, onChange) => (
+            <CataloguePicker
+              value={value}
+              onChange={(p) => { setEditingProduct((e) => (e ? { ...e, link: p } : e)); onChange(p) }}
+            />
+          )}
+        />
+      )}
+
       {/* Sticky action bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-6 py-3 backdrop-blur lg:left-[260px]">
         <div className="flex items-center justify-between gap-3">
-          <p className="hidden text-sm text-gray-500 sm:block">{dirty ? 'You have unsaved changes' : isEdit ? 'No changes yet' : 'Fill in what you know – everything except the name is optional'}</p>
+          <p className="hidden text-sm text-gray-500 sm:block">
+            {dirty ? 'You have unsaved changes' : isEdit ? 'No changes yet' : 'Fill in what you know – everything except the name is optional'}
+            {!isEdit && products.length > 0 && ` · ${products.length} product${products.length > 1 ? 's' : ''} will be added`}
+          </p>
           <div className="ml-auto flex gap-2">
             <Button variant="secondary" onClick={handleCancel}>Cancel</Button>
-            <Button type="submit" icon="check" loading={saving} disabled={isEdit && !dirty}>{isEdit ? 'Save changes' : 'Create supplier'}</Button>
+            <Button icon="check" onClick={handleSubmit} loading={saving} disabled={isEdit && JSON.stringify(form) === JSON.stringify(initial)}>{isEdit ? 'Save changes' : 'Create supplier'}</Button>
           </div>
         </div>
       </div>
-    </form>
+    </div>
   )
 }
 

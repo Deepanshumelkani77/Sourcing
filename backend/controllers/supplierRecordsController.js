@@ -7,15 +7,17 @@ const SupplierProduct = require("../models/SupplierProduct");
 const SupplierDocument = require("../models/SupplierDocument");
 const SupplierQuotation = require("../models/SupplierQuotation");
 const SupplierSample = require("../models/SupplierSample");
-const SupplierOrder = require("../models/SupplierOrder");
+const Order = require("../models/Order");
 const SupplierEvaluation = require("../models/SupplierEvaluation");
 const SupplierActivity = require("../models/SupplierActivity");
+const Admin = require("../models/Admin");
 const { cloudinary } = require("../config/cloudinary");
 const { EVALUATION_MEASURES } = require("../utils/supplierConstants");
 const { HttpError, handle, escapeRegex, pick, diffChanges, toPlain, logAudit } = require("../utils/supplierHelpers");
 const { SUPPLIER_EDITABLE_FIELDS, sanitizeSupplierProduct, assertRequired } = require("../utils/supplierProductFields");
 
 const USER_FIELDS = "firstName lastName email";
+const HANDLER_FIELDS = "firstName lastName email role department";
 const SUPPLIER_SUMMARY = "supplierCode companyName companyNameChinese status supplierType province city rating isArchived";
 
 /* ------------------------------------------------------------------ */
@@ -55,7 +57,7 @@ const recomputeNextFollowUp = async (supplierId) => {
 };
 
 const recomputeRating = async (supplierId) => {
-  const evaluations = await SupplierEvaluation.find({ supplier: supplierId }).select("scores overallScore evaluationDate");
+  const evaluations = await SupplierEvaluation.find({ supplier: supplierId }).select("scores overallScore evaluationDate recommendation createdAt");
   const avg = (vals) => {
     const v = vals.filter((x) => typeof x === "number");
     return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null;
@@ -65,6 +67,9 @@ const recomputeRating = async (supplierId) => {
     breakdown[m] = avg(evaluations.map((e) => e.scores?.[m]?.score));
   });
   const last = evaluations.reduce((d, e) => (!d || e.evaluationDate > d ? e.evaluationDate : d), null);
+  const latestRec = evaluations
+    .filter((e) => e.recommendation)
+    .sort((a, b) => b.evaluationDate - a.evaluationDate || b.createdAt - a.createdAt)[0];
   await Supplier.updateOne(
     { _id: supplierId },
     {
@@ -73,6 +78,7 @@ const recomputeRating = async (supplierId) => {
         "rating.count": evaluations.length,
         "rating.lastEvaluatedAt": last,
         "rating.breakdown": breakdown,
+        "rating.recommendation": latestRec?.recommendation || "",
       },
     }
   );
@@ -282,28 +288,16 @@ exports.samples = makeRecordHandlers({
 /* Orders                                                              */
 /* ------------------------------------------------------------------ */
 
-exports.orders = makeRecordHandlers({
-  Model: SupplierOrder,
-  entityType: "order",
-  label: "order",
-  fields: [
-    "poNumber", "customerOrder", "quotation", "items", "currency", "totalAmount", "orderDate",
-    "expectedDeliveryDate", "actualDeliveryDate", "status", "milestones", "issues", "notes",
-  ],
-  refFields: ["customerOrder", "quotation", "expectedDeliveryDate", "actualDeliveryDate"],
-  populate: [
-    { path: "customerOrder", select: "orderNumber status" },
-    { path: "quotation", select: "productName unitPrice currency quotationNumber" },
-  ],
-  sort: { orderDate: -1 },
-  describe: (d) => d.poNumber,
-  beforeSave: async (doc) => {
-    if (doc.status === "delivered" && !doc.actualDeliveryDate) doc.actualDeliveryDate = new Date();
-    (doc.issues || []).forEach((i) => {
-      if (i.status === "resolved" && !i.resolvedAt) i.resolvedAt = new Date();
-      if (i.status === "open") i.resolvedAt = undefined;
-    });
-  },
+// Orders are customer orders (Order model) linked to this supplier from the admin Orders page.
+// They are created, linked and edited there (PATCH /api/orders/:id/supplier); this list is read-only.
+exports.listSupplierOrders = handle(async (req, res) => {
+  const supplier = await loadSupplier(req.params.id);
+  const orders = await Order.find({ supplier: supplier._id })
+    .select("orderNumber userId items totalQuantity totalAmount status shipperInfo.name supplier supplierDetails createdAt updatedAt")
+    .populate("userId", "firstName lastName email")
+    .populate("items.productId", "productName slug")
+    .sort({ createdAt: -1 });
+  res.json({ success: true, data: orders });
 });
 
 /* ------------------------------------------------------------------ */
@@ -314,15 +308,22 @@ exports.activities = makeRecordHandlers({
   Model: SupplierActivity,
   entityType: "activity",
   label: "activity",
-  fields: ["type", "subject", "notes", "contactName", "activityDate", "followUpDate", "followUpStatus"],
-  refFields: ["followUpDate"],
+  fields: ["type", "subject", "notes", "contactName", "activityDate", "handledBy", "followUpDate", "followUpStatus"],
+  refFields: ["followUpDate", "handledBy"],
   populate: [
     { path: "createdBy", select: USER_FIELDS },
+    { path: "handledBy", select: HANDLER_FIELDS },
     { path: "completedBy", select: USER_FIELDS },
   ],
   sort: { activityDate: -1, createdAt: -1 },
   describe: (d) => `${d.type.replace(/_/g, " ")} – ${d.subject}`,
-  beforeSave: async (doc, { req }) => {
+  beforeSave: async (doc, { req, before }) => {
+    if (doc.handledBy && String(doc.handledBy) !== String(before?.handledBy || "")) {
+      const handler = mongoose.isValidObjectId(doc.handledBy) && (await Admin.findOne({ _id: doc.handledBy, isActive: true }).select("_id"));
+      if (!handler) throw new HttpError(400, "Choose an active employee to handle this");
+      // Handing it to someone new re-opens it for them
+      if (before) doc.followUpStatus = "pending";
+    }
     if (doc.followUpStatus === "done" && !doc.completedAt) {
       doc.completedAt = new Date();
       doc.completedBy = req.user._id;
@@ -330,28 +331,66 @@ exports.activities = makeRecordHandlers({
     if (doc.followUpStatus !== "done") {
       doc.completedAt = undefined;
       doc.completedBy = undefined;
+      doc.completionNote = "";
     }
   },
   afterChange: recomputeNextFollowUp,
 });
 
-exports.completeFollowUp = handle(async (req, res) => {
-  const supplier = await loadSupplier(req.params.id, { writable: true });
-  const doc = await loadRecord(SupplierActivity, supplier._id, req.params.recordId, "Activity");
-  if (doc.followUpStatus !== "pending") throw new HttpError(400, "This activity has no pending follow-up");
+// Marks a follow-up done, with an optional note on the outcome
+const completeActivity = async (req, doc) => {
+  if (doc.followUpStatus !== "pending") throw new HttpError(400, "This follow-up is not open");
   doc.followUpStatus = "done";
   doc.completedAt = new Date();
   doc.completedBy = req.user._id;
+  doc.completionNote = String(req.body?.note || "").trim().slice(0, 1000);
   await doc.save();
   await logAudit(req, {
-    supplier: supplier._id,
+    supplier: doc.supplier,
     action: "followup_completed",
     entityType: "activity",
     entityId: doc._id,
-    summary: `Completed follow-up: ${doc.subject}`,
+    summary: `Completed follow-up: ${doc.subject}${doc.completionNote ? ` – ${doc.completionNote}` : ""}`,
   });
-  await recomputeNextFollowUp(supplier._id);
-  await doc.populate([{ path: "createdBy", select: USER_FIELDS }, { path: "completedBy", select: USER_FIELDS }]);
+  await recomputeNextFollowUp(doc.supplier);
+  await doc.populate([
+    { path: "createdBy", select: USER_FIELDS },
+    { path: "completedBy", select: USER_FIELDS },
+    { path: "handledBy", select: HANDLER_FIELDS },
+  ]);
+  return doc;
+};
+
+/**
+ * Supplier follow-ups handled by the signed-in employee (their dashboard).
+ * Needs no supplier permission: staff only ever see their own items.
+ */
+exports.myFollowUps = handle(async (req, res) => {
+  const status = req.query.status === "done" ? "done" : "pending";
+  const items = await SupplierActivity.find({ handledBy: req.user._id, followUpStatus: status })
+    .populate("supplier", "supplierCode companyName isArchived")
+    .populate("createdBy", USER_FIELDS)
+    .populate("completedBy", USER_FIELDS)
+    .sort(status === "done" ? { completedAt: -1 } : { activityDate: 1 })
+    .limit(status === "done" ? 20 : 100);
+  res.json({ success: true, data: items.filter((a) => a.supplier && !a.supplier.isArchived) });
+});
+
+exports.completeMyFollowUp = handle(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.recordId)) throw new HttpError(404, "Follow-up not found");
+  const doc = await SupplierActivity.findById(req.params.recordId);
+  if (!doc) throw new HttpError(404, "Follow-up not found");
+  const isHandler = doc.handledBy && String(doc.handledBy) === String(req.user._id);
+  if (!isHandler && req.user.role !== "main_admin") throw new HttpError(403, "Only the person handling this follow-up can complete it");
+  await loadSupplier(doc.supplier, { writable: true });
+  await completeActivity(req, doc);
+  res.json({ success: true, data: doc, message: "Follow-up completed" });
+});
+
+exports.completeFollowUp = handle(async (req, res) => {
+  const supplier = await loadSupplier(req.params.id, { writable: true });
+  const doc = await loadRecord(SupplierActivity, supplier._id, req.params.recordId, "Activity");
+  await completeActivity(req, doc);
   res.json({ success: true, data: doc, message: "Follow-up completed" });
 });
 
@@ -363,11 +402,11 @@ const evaluationHandlers = makeRecordHandlers({
   Model: SupplierEvaluation,
   entityType: "evaluation",
   label: "evaluation",
-  fields: ["evaluationDate", "period", "relatedOrder", "scores", "summary"],
+  fields: ["evaluationDate", "period", "relatedOrder", "scores", "summary", "recommendation"],
   refFields: ["relatedOrder"],
   populate: [
     { path: "evaluatedBy", select: USER_FIELDS },
-    { path: "relatedOrder", select: "poNumber" },
+    { path: "relatedOrder", select: "orderNumber supplierDetails.poNumber" },
   ],
   sort: { evaluationDate: -1 },
   describe: (d) => `overall ${d.overallScore ?? "n/a"}${d.period ? ` (${d.period})` : ""}`,
@@ -698,37 +737,6 @@ exports.listAllSamples = handle(async (req, res) => {
   });
 });
 
-exports.listAllOrders = handle(async (req, res) => {
-  const { status, search } = req.query;
-  const filter = {};
-  if (status === "overdue") {
-    filter.status = { $nin: ["delivered", "cancelled", "draft"] };
-    filter.expectedDeliveryDate = { $lt: new Date() };
-  } else if (status) filter.status = { $in: String(status).split(",") };
-  if (search && String(search).trim()) {
-    const rx = { $regex: escapeRegex(String(search).trim()), $options: "i" };
-    const supplierIds = await Supplier.distinct("_id", { $or: [{ companyName: rx }, { supplierCode: rx }] });
-    filter.$or = [{ poNumber: rx }, { "items.productName": rx }, { supplier: { $in: supplierIds } }];
-  }
-  const { page, limit, skip } = paginate(req);
-  const [items, total, counts] = await Promise.all([
-    SupplierOrder.find(filter)
-      .populate("supplier", SUPPLIER_SUMMARY)
-      .populate("customerOrder", "orderNumber status")
-      .sort({ orderDate: -1 })
-      .skip(skip)
-      .limit(limit),
-    SupplierOrder.countDocuments(filter),
-    SupplierOrder.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
-  ]);
-  res.json({
-    success: true,
-    data: items,
-    pagination: pageMeta(page, limit, total),
-    statusCounts: counts.reduce((m, c) => ({ ...m, [c._id]: c.count }), {}),
-  });
-});
-
 // Which suppliers can supply a given catalogue product (or product name)?
 exports.suppliersForProduct = handle(async (req, res) => {
   const { product, name } = req.query;
@@ -750,10 +758,14 @@ exports.lookupCatalogueProducts = handle(async (req, res) => {
 });
 
 exports.lookupCustomerOrders = handle(async (req, res) => {
-  const Order = require("../models/Order");
-  const { search } = req.query;
+  const { search, unlinked } = req.query;
   const filter = {};
   if (search && String(search).trim()) filter.orderNumber = { $regex: escapeRegex(String(search).trim()), $options: "i" };
-  const orders = await Order.find(filter).select("orderNumber status createdAt").sort({ createdAt: -1 }).limit(20);
+  if (unlinked === "1" || unlinked === "true") filter.supplier = null;
+  const orders = await Order.find(filter)
+    .select("orderNumber status createdAt totalAmount shipperInfo.name userId supplier")
+    .populate("userId", "firstName lastName")
+    .sort({ createdAt: -1 })
+    .limit(20);
   res.json({ success: true, data: orders });
 });

@@ -2,7 +2,8 @@
 // and features. The website portal, the admin panel and every server-side
 // check read from here, so changing a plan only needs an edit in this file.
 
-const CURRENCY = "INR";
+// Plans are priced and charged in Chinese yuan (Razorpay needs international payments with CNY enabled)
+const CURRENCY = "CNY";
 const BILLING_PERIOD_MONTHS = 1;
 // Suppliers can renew a paid plan this many days before it ends
 const RENEWAL_WINDOW_DAYS = 15;
@@ -62,7 +63,7 @@ const PLANS = {
     name: "Basic Plan",
     shortName: "Basic",
     rank: 1,
-    price: 4999,
+    price: 425,
     audience: "For small and growing suppliers",
     benefits: [
       "Up to 5 product listings",
@@ -98,7 +99,7 @@ const PLANS = {
     name: "Professional Plan",
     shortName: "Professional",
     rank: 2,
-    price: 9999,
+    price: 850,
     audience: "Recommended for established suppliers",
     recommended: true,
     benefits: [
@@ -136,7 +137,7 @@ const PLANS = {
     name: "Enterprise Plan",
     shortName: "Enterprise",
     rank: 3,
-    price: 19999,
+    price: 1700,
     audience: "For large manufacturers and established businesses",
     benefits: [
       "Up to 50 product listings",

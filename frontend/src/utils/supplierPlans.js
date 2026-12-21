@@ -1,9 +1,12 @@
 // Display helpers for supplier subscription plans. Prices, limits and features
 // come from the API (backend/utils/supplierPlans.js); this file only styles them.
 
-export const formatMoney = (amount, currency = 'INR') => {
+// Plans are charged in Chinese yuan; older invoices keep the currency they were raised in
+const MONEY_LOCALE = { CNY: 'zh-CN', INR: 'en-IN' }
+
+export const formatMoney = (amount, currency = 'CNY') => {
   try {
-    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount || 0)
+    return new Intl.NumberFormat(MONEY_LOCALE[currency] || 'en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount || 0)
   } catch {
     return `${currency} ${Number(amount || 0).toLocaleString()}`
   }
@@ -40,7 +43,7 @@ export const FREE_SUBSCRIPTION = {
   planName: 'Free Plan',
   rank: 0,
   price: 0,
-  currency: 'INR',
+  currency: 'CNY',
   status: 'active',
   currentPeriodEnd: null,
   daysLeft: null,

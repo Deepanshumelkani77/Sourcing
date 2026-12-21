@@ -4,13 +4,25 @@ import { ADDRESS_TYPES, CHINA_PROVINCES, SUPPLIER_TYPES, toOptions } from '../..
 import { COUNTRIES } from '../../../components/auth/authShared'
 import { Button, Card, Field, ICONS, Icon, Input, SaveBar, Select, cx, toast, useForm } from './ui'
 import { tx, countryText } from '../../../utils/portalText'
+import AddressMapPicker from './AddressMapPicker'
 
 const COUNTRY_NAMES = ['China', ...COUNTRIES.map((c) => c.name).filter((n) => n !== 'China')]
 const countryOptions = () => COUNTRY_NAMES.map((name) => ({ value: name, label: countryText(name) }))
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const blankContact = () => ({ name: '', designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false })
-const blankAddress = () => ({ type: 'factory', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', isPrimary: false })
+const blankAddress = () => ({ type: 'factory', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', latitude: null, longitude: null, isPrimary: false })
+
+// Fields filled from the map: only the ones the lookup found, so nothing typed is blanked
+const fromMap = (picked, keys) => {
+  const out = {}
+  keys.forEach((k) => {
+    if (picked[k] !== undefined && picked[k] !== null && picked[k] !== '') out[k] = picked[k]
+  })
+  return out
+}
+const MAIN_MAP_KEYS = ['address', 'city', 'province', 'country', 'latitude', 'longitude']
+const LOCATION_MAP_KEYS = [...MAIN_MAP_KEYS, 'postalCode']
 
 const fromSupplier = (s) => ({
   companyName: s.companyName || '',
@@ -20,6 +32,8 @@ const fromSupplier = (s) => ({
   province: s.province || '',
   city: s.city || '',
   address: s.address || '',
+  latitude: s.latitude ?? null,
+  longitude: s.longitude ?? null,
   website: s.website || '',
   contacts: (s.contacts || []).map((c) => ({ ...blankContact(), ...c })),
   addresses: (s.addresses || []).map((a) => ({ ...blankAddress(), ...a }))
@@ -42,6 +56,10 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
   useEffect(() => onDirtyChange(form.dirty), [form.dirty, onDirtyChange])
 
   const updateList = (key, index, patch) => set(key, v[key].map((item, i) => (i === index ? { ...item, ...patch } : item)))
+  // Map picks use the latest form state (the map may stay open while other fields change)
+  const pickMain = (picked) => form.setValues((s) => ({ ...s, ...fromMap(picked, MAIN_MAP_KEYS) }))
+  const pickLocation = (index, picked) =>
+    form.setValues((s) => ({ ...s, addresses: s.addresses.map((a, i) => (i === index ? { ...a, ...fromMap(picked, LOCATION_MAP_KEYS) } : a)) }))
   const setPrimary = (key, index) => set(key, v[key].map((item, i) => ({ ...item, isPrimary: i === index })))
   const removeItem = (key, index) => {
     const next = v[key].filter((_, i) => i !== index)
@@ -99,6 +117,10 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
           </Field>
           <Field label={tx('Company address')} required className="sm:col-span-2">
             <Input value={v.address} onChange={(e) => set('address', e.target.value)} placeholder={tx('Street, district, building')} />
+            <div className="mt-2">
+              <AddressMapPicker latitude={v.latitude} longitude={v.longitude} country={v.country} onPick={pickMain}
+                onClear={() => form.setValues((s) => ({ ...s, latitude: null, longitude: null }))} />
+            </div>
           </Field>
         </div>
         {locked && (
@@ -160,7 +182,13 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
                   <Field label={tx('Type')}><Select value={a.type} onChange={(e) => updateList('addresses', i, { type: e.target.value })} options={toOptions(ADDRESS_TYPES)} /></Field>
                   <Field label={tx('Label')}><Input value={a.label} onChange={(e) => updateList('addresses', i, { label: e.target.value })} placeholder={tx('e.g. Plant 2')} /></Field>
                   <Field label={tx('Country')}><Select value={a.country} onChange={(e) => updateList('addresses', i, { country: e.target.value, province: '' })} options={countryOptions()} /></Field>
-                  <Field label={tx('Address')} className="sm:col-span-2 lg:col-span-3"><Input value={a.address} onChange={(e) => updateList('addresses', i, { address: e.target.value })} /></Field>
+                  <Field label={tx('Address')} className="sm:col-span-2 lg:col-span-3">
+                    <Input value={a.address} onChange={(e) => updateList('addresses', i, { address: e.target.value })} placeholder={tx('Street, district, building')} />
+                    <div className="mt-2">
+                      <AddressMapPicker latitude={a.latitude} longitude={a.longitude} country={a.country} onPick={(picked) => pickLocation(i, picked)}
+                        onClear={() => form.setValues((s) => ({ ...s, addresses: s.addresses.map((x, j) => (j === i ? { ...x, latitude: null, longitude: null } : x)) }))} />
+                    </div>
+                  </Field>
                   <Field label={tx('Province / state')}><ProvinceField country={a.country} value={a.province} onChange={(val) => updateList('addresses', i, { province: val })} /></Field>
                   <Field label={tx('City')}><Input value={a.city} onChange={(e) => updateList('addresses', i, { city: e.target.value })} /></Field>
                   <Field label={tx('Postal code')}><Input value={a.postalCode} onChange={(e) => updateList('addresses', i, { postalCode: e.target.value })} /></Field>

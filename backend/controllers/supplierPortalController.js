@@ -162,6 +162,8 @@ const supplierView = (s) => ({
   province: s.province,
   city: s.city,
   address: s.address,
+  latitude: s.latitude,
+  longitude: s.longitude,
   website: s.website,
   contacts: s.contacts,
   addresses: s.addresses,
@@ -507,7 +509,7 @@ exports.changePassword = handle(async (req, res) => {
 /* ------------------------------------------------------------------ */
 
 const PORTAL_FIELDS = [
-  "companyName", "companyNameChinese", "supplierType", "country", "province", "city", "address", "website",
+  "companyName", "companyNameChinese", "supplierType", "country", "province", "city", "address", "latitude", "longitude", "website",
   "contacts", "addresses", "business", "capabilities", "commercial",
 ];
 const GROUPS = ["business", "capabilities", "commercial"];

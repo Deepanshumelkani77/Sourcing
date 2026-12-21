@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const { EVALUATION_MEASURES } = require("../utils/supplierConstants");
+const { EVALUATION_MEASURES, EVALUATION_RECOMMENDATIONS } = require("../utils/supplierConstants");
 
 const { Schema } = mongoose;
 
@@ -22,10 +22,11 @@ const supplierEvaluationSchema = new Schema(
     supplier: { type: Schema.Types.ObjectId, ref: "Supplier", required: true, index: true },
     evaluationDate: { type: Date, default: Date.now },
     period: { type: String, trim: true, default: "" }, // e.g. "Q4 2026" or "PO-2026-014"
-    relatedOrder: { type: Schema.Types.ObjectId, ref: "SupplierOrder" },
+    relatedOrder: { type: Schema.Types.ObjectId, ref: "Order" },
     scores,
     overallScore: { type: Number, default: null },
     summary: { type: String, trim: true, default: "" },
+    recommendation: { type: String, enum: ["", ...EVALUATION_RECOMMENDATIONS], default: "" },
     evaluatedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
   },
   { timestamps: true }

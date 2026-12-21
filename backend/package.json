@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "seed:admin": "node seedAdmin.js",
     "migrate:product-categories": "node migrateProductCategories.js",
+    "migrate:supplier-orders": "node migrateSupplierOrders.js",
     "seed:blogs": "node seedBlogs.js",
     "test:blogs": "node testBlogs.js"
   },

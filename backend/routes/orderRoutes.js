@@ -7,6 +7,7 @@ const {
   updateOrderStatus,
   deleteOrder,
   getUserOrders,
+  updateOrderSupplier,
 } = require("../controllers/orderController");
 const { protectAdmin, protectUser, authorize } = require("../middleware/authMiddleware");
 const { requirePermission } = require("../middleware/permissionMiddleware");
@@ -19,6 +20,7 @@ router.post("/", protectAdmin, authorize("admin", "main_admin", "employee"), req
 router.get("/", protectAdmin, authorize("admin", "main_admin", "employee"), requirePermission("orders","view"), getAllOrders);
 router.get("/:id", protectAdmin, authorize("admin", "main_admin", "employee"), requirePermission("orders","view"), getOrderById);
 router.patch("/:id", protectAdmin, authorize("admin", "main_admin", "employee"), requirePermission("orders","edit"), updateOrderStatus);
+router.patch("/:id/supplier", protectAdmin, authorize("admin", "main_admin", "employee"), requirePermission("orders","edit"), updateOrderSupplier);
 router.put("/:id/status", protectAdmin, authorize("admin", "main_admin", "employee"), requirePermission("orders","edit"), updateOrderStatus);
 router.delete("/:id", protectAdmin, authorize("admin", "main_admin", "employee"), requirePermission("orders","delete"), deleteOrder);
 

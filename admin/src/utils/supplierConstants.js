@@ -109,15 +109,19 @@ export const INSPECTION_RESULT = {
   fail: { label: 'Fail', badge: 'bg-red-100 text-red-700' }
 }
 
+// Order statuses (the single Order model, shared with the Orders page)
 export const ORDER_STATUS = {
-  draft: { label: 'Draft', badge: 'bg-gray-100 text-gray-600' },
-  confirmed: { label: 'Confirmed', badge: 'bg-blue-100 text-blue-700' },
-  in_production: { label: 'In Production', badge: 'bg-indigo-100 text-indigo-700' },
-  quality_check: { label: 'Quality Check', badge: 'bg-amber-100 text-amber-700' },
-  ready_to_ship: { label: 'Ready to Ship', badge: 'bg-purple-100 text-purple-700' },
-  shipped: { label: 'Shipped', badge: 'bg-cyan-100 text-cyan-700' },
-  delivered: { label: 'Delivered', badge: 'bg-emerald-100 text-emerald-700' },
-  cancelled: { label: 'Cancelled', badge: 'bg-red-100 text-red-700' }
+  Pending: { label: 'Pending', badge: 'bg-gray-100 text-gray-700', dot: 'bg-gray-400' },
+  'Order Placed': { label: 'Order Placed', badge: 'bg-gray-100 text-gray-700', dot: 'bg-gray-500' },
+  'Under Agreement Signing': { label: 'Agreement Signing', badge: 'bg-indigo-100 text-indigo-700', dot: 'bg-indigo-500' },
+  'Under Sample Approval': { label: 'Sample Approval', badge: 'bg-cyan-100 text-cyan-700', dot: 'bg-cyan-500' },
+  'Under Production': { label: 'Production', badge: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' },
+  'Under Manufacturing': { label: 'Manufacturing', badge: 'bg-blue-100 text-blue-700', dot: 'bg-blue-600' },
+  'Under Inspection': { label: 'Inspection', badge: 'bg-yellow-100 text-yellow-700', dot: 'bg-yellow-500' },
+  'Under Packing': { label: 'Packing', badge: 'bg-orange-100 text-orange-700', dot: 'bg-orange-500' },
+  'Transportation to Shipping Port/Airport': { label: 'To Port / Airport', badge: 'bg-purple-100 text-purple-700', dot: 'bg-purple-500' },
+  'Under Delivery': { label: 'Under Delivery', badge: 'bg-teal-100 text-teal-700', dot: 'bg-teal-500' },
+  Delivered: { label: 'Delivered', badge: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500' }
 }
 
 export const ACTIVITY_TYPES = {
@@ -137,6 +141,32 @@ export const EVALUATION_MEASURES = {
   delivery: { label: 'Delivery', hint: 'On-time delivery against agreed milestones and lead times' },
   communication: { label: 'Communication', hint: 'Response time, clarity and willingness to resolve issues' },
   documentation: { label: 'Documentation', hint: 'Completeness, accuracy and validity of required documents' }
+}
+
+// What each 1–5 score means, shown while rating
+export const SCORE_LABELS = {
+  1: { label: 'Poor', hint: 'Repeated failures; not acceptable' },
+  2: { label: 'Below expectations', hint: 'Frequent issues that need follow-up' },
+  3: { label: 'Meets expectations', hint: 'Acceptable, with minor issues' },
+  4: { label: 'Good', hint: 'Reliable; issues are rare and resolved quickly' },
+  5: { label: 'Excellent', hint: 'Consistently outstanding' }
+}
+
+// Overall grade for an average score
+export const ratingGrade = (v) => {
+  if (v === null || v === undefined) return null
+  if (v >= 4.5) return { label: 'Excellent', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-200' }
+  if (v >= 3.5) return { label: 'Good', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-200' }
+  if (v >= 2.5) return { label: 'Satisfactory', tone: 'bg-amber-50 text-amber-700 ring-amber-200' }
+  if (v >= 1.5) return { label: 'Needs improvement', tone: 'bg-orange-50 text-orange-700 ring-orange-200' }
+  return { label: 'Poor', tone: 'bg-red-50 text-red-700 ring-red-200' }
+}
+
+export const EVALUATION_RECOMMENDATIONS = {
+  preferred: { label: 'Preferred supplier', short: 'Preferred', hint: 'First choice for new orders', badge: 'bg-emerald-100 text-emerald-800', active: 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500', dot: 'bg-emerald-500' },
+  approved: { label: 'Approved', short: 'Approved', hint: 'Fine to keep ordering from', badge: 'bg-blue-100 text-blue-800', active: 'border-blue-500 bg-blue-50 ring-1 ring-blue-500', dot: 'bg-blue-500' },
+  conditional: { label: 'Use with conditions', short: 'Conditional', hint: 'Only with extra checks or an improvement plan', badge: 'bg-amber-100 text-amber-800', active: 'border-amber-500 bg-amber-50 ring-1 ring-amber-500', dot: 'bg-amber-500' },
+  not_recommended: { label: 'Not recommended', short: 'Not recommended', hint: 'Avoid for new orders', badge: 'bg-red-100 text-red-800', active: 'border-red-500 bg-red-50 ring-1 ring-red-500', dot: 'bg-red-500' }
 }
 
 export const AUDIT_ACTIONS = {
@@ -216,9 +246,11 @@ export const effectivePlan = (supplier) => {
   return paid && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > new Date() ? sub.plan : 'free'
 }
 
-export const fmtINR = (amount, currency = 'INR') => {
+// Formats supplier plan / invoice amounts. Plans are charged in CNY; older invoices keep their own currency.
+const MONEY_LOCALE = { CNY: 'zh-CN', INR: 'en-IN' }
+export const fmtINR = (amount, currency = 'CNY') => {
   try {
-    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount || 0)
+    return new Intl.NumberFormat(MONEY_LOCALE[currency] || 'en-US', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount || 0)
   } catch {
     return `${currency} ${Number(amount || 0).toLocaleString()}`
   }

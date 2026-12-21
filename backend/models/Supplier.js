@@ -37,6 +37,9 @@ const addressSchema = new Schema(
     province: str,
     country: { type: String, trim: true, default: "China" },
     postalCode: str,
+    // Map pin (optional), set when the location is picked on the map
+    latitude: { type: Number, min: -90, max: 90, default: null },
+    longitude: { type: Number, min: -180, max: 180, default: null },
     isPrimary: { type: Boolean, default: false },
   },
   { _id: true }
@@ -66,6 +69,9 @@ const supplierSchema = new Schema(
     province: str,
     city: str,
     address: str,
+    // Map pin of the company address (optional)
+    latitude: { type: Number, min: -90, max: 90, default: null },
+    longitude: { type: Number, min: -180, max: 180, default: null },
     website: str,
 
     // ---------- Contacts & addresses ----------
@@ -147,6 +153,8 @@ const supplierSchema = new Schema(
       average: { type: Number, default: null },
       count: { type: Number, default: 0 },
       lastEvaluatedAt: Date,
+      // Recommendation from the most recent evaluation that gave one
+      recommendation: { type: String, default: "" },
       breakdown: {
         quality: { type: Number, default: null },
         pricing: { type: Number, default: null },

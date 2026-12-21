@@ -20,7 +20,7 @@ import {
 const TH = 'px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500'
 
 // Searchable picker for the website catalogue
-const CataloguePicker = ({ value, onChange }) => {
+export const CataloguePicker = ({ value, onChange }) => {
   const [search, setSearch] = useState('')
   const [results, setResults] = useState([])
   const [open, setOpen] = useState(false)

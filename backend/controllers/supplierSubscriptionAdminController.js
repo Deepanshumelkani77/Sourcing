@@ -4,7 +4,7 @@ const mongoose = require("mongoose");
 const Supplier = require("../models/Supplier");
 const SupplierSubscriptionInvoice = require("../models/SupplierSubscriptionInvoice");
 const { HttpError, handle, escapeRegex, logAudit } = require("../utils/supplierHelpers");
-const { publicPlans, resolveSubscription, getPlan, PLAN_KEYS } = require("../utils/supplierPlans");
+const { publicPlans, resolveSubscription, getPlan, PLAN_KEYS, CURRENCY } = require("../utils/supplierPlans");
 const subscriptions = require("../services/supplierSubscriptionService");
 const payments = require("../services/supplierPaymentGateway");
 const offers = require("../services/supplierOfferService");
@@ -201,7 +201,7 @@ exports.subscriptionStats = async () => {
     byPlan,
     paid: paidCount,
     mrr,
-    currency: "INR",
+    currency: CURRENCY,
     pendingInvoices: pendingAgg[0]?.count || 0,
     pendingAmount: pendingAgg[0]?.amount || 0,
     revenueThisMonth: revenueAgg[0]?.amount || 0,

@@ -217,7 +217,7 @@ const ChangePlanModal = ({ open, plans, current, offer, busy, onSubmit, onClose 
         )}
         {!free && (
           <>
-            <Field label="Amount charged (INR)" hint={`List price ${fmtINR(listPrice)}. Enter 0 for a complimentary plan.`}>
+            <Field label="Amount charged (CNY ¥)" hint={`List price ${fmtINR(listPrice)}. Enter 0 for a complimentary plan.`}>
               <Input type="number" min={0} value={v.amount} placeholder={String(listPrice)} onChange={(e) => setV({ ...v, amount: e.target.value })} />
             </Field>
             <Field label="Payment method">

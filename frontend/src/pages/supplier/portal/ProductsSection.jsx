@@ -249,12 +249,6 @@ const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, t
             <Field label={tx('Sub category')} required error={errors.subCategory} hint={tx('The product type within the category')}>
               <Input value={v.subCategory} onChange={(e) => set('subCategory', e.target.value)} list="portal-product-sub-categories" placeholder={tx('e.g. Filling Machines')} maxLength={120} autoComplete="off" />
             </Field>
-            <Field label={tx('Model number')}>
-              <Input value={v.modelNumber} onChange={(e) => set('modelNumber', e.target.value)} placeholder={tx('e.g. GF-4H')} maxLength={120} />
-            </Field>
-            <Field label={tx('Brand')}>
-              <Input value={v.brandName} onChange={(e) => set('brandName', e.target.value)} placeholder={tx('Your brand, or OEM')} maxLength={120} />
-            </Field>
             <Field label={tx('Short description')} required error={errors.shortDescription} hint={tx('{{n}}/500 · one or two sentences about what it is and who it is for', { n: v.shortDescription.length })} className="sm:col-span-2">
               <Textarea rows={2} value={v.shortDescription} onChange={(e) => set('shortDescription', e.target.value)} maxLength={500} />
             </Field>
@@ -453,7 +447,7 @@ const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, t
 /* ---------------- bulk upload (Enterprise) ---------------- */
 // List columns (features, applications, packageContents) take several values separated by "|"
 const CSV_COLUMNS = [
-  'productName', 'category', 'subCategory', 'shortDescription', 'description', 'modelNumber', 'brandName',
+  'productName', 'category', 'subCategory', 'shortDescription', 'description',
   'features', 'specifications', 'applications', 'packageContents',
   'moq', 'moqUnit', 'monthlyCapacity', 'leadTimeDays', 'indicativePrice', 'currency', 'incoterm', 'portOfLoading', 'hsCode',
   'sampleAvailable', 'sampleCost', 'customization', 'customizationDetails', 'countryOfOrigin', 'packagingDetails', 'warranty', 'notes'
@@ -464,7 +458,6 @@ const HEADER_ALIASES = {
   product: 'productName', name: 'productName',
   subcategory: 'subCategory', sub: 'subCategory',
   shortdesc: 'shortDescription', summary: 'shortDescription',
-  model: 'modelNumber', brand: 'brandName',
   specs: 'specifications', unit: 'moqUnit',
   capacity: 'monthlyCapacity', leadtime: 'leadTimeDays',
   price: 'indicativePrice', unitprice: 'indicativePrice',
@@ -514,7 +507,7 @@ const rowsFromCsv = (text) => {
 
 const TEMPLATE_ROW = [
   'Automatic liquid filling machine', 'Packaging Machinery', 'Filling Machines',
-  'Servo-driven 4-head filler for oils and sauces, 500-2,000 bottles per hour.', '', 'GF-4H', '',
+  'Servo-driven 4-head filler for oils and sauces, 500-2,000 bottles per hour.', '',
   '4 filling heads|±0.5% accuracy|Touch-screen PLC', 'Power: 2 kW; Material: SUS304', 'Edible oil|Sauces', 'Main machine|Spare parts kit',
   '1', 'sets', '30 sets / month', '25', '6800', 'USD', 'FOB', 'Ningbo', '8422.30',
   'yes', '500', 'yes', 'Voltage and nozzle size on request', 'China', 'Wooden case', '12 months', ''

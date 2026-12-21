@@ -40,6 +40,10 @@ const uploadSingle = (req, res, next) =>
 router.use(protectAdmin);
 
 /* ----- Module-level endpoints (must come before /:id) ----- */
+// Follow-ups handled by the signed-in employee (no supplier permission needed: own items only)
+router.get("/my-followups", records.myFollowUps);
+router.patch("/my-followups/:recordId/complete", records.completeMyFollowUp);
+
 router.get("/dashboard", can("view"), core.getDashboard);
 router.get("/filters", can("view"), core.getFilterOptions);
 router.get("/assignees", can("view"), core.getAssignees);
@@ -53,7 +57,6 @@ router.get("/quotations", can("view"), records.listAllQuotations);
 router.get("/quotations/groups", can("view"), records.listQuotationGroups);
 router.get("/quotations/compare", can("view"), records.compareQuotations);
 router.get("/samples", can("view"), records.listAllSamples);
-router.get("/orders", can("view"), records.listAllOrders);
 router.get("/subscription-invoices", can("view"), billing.listInvoices);
 router.get("/subscription-offer", can("view"), billing.getOffer);
 router.put("/subscription-offer", can("approve"), billing.updateOffer);
@@ -95,7 +98,8 @@ router.post("/:id/products/:recordId/verify", can("approve"), reviews.verifyProd
 router.post("/:id/products/:recordId/reject", can("approve"), reviews.rejectProduct);
 mountRecords("quotations", records.quotations);
 mountRecords("samples", records.samples);
-mountRecords("orders", records.orders);
+// Orders: read-only here; linked and edited from the Orders page
+router.get("/:id/orders", can("view"), records.listSupplierOrders);
 mountRecords("activities", records.activities);
 mountRecords("evaluations", records.evaluations, { create: "approve", update: "approve", remove: "approve" });
 router.patch("/:id/activities/:recordId/complete", can("edit"), records.completeFollowUp);

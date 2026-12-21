@@ -11,7 +11,8 @@ const { missingRequired, parseSpecifications } = require("../utils/supplierProdu
 const SupplierDocument = require("../models/SupplierDocument");
 const SupplierQuotation = require("../models/SupplierQuotation");
 const SupplierSample = require("../models/SupplierSample");
-const SupplierOrder = require("../models/SupplierOrder");
+const Order = require("../models/Order");
+const { deliveryStats, STATS_FIELDS } = require("../utils/supplierOrders");
 const SupplierSubscriptionInvoice = require("../models/SupplierSubscriptionInvoice");
 const { cloudinary } = require("../config/cloudinary");
 const { HttpError, handle, pick, logAudit } = require("../utils/supplierHelpers");
@@ -568,14 +569,12 @@ exports.getAnalytics = handle(async (req, res) => {
 
   // ---- Performance (Enterprise) ----
   if (analyticsAtLeast(sub, "performance")) {
-    const orders = await SupplierOrder.find({ supplier: supplier._id }).select("status expectedDeliveryDate actualDeliveryDate orderDate").lean();
-    const delivered = orders.filter((o) => o.status === "delivered" && o.actualDeliveryDate && o.expectedDeliveryDate);
-    const onTime = delivered.filter((o) => o.actualDeliveryDate <= o.expectedDeliveryDate).length;
+    const stats = deliveryStats(await Order.find({ supplier: supplier._id }).select(STATS_FIELDS).lean());
     data.performance = {
-      orders: orders.length,
-      activeOrders: orders.filter((o) => !["delivered", "cancelled", "draft"].includes(o.status)).length,
-      delivered: delivered.length,
-      onTimeRate: delivered.length ? Math.round((onTime / delivered.length) * 100) : null,
+      orders: stats.total,
+      activeOrders: stats.active,
+      delivered: stats.delivered,
+      onTimeRate: stats.onTimeRate,
       quotationWinRate: data.sourcing?.quotations ? Math.round((data.sourcing.quotationsAccepted / data.sourcing.quotations) * 100) : null,
       sampleApprovalRate: data.sourcing?.samplesRequested ? Math.round((data.sourcing.samplesApproved / data.sourcing.samplesRequested) * 100) : null,
     };

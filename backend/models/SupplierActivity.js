@@ -14,10 +14,14 @@ const supplierActivitySchema = new Schema(
     contactName: str,
     activityDate: { type: Date, default: Date.now },
 
+    // Employee responsible for following up. Shows on their dashboard until marked done.
+    handledBy: { type: Schema.Types.ObjectId, ref: "Admin", default: null, index: true },
+
     followUpDate: Date,
     followUpStatus: { type: String, enum: ["none", "pending", "done"], default: "none", index: true },
     completedAt: Date,
     completedBy: { type: Schema.Types.ObjectId, ref: "Admin" },
+    completionNote: str,
 
     createdBy: { type: Schema.Types.ObjectId, ref: "Admin" },
   },
@@ -25,10 +29,13 @@ const supplierActivitySchema = new Schema(
 );
 
 supplierActivitySchema.index({ followUpStatus: 1, followUpDate: 1 });
+supplierActivitySchema.index({ handledBy: 1, followUpStatus: 1 });
 
 supplierActivitySchema.pre("validate", function () {
-  if (this.followUpDate && this.followUpStatus === "none") this.followUpStatus = "pending";
-  if (!this.followUpDate && this.followUpStatus === "pending") this.followUpStatus = "none";
+  // A follow-up exists when someone handles it (or, on older records, when it has a date)
+  const hasFollowUp = !!(this.handledBy || this.followUpDate);
+  if (hasFollowUp && this.followUpStatus === "none") this.followUpStatus = "pending";
+  if (!hasFollowUp && this.followUpStatus !== "none") this.followUpStatus = "none";
 });
 
 module.exports =

@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const Counter = require("./Counter");
-const { PLAN_KEYS } = require("../utils/supplierPlans");
+const { PLAN_KEYS, CURRENCY } = require("../utils/supplierPlans");
 
 const { Schema } = mongoose;
 const str = { type: String, trim: true, default: "" };
@@ -22,7 +22,7 @@ const invoiceSchema = new Schema(
     // Free months added after the paid ones (first-purchase offer)
     bonusMonths: { type: Number, min: 0, max: 12, default: 0 },
 
-    currency: { type: String, default: "INR" },
+    currency: { type: String, default: CURRENCY },
     listPrice: { type: Number, min: 0, default: 0 },
     // Unused value of the current plan, credited on upgrades
     credit: { type: Number, min: 0, default: 0 },

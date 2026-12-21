@@ -207,7 +207,7 @@ const requestPlanChange = async (supplier, planKey, actor) => {
   });
   await audit(
     "subscription_requested",
-    `${quote.action === "renewal" ? "Renewal" : "Plan"} requested: ${target.name} · invoice ${invoice.invoiceNumber} (${CURRENCY} ${invoice.amount.toLocaleString("en-IN")}${invoice.bonusMonths ? `, ${invoice.bonusMonths} month free` : ""})`
+    `${quote.action === "renewal" ? "Renewal" : "Plan"} requested: ${target.name} · invoice ${invoice.invoiceNumber} (${CURRENCY} ${invoice.amount.toLocaleString("en-US")}${invoice.bonusMonths ? `, ${invoice.bonusMonths} month free` : ""})`
   );
   return {
     action: quote.action,

@@ -11,6 +11,7 @@
 const SupplierOffer = require("../models/SupplierOffer");
 const SupplierSubscriptionInvoice = require("../models/SupplierSubscriptionInvoice");
 const { HttpError, adminName, logAudit } = require("../utils/supplierHelpers");
+const { CURRENCY } = require("../utils/supplierPlans");
 
 const OFFER_ID = "first-purchase";
 const FREE_MONTHS = 1;
@@ -70,7 +71,7 @@ const adminView = async () => {
     freeMonths: FREE_MONTHS,
     updatedByName: settings.updatedByName || "",
     updatedAt: settings.updatedAt || null,
-    stats: { used: used[0]?.count || 0, revenue: used[0]?.amount || 0, pending, currency: "INR" },
+    stats: { used: used[0]?.count || 0, revenue: used[0]?.amount || 0, pending, currency: CURRENCY },
   };
 };
 

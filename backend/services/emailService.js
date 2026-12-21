@@ -286,7 +286,7 @@ const receiptDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "
 const sendSupplierPaymentReceiptEmail = (to, { name, companyName, invoiceNumber, planName, amount, currency, paymentId, method, paidAt, bonusMonths, periodStart, periodEnd, portalUrl }) => {
   const row = (label, value, first) =>
     `<tr><td style="padding:9px 0;color:#888;${first ? "" : "border-top:1px solid #eee;"}">${label}</td><td style="padding:9px 0;color:#222;text-align:right;${first ? "" : "border-top:1px solid #eee;"}">${value}</td></tr>`;
-  const money = `${escapeHtml(currency || "INR")} ${Number(amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const money = `${escapeHtml(currency || "CNY")} ${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return sendOrThrow({
     to: Array.isArray(to) ? to : [to],
     subject: `Payment received · ${planName} activated (${invoiceNumber})`,

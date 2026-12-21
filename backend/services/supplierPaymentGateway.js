@@ -23,6 +23,7 @@ const SupplierAccount = require("../models/SupplierAccount");
 const SupplierSubscriptionInvoice = require("../models/SupplierSubscriptionInvoice");
 const { HttpError, logAudit } = require("../utils/supplierHelpers");
 const { markInvoicePaid } = require("./supplierSubscriptionService");
+const { CURRENCY } = require("../utils/supplierPlans");
 
 const PROVIDER = "razorpay";
 const ORDER_REUSE_MS = 30 * 60 * 1000; // an unpaid order is reused for 30 minutes
@@ -166,7 +167,7 @@ const settlePayment = async (invoiceDoc, payment, { source = "checkout", req } =
   if (!ordersOf(invoice).includes(payment.order_id)) throw new HttpError(400, "This payment does not belong to this invoice");
 
   const expected = orderAmount(invoice, payment.order_id);
-  if (String(payment.currency || "").toUpperCase() !== String(invoice.currency || "INR").toUpperCase() || (expected && payment.amount !== expected)) {
+  if (String(payment.currency || "").toUpperCase() !== String(invoice.currency || CURRENCY).toUpperCase() || (expected && payment.amount !== expected)) {
     recordAttempt(invoice, { orderId: payment.order_id, paymentId: payment.id, status: "failed", amount: payment.amount, method: payment.method || "", errorCode: "AMOUNT_MISMATCH", errorDescription: "Paid amount or currency does not match the invoice", source });
     await invoice.save();
     await logAudit(req, { supplier: invoice.supplier, action: "subscription_payment_mismatch", entityId: invoice.supplier, summary: `Razorpay payment ${payment.id} for invoice ${invoice.invoiceNumber} has a different amount or currency (${payment.currency} ${payment.amount / 100}). Check it in the Razorpay dashboard.`, actorName: ACTOR });
@@ -258,7 +259,7 @@ const flagForRefund = async (invoice, payment, reason, source, req) => {
     supplier: invoice.supplier,
     action: "subscription_payment_needs_refund",
     entityId: invoice.supplier,
-    summary: `Razorpay payment ${payment.id} (${invoice.currency} ${(payment.amount / 100).toLocaleString("en-IN")}) received for ${reason === "duplicate_payment" ? "an invoice that was already paid" : "a cancelled invoice"} ${invoice.invoiceNumber}. Refund it or activate the plan manually.`,
+    summary: `Razorpay payment ${payment.id} (${invoice.currency} ${(payment.amount / 100).toLocaleString("en-US")}) received for ${reason === "duplicate_payment" ? "an invoice that was already paid" : "a cancelled invoice"} ${invoice.invoiceNumber}. Refund it or activate the plan manually.`,
     actorName: ACTOR,
   });
   return { state: "refund_required", invoice };
@@ -318,7 +319,7 @@ const createCheckout = async (invoice, supplier, account) => {
     try {
       order = await razorpay().orders.create({
         amount,
-        currency: invoice.currency || "INR",
+        currency: invoice.currency || CURRENCY,
         receipt: String(invoice.invoiceNumber).slice(0, 40),
         notes: {
           invoiceId: String(invoice._id),
@@ -344,7 +345,7 @@ const createCheckout = async (invoice, supplier, account) => {
     key: config().keyId,
     orderId,
     amount,
-    currency: invoice.currency || "INR",
+    currency: invoice.currency || CURRENCY,
     name: "IndoChinaBridge",
     description: `${invoice.planName} · ${invoice.invoiceNumber}`,
     invoiceId: String(invoice._id),

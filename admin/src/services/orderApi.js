@@ -105,3 +105,21 @@ export const deleteOrder = async (id) => {
     return { success: false, message: error.message };
   }
 };
+
+// Link, change or remove the supplier of an order (supplier: id or '' to unlink)
+export const updateOrderSupplier = async (id, supplier, supplierDetails = {}) => {
+  try {
+    const response = await fetch(`${API_URL}/api/orders/${id}/supplier`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeader()
+      },
+      credentials: 'include',
+      body: JSON.stringify({ supplier: supplier || '', supplierDetails })
+    });
+    return await response.json();
+  } catch (error) {
+    return { success: false, message: error.message };
+  }
+};

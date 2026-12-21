@@ -75,6 +75,8 @@ const ORDER_STATUSES = [
 const ACTIVITY_TYPES = ["call", "email", "meeting", "wechat", "whatsapp", "visit", "note", "follow_up"];
 
 const EVALUATION_MEASURES = ["quality", "pricing", "delivery", "communication", "documentation"];
+// Reviewer recommendation recorded with each evaluation
+const EVALUATION_RECOMMENDATIONS = ["preferred", "approved", "conditional", "not_recommended"];
 
 module.exports = {
   SUPPLIER_TYPES,
@@ -94,4 +96,5 @@ module.exports = {
   ORDER_STATUSES,
   ACTIVITY_TYPES,
   EVALUATION_MEASURES,
+  EVALUATION_RECOMMENDATIONS,
 };

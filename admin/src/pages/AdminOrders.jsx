@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthProvider'
 import { getAllOrders, createOrder, updateOrderStatus, deleteOrder } from '../services/orderApi'
 import { getAllUsers } from '../services/userApi'
 import { getAllProducts } from '../services/productApi'
 import { uploadDocument } from '../services/uploadApi'
 import { can } from '../utils/permissions'
+import { getSupplier } from '../services/supplierApi'
+import { SupplierPicker, SupplierDetailsFields, OrderSupplierModal, emptySupplierDetails, validateSupplierDetails } from '../components/suppliers/OrderSupplier'
 
 const STAGES = [
   { id: 'all', label: 'All Orders', statuses: null },
@@ -63,6 +65,40 @@ const AdminOrders = () => {
   const [showPinDropdown, setShowPinDropdown] = useState(false)
   const [registrationDocs, setRegistrationDocs] = useState([])
   const [uploadingDocs, setUploadingDocs] = useState(false)
+  // Supplier fulfilling the new order (optional)
+  const [orderSupplier, setOrderSupplier] = useState(null)
+  const [supplierDetails, setSupplierDetails] = useState(emptySupplierDetails())
+  const [returnToSupplier, setReturnToSupplier] = useState(null) // opened from a supplier profile
+  const [supplierModalOrder, setSupplierModalOrder] = useState(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // Links from a supplier profile: ?create=1&supplier=<id> opens the form with the supplier chosen,
+  // ?search=<order number> shows that order
+  useEffect(() => {
+    const search = searchParams.get('search')
+    const create = searchParams.get('create') === '1'
+    const supplierId = searchParams.get('supplier')
+    if (!search && !create) return
+    if (search) setSearchTerm(search)
+    if (create && can(user, 'orders', 'create')) {
+      setShowCreateModal(true)
+      if (supplierId) {
+        setReturnToSupplier(supplierId)
+        getSupplier(supplierId)
+          .then((r) => r?.data && !r.data.isArchived && setOrderSupplier({ _id: r.data._id, companyName: r.data.companyName, supplierCode: r.data.supplierCode }))
+          .catch(() => {})
+      }
+    }
+    setSearchParams({}, { replace: true })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const closeCreateModal = () => {
+    setShowCreateModal(false)
+    setRegistrationDocs([])
+    setOrderSupplier(null)
+    setSupplierDetails(emptySupplierDetails())
+    setReturnToSupplier(null)
+  }
 
   useEffect(() => {
     fetchStageCounts()
@@ -228,6 +264,14 @@ const AdminOrders = () => {
       return
     }
 
+    if (orderSupplier) {
+      const problem = validateSupplierDetails(supplierDetails)
+      if (problem) {
+        alert(problem)
+        return
+      }
+    }
+
     for (const item of newOrder.items) {
       if (!item.productId) {
         alert('Please select a product for all items')
@@ -263,10 +307,15 @@ const AdminOrders = () => {
         setUploadingDocs(false)
       }
 
-      const result = await createOrder({ ...newOrder, registrationDocuments: uploadedDocs })
+      const result = await createOrder({
+        ...newOrder,
+        registrationDocuments: uploadedDocs,
+        supplier: orderSupplier?._id || '',
+        supplierDetails: orderSupplier ? supplierDetails : undefined
+      })
       if (result.success) {
-        setShowCreateModal(false)
-        setRegistrationDocs([])
+        const backTo = returnToSupplier && orderSupplier && String(orderSupplier._id) === String(returnToSupplier) ? returnToSupplier : null
+        closeCreateModal()
         setNewOrder({
           userId: '',
           items: [{ productId: '', quantity: 1, price: 0, productName: '' }],
@@ -290,6 +339,7 @@ const AdminOrders = () => {
         })
         fetchOrders()
         fetchStageCounts()
+        if (backTo) navigate(`/suppliers/${backTo}?tab=orders`)
       } else {
         alert(result.message || 'Failed to create order')
       }
@@ -493,6 +543,7 @@ const AdminOrders = () => {
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Order No.</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Customer</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Supplier</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Items</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Quantity</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Amount</th>
@@ -512,6 +563,22 @@ const AdminOrders = () => {
                         </p>
                         <p className="text-xs text-gray-500">{order.userId?.email}</p>
                       </div>
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      {order.supplier ? (
+                        <div className="min-w-[9rem]">
+                          {perm('suppliers') ? (
+                            <Link to={`/suppliers/${order.supplier._id}?tab=orders`} className="font-medium text-gray-800 hover:text-[#F41703] hover:underline">{order.supplier.companyName}</Link>
+                          ) : (
+                            <span className="font-medium text-gray-800">{order.supplier.companyName}</span>
+                          )}
+                          <p className="text-xs text-gray-500">{[order.supplier.supplierCode, order.supplierDetails?.poNumber && `PO ${order.supplierDetails.poNumber}`].filter(Boolean).join(' · ')}</p>
+                        </div>
+                      ) : perm('orders', 'edit') ? (
+                        <button onClick={() => setSupplierModalOrder(order)} className="whitespace-nowrap text-xs font-semibold text-gray-500 hover:text-[#F41703]">+ Assign supplier</button>
+                      ) : (
+                        <span className="text-gray-400">—</span>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-600">
                       {order.items.map((item, i) => (
@@ -562,6 +629,14 @@ const AdminOrders = () => {
                             Update Status
                           </button>
                         )}
+                        {perm('orders','edit') && order.supplier && (
+                          <button
+                            onClick={() => setSupplierModalOrder(order)}
+                            className="text-gray-600 hover:text-gray-900 text-sm font-medium"
+                          >
+                            Supplier
+                          </button>
+                        )}
                         {perm('orders','delete') && (
 <button
                           onClick={() => handleDeleteOrder(order._id)}
@@ -588,7 +663,7 @@ const AdminOrders = () => {
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-bold text-gray-800">Create New Order</h2>
                 <button
-                  onClick={() => { setShowCreateModal(false); setRegistrationDocs([]) }}
+                  onClick={closeCreateModal}
                   className="text-gray-400 hover:text-gray-600"
                 >
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1030,12 +1105,28 @@ const AdminOrders = () => {
                 </button>
               </div>
 
+              {/* Supplier fulfilling the order (admin only, never shown to the customer) */}
+              <div className="border-t pt-4">
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-800">Supplier <span className="text-sm font-normal text-gray-400">(optional)</span></h3>
+                    <p className="text-xs text-gray-500">The order will also appear in the Orders section of this supplier's profile. Customers never see it.</p>
+                  </div>
+                </div>
+                <SupplierPicker value={orderSupplier} onChange={setOrderSupplier} />
+                {orderSupplier && (
+                  <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+                    <SupplierDetailsFields value={supplierDetails} onChange={setSupplierDetails} showActual={false} />
+                  </div>
+                )}
+              </div>
+
 
             </div>
 
             <div className="p-6 border-t border-gray-200 flex justify-end gap-3">
               <button
-                onClick={() => { setShowCreateModal(false); setRegistrationDocs([]) }}
+                onClick={closeCreateModal}
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition"
               >
                 Cancel
@@ -1050,6 +1141,14 @@ const AdminOrders = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {supplierModalOrder && (
+        <OrderSupplierModal
+          order={supplierModalOrder}
+          onClose={() => setSupplierModalOrder(null)}
+          onSaved={() => { setSupplierModalOrder(null); fetchOrders() }}
+        />
       )}
 
       {/* Update Status Modal */}

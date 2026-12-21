@@ -175,6 +175,22 @@ const orderSchema = new mongoose.Schema(
     issueReported: {
       type: Boolean,
       default: false
+    },
+    // Supplier fulfilling this order (admin only). The order then also appears
+    // in the Orders section of that supplier's profile.
+    supplier: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Supplier',
+      default: null
+    },
+    supplierDetails: {
+      poNumber: { type: String, trim: true, uppercase: true, default: '' },
+      purchaseAmount: { type: Number, min: 0, default: null }, // what we pay the supplier
+      currency: { type: String, trim: true, default: 'USD' },
+      expectedDeliveryDate: { type: Date, default: null }, // agreed ready / delivery date
+      actualDeliveryDate: { type: Date, default: null },
+      notes: { type: String, trim: true, default: '' },
+      linkedAt: { type: Date, default: null }
     }
   },
   { timestamps: true }
@@ -183,6 +199,7 @@ const orderSchema = new mongoose.Schema(
 // Index for faster queries
 orderSchema.index({ userId: 1 });
 orderSchema.index({ status: 1 });
+orderSchema.index({ supplier: 1, createdAt: -1 });
 
 const Order = mongoose.model('Order', orderSchema);
 

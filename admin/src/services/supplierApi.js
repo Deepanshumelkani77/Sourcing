@@ -25,7 +25,7 @@ export const getAssignees = () => get(`${BASE}/assignees`)
 export const checkDuplicateSupplier = (params) => get(`${BASE}/check-duplicate`, clean(params))
 export const getSuppliersForProduct = (params) => get(`${BASE}/by-product`, clean(params))
 export const lookupCatalogueProducts = (search) => get(`${BASE}/lookup/products`, clean({ search }))
-export const lookupCustomerOrders = (search) => get(`${BASE}/lookup/orders`, clean({ search }))
+export const lookupCustomerOrders = (search, unlinked = false) => get(`${BASE}/lookup/orders`, clean({ search, unlinked: unlinked ? '1' : '' }))
 
 export const exportSuppliersCsv = async (params) => {
   const res = await api.get(`${BASE}/export`, { params: clean(params), responseType: 'blob' })
@@ -58,7 +58,10 @@ export const listRecords = (id, segment) => get(`${BASE}/${id}/${segment}`)
 export const createRecord = (id, segment, body) => post(`${BASE}/${id}/${segment}`, body)
 export const updateRecord = (id, segment, recordId, body) => put(`${BASE}/${id}/${segment}/${recordId}`, body)
 export const deleteRecord = (id, segment, recordId) => del(`${BASE}/${id}/${segment}/${recordId}`)
-export const completeFollowUp = (id, activityId) => patch(`${BASE}/${id}/activities/${activityId}/complete`)
+export const completeFollowUp = (id, activityId, note) => patch(`${BASE}/${id}/activities/${activityId}/complete`, { note })
+// Supplier follow-ups handled by the signed-in employee
+export const listMyFollowUps = (status) => get(`${BASE}/my-followups`, status ? { status } : undefined)
+export const completeMyFollowUp = (activityId, note) => patch(`${BASE}/my-followups/${activityId}/complete`, { note })
 
 /* ---------- documents ---------- */
 export const listDocuments = (id) => get(`${BASE}/${id}/documents`)
@@ -87,7 +90,6 @@ export const listAllQuotations = (params) => get(`${BASE}/quotations`, clean(par
 export const listQuotationGroups = () => get(`${BASE}/quotations/groups`)
 export const compareQuotations = (ids) => get(`${BASE}/quotations/compare`, { ids: ids.join(',') })
 export const listAllSamples = (params) => get(`${BASE}/samples`, clean(params))
-export const listAllOrders = (params) => get(`${BASE}/orders`, clean(params))
 
 /* ---------- subscription plans & invoices ---------- */
 export const getSupplierSubscription = (id) => get(`${BASE}/${id}/subscription`)
@@ -102,7 +104,6 @@ export const getSubscriptionOffer = () => get(`${BASE}/subscription-offer`)
 export const updateSubscriptionOffer = (body) => put(`${BASE}/subscription-offer`, body)
 
 /* ---------- verification of supplier-added products ---------- */
-export const listProductReviews = (params) => get(`${BASE}/product-reviews`, clean(params))
 export const getCatalogueCategories = () => get(`${BASE}/lookup/catalogue-categories`)
 export const verifySupplierProduct = (id, recordId, body) => post(`${BASE}/${id}/products/${recordId}/verify`, body)
 export const rejectSupplierProduct = (id, recordId, reason, unpublish = true) => post(`${BASE}/${id}/products/${recordId}/reject`, { reason, unpublish })

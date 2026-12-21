@@ -34,7 +34,7 @@ import SamplesTab from './tabs/SamplesTab'
 import OrdersTab from './tabs/OrdersTab'
 import DocumentsTab from './tabs/DocumentsTab'
 import CommunicationTab from './tabs/CommunicationTab'
-import EvaluationTab from './tabs/EvaluationTab'
+import EvaluationTab, { GradeChip, RecommendationBadge } from './tabs/EvaluationTab'
 import VerificationTab from './tabs/VerificationTab'
 import HistoryTab from './tabs/HistoryTab'
 import SubscriptionTab from './tabs/SubscriptionTab'
@@ -147,6 +147,8 @@ const SupplierProfile = () => {
 
   const onChanged = useCallback(() => load(true), [load])
   const setTab = (key) => setSearchParams(key === 'overview' ? {} : { tab: key }, { replace: true })
+  // Opens the Rating tab with the rating form already open
+  const rateSupplier = () => setSearchParams({ tab: 'evaluation', rate: '1' }, { replace: true })
 
   const run = async (fn, successFallback) => {
     setBusy(true)
@@ -198,7 +200,7 @@ const SupplierProfile = () => {
     { key: 'orders', label: 'Orders', count: counts.orders, alert: alerts.some((a) => a.tab === 'orders' && a.level === 'danger') },
     { key: 'documents', label: 'Documents', count: counts.documents, alert: alerts.some((a) => a.tab === 'documents' && a.level === 'danger') },
     { key: 'communication', label: 'Communication', count: counts.activities, alert: alerts.some((a) => a.tab === 'communication') },
-    { key: 'evaluation', label: 'Evaluation', count: counts.evaluations },
+    { key: 'evaluation', label: 'Rating', count: counts.evaluations },
     { key: 'verification', label: 'Verification', count: checks.length ? `${passedChecks}/${checks.length}` : undefined },
     { key: 'subscription', label: 'Plan & billing', alert: !!s.subscription?.pendingInvoice },
     { key: 'history', label: 'History' }
@@ -220,6 +222,9 @@ const SupplierProfile = () => {
           <>
             {perms.edit && !s.isArchived && (
               <Button icon="edit" onClick={() => navigate(`/suppliers/${id}/edit`)}>Edit</Button>
+            )}
+            {perms.approve && !s.isArchived && (
+              <Button variant="secondary" icon="star" onClick={rateSupplier}>Rate supplier</Button>
             )}
             <StatusMenu targets={targets} onPick={(status) => setDialog({ type: 'status', status })} />
             {perms.remove && !s.isArchived && (
@@ -311,9 +316,16 @@ const SupplierProfile = () => {
               <p className="mt-1 font-semibold text-gray-900">{s.assignedTo ? userName(s.assignedTo) : <span className="font-normal text-gray-400">Unassigned</span>}</p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Performance</p>
-              <div className="mt-1"><Rating value={s.rating?.average} count={s.rating?.count} /></div>
-              {s.rating?.lastEvaluatedAt && <p className="mt-0.5 text-xs text-gray-400">Last evaluated {fmtDate(s.rating.lastEvaluatedAt)}</p>}
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Rating</p>
+              <button type="button" onClick={() => setTab('evaluation')} title="View rating details" className="mt-1 flex flex-wrap items-center gap-1.5 text-left">
+                <Rating value={s.rating?.average} count={s.rating?.count || undefined} />
+                <GradeChip value={s.rating?.average} />
+              </button>
+              {s.rating?.recommendation && <RecommendationBadge value={s.rating.recommendation} className="mt-1.5" />}
+              {s.rating?.lastEvaluatedAt && <p className="mt-1 text-xs text-gray-400">Last rated {fmtDate(s.rating.lastEvaluatedAt)}</p>}
+              {perms.approve && !s.isArchived && !s.rating?.count && (
+                <button type="button" onClick={rateSupplier} className="mt-1 text-xs font-semibold text-[#F41703] hover:underline">Rate now →</button>
+              )}
             </div>
           </div>
         </div>

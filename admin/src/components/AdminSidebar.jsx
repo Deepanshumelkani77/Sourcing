@@ -29,9 +29,7 @@ const SUPPLIER_ITEMS = [
     // Profile and form pages live under the directory
     match: (p) => p === '/suppliers/directory' || p === '/suppliers/new' || /^\/suppliers\/[a-f0-9]{24}(\/edit)?$/i.test(p)
   },
-  { path: '/suppliers/quotations', label: 'Quotations & Compare', perm: 'suppliers' },
-  { path: '/suppliers/samples-orders', label: 'Samples & Orders', perm: 'suppliers' },
-  { path: '/suppliers/product-reviews', label: 'Product Verification', perm: 'suppliers' }
+  { path: '/suppliers/quotations', label: 'Quotations & Compare', perm: 'suppliers' }
 ]
 
 const isItemActive = (item, pathname) => (item.match ? item.match(pathname) : pathname === item.path)

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../config/axios'
 import { useAuth } from '../context/AuthProvider'
+import { can } from '../utils/permissions'
+import MySupplierFollowUps from '../components/suppliers/MySupplierFollowUps'
 
 const CLOSED = ['Won', 'Lost', 'Junk', 'Duplicate']
 
@@ -54,6 +56,7 @@ const EmployeeDashboard = () => {
   const [followUps, setFollowUps] = useState([])
   const [leads, setLeads] = useState([])
   const [loading, setLoading] = useState(true)
+  const [supplierOpen, setSupplierOpen] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -82,9 +85,10 @@ const EmployeeDashboard = () => {
       today: scheduled.filter((f) => new Date(f.scheduledDate) <= todayEnd).length,
       overdue: scheduled.filter((f) => new Date(f.scheduledDate) < now).length,
       week: scheduled.filter((f) => { const d = new Date(f.scheduledDate); return d >= now && d <= weekEnd }).length,
+      supplier: supplierOpen,
       leads: leads.filter((l) => !CLOSED.includes(l.status) && !CLOSED.includes(l.qualificationStatus)).length
     }
-  }, [followUps, leads])
+  }, [followUps, leads, supplierOpen])
 
   const upcoming = useMemo(
     () => [...followUps].filter((f) => f.status === 'Scheduled').sort((a, b) => new Date(a.scheduledDate) - new Date(b.scheduledDate)).slice(0, 8),
@@ -100,6 +104,7 @@ const EmployeeDashboard = () => {
     { label: 'Follow-ups today', value: stats.today, color: '#F41703', icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
     { label: 'Overdue', value: stats.overdue, color: '#DC2626', icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z' },
     { label: 'Next 7 days', value: stats.week, color: '#D97706', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
+    { label: 'Supplier follow-ups', value: stats.supplier ?? '–', color: '#7C3AED', icon: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4' },
     { label: 'My active leads', value: stats.leads, color: '#059669', icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z' }
   ]
 
@@ -121,7 +126,7 @@ const EmployeeDashboard = () => {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         {statCards.map((c) => (
           <div key={c.label} className="relative flex items-center gap-3 overflow-hidden rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
             <span className="pointer-events-none absolute -right-6 -top-6 h-16 w-16 rounded-full opacity-10" style={{ background: c.color }} />
@@ -135,6 +140,9 @@ const EmployeeDashboard = () => {
           </div>
         ))}
       </div>
+
+      {/* Supplier communications this employee handles */}
+      <MySupplierFollowUps canOpenSupplier={can(user, 'suppliers', 'view')} onCountChange={setSupplierOpen} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Upcoming follow-ups */}

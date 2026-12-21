@@ -164,7 +164,7 @@ const SubscriptionSection = ({ reload }) => {
         }
         await confirmPayment(invoice, first)
       } else {
-        // Closed the window: it may still have been paid (e.g. UPI approved on the phone)
+        // Closed the window: it may still have been paid (e.g. a card approved in the bank app)
         const status = await getSupplierPaymentStatus(invoice._id).then((r) => r.data).catch(() => null)
         if (status?.state === 'paid') {
           setPayResult({ stage: 'success', planName: invoice.planName, bonusMonths: invoice.bonusMonths, message: status.message })
@@ -357,7 +357,7 @@ const SubscriptionSection = ({ reload }) => {
                 {paymentsEnabled && (
                   <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
                     <Icon d={ICONS.lock} className="h-3.5 w-3.5" strokeWidth={2.2} />
-                    {tx('Secured by Razorpay · UPI, cards, net banking and wallets')}
+                    {tx('Secured by Razorpay · pay in CNY with international credit or debit cards')}
                     {paymentMode === 'test' && <Badge className="bg-amber-100 text-amber-800 ring-amber-300">{tx('Test mode')}</Badge>}
                   </p>
                 )}
@@ -485,7 +485,7 @@ const SubscriptionSection = ({ reload }) => {
             {paymentsEnabled && ONLINE_ACTIONS.includes(quote.action) && quote.amount > 0 && (
               <p className="flex items-center gap-1.5 text-xs text-gray-500">
                 <Icon d={ICONS.lock} className="h-3.5 w-3.5" strokeWidth={2.2} />
-                {tx('You\'ll pay securely with Razorpay (UPI, cards, net banking, wallets). Your plan activates as soon as the payment succeeds.')}
+                {tx('You\'ll pay securely in Chinese yuan (CNY) with Razorpay, using an international credit or debit card. Your plan activates as soon as the payment succeeds.')}
               </p>
             )}
             {pending && ['subscribe', 'upgrade', 'renewal', 'downgrade', 'downgrade_free'].includes(quote.action) && (
