@@ -60,6 +60,8 @@ app.use(
 
 // Keep the raw body: the Razorpay webhook signature is computed over the exact bytes received
 app.use(express.json({
+  // Bulk product uploads send up to 500 rows in one request
+  limit: "5mb",
   verify: (req, res, buf) => {
     if (req.originalUrl.startsWith("/api/supplier-portal/payments/")) req.rawBody = buf.toString("utf8");
   },

@@ -1,9 +1,13 @@
 import React from 'react'
 import { Card, InfoGrid, Badge, Icon, ProgressRow, EmptyState } from '../../../components/suppliers/ui'
+import { packagingSummary } from '../../../utils/packaging'
 import {
-  SUPPLIER_TYPES,
-  FACILITY_TYPES,
+  supplierTypeLabel,
+  formatContactTime,
+  contactTimeNow,
   ADDRESS_TYPES,
+  addressTypeLabel,
+  facilityTypeLabel,
   LEAD_SOURCES,
   EVALUATION_MEASURES,
   fmtDate,
@@ -40,6 +44,18 @@ const ContactCard = ({ c }) => (
         </p>
       )}
       {c.wechatId && <p className="flex items-center gap-2"><Icon name="chat" className="h-3.5 w-3.5 text-gray-400" />WeChat: {c.wechatId}</p>}
+      {formatContactTime(c.preferredContactTime) && (() => {
+        const now = contactTimeNow(c.preferredContactTime)
+        return (
+          <p className="flex items-start gap-2 pt-1 text-xs text-gray-600">
+            <Icon name="clock" className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-gray-400" />
+            <span>
+              Best time: {formatContactTime(c.preferredContactTime)}
+              {now && <span className={now.inWindow ? "block font-semibold text-emerald-600" : "block text-gray-400"}>Now {now.local} there{now.inWindow ? " · good time to call" : ""}</span>}
+            </span>
+          </p>
+        )
+      })()}
       {c.notes && <p className="pt-1 text-xs text-gray-500">{c.notes}</p>}
     </div>
   </div>
@@ -71,7 +87,7 @@ const OverviewTab = ({ supplier: s }) => {
             items={[
               { label: 'Company name', value: s.companyName },
               { label: 'Chinese name', value: s.companyNameChinese },
-              { label: 'Supplier type', value: SUPPLIER_TYPES[s.supplierType] || s.supplierType },
+              { label: 'Supplier type', value: supplierTypeLabel(s) },
               { label: 'Website', value: website },
               { label: 'Registered name (English)', value: b.registeredNameEnglish },
               { label: 'Registered name (Chinese)', value: b.registeredNameChinese },
@@ -79,7 +95,7 @@ const OverviewTab = ({ supplier: s }) => {
               { label: 'Registration no.', value: b.registrationNumber },
               { label: 'Registered capital', value: b.registeredCapital },
               { label: 'Year established', value: b.yearEstablished },
-              { label: 'Facility type', value: FACILITY_TYPES[b.facilityType] || b.facilityType },
+              { label: 'Facility type', value: facilityTypeLabel(b) },
               { label: 'Employees', value: b.employeeCount },
               { label: 'Export experience', value: withUnit(b.exportExperienceYears, 'years') },
               { label: 'Export markets', value: b.exportMarkets },
@@ -105,8 +121,8 @@ const OverviewTab = ({ supplier: s }) => {
               {s.addresses.map((a) => (
                 <div key={a._id || a.address} className="rounded-lg border border-gray-200 p-4 text-sm">
                   <div className="mb-1 flex items-center gap-2">
-                    <span className="font-semibold text-gray-900">{a.label || ADDRESS_TYPES[a.type] || a.type}</span>
-                    {a.label && <span className="text-xs text-gray-500">{ADDRESS_TYPES[a.type]}</span>}
+                    <span className="font-semibold text-gray-900">{a.label || addressTypeLabel(a)}</span>
+                    {a.label && <span className="text-xs text-gray-500">{addressTypeLabel(a)}</span>}
                     {a.isPrimary && <Badge className="bg-red-50 text-[#F41703]">Primary</Badge>}
                   </div>
                   <p className="text-gray-700">{[a.address, a.city, a.province, a.postalCode, a.country].filter(Boolean).join(', ') || '—'}</p>
@@ -122,6 +138,7 @@ const OverviewTab = ({ supplier: s }) => {
               { label: 'Categories', value: cap.categories },
               { label: 'Main products', value: cap.mainProducts },
               { label: 'Monthly capacity', value: cap.monthlyCapacity },
+              { label: 'Shipping package', value: packagingSummary(cap.packaging) },
               { label: 'MOQ notes', value: cap.moqNotes },
               {
                 label: 'Customization',

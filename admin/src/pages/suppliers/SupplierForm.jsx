@@ -8,8 +8,10 @@ import {
 import {
   ADDRESS_TYPES,
   ADDRESS_TYPE_OPTIONS,
+  addressTypeLabel,
   CHINA_PROVINCES,
-  CURRENCIES,
+  QUOTING_CURRENCY,
+  QUOTING_CURRENCY_OPTIONS,
   FACILITY_TYPE_OPTIONS,
   INCOTERMS,
   LEAD_SOURCE_OPTIONS,
@@ -19,6 +21,14 @@ import {
   userName
 } from '../../utils/supplierConstants'
 import SupplierProductForm from '../../components/suppliers/SupplierProductForm'
+import PortSelect from '../../components/suppliers/PortSelect'
+import BulkProductUpload from '../../components/suppliers/BulkProductUpload'
+import { adminProductColumns } from '../../utils/productImportColumns'
+import PackagingFields from '../../components/suppliers/PackagingFields'
+import { cleanPackaging, emptyPackaging, fromPackaging, packagingErrors } from '../../utils/packaging'
+import AddressMapPicker from '../../components/suppliers/AddressMapPicker'
+import PhoneInput, { isValidPhone } from '../../components/suppliers/PhoneInput'
+import ContactTimeField from '../../components/suppliers/ContactTimeField'
 import ProductsTab, { CataloguePicker } from './tabs/ProductsTab'
 import {
   Alert, Badge, Button, Card, EmptyState, Field, Icon, Input, PageHeader, PageLoader, Select, TagInput, Textarea, cx, toast, useSupplierPerms
@@ -42,22 +52,36 @@ const CATEGORY_SUGGESTIONS = [
   'Medical Equipment', 'Lighting', 'Toys', 'Sports & Outdoor', 'Kitchenware', 'Furniture Hardware', 'Steel & Metals'
 ]
 const PAYMENT_SUGGESTIONS = ['30% deposit, 70% before shipment', '30% deposit, 70% against B/L copy', '100% T/T in advance', 'L/C at sight']
-const PORT_SUGGESTIONS = ['Shanghai', 'Ningbo', 'Shenzhen', 'Yantian', 'Guangzhou', 'Qingdao', 'Xiamen', 'Tianjin', 'Dalian', 'Hong Kong']
 const MARKET_SUGGESTIONS = ['India', 'Middle East', 'UAE', 'Saudi Arabia', 'Africa', 'Southeast Asia', 'Europe', 'United Kingdom', 'North America', 'South America', 'Australia', 'Russia & CIS']
 const CERT_SUGGESTIONS = ['ISO 9001', 'ISO 14001', 'ISO 45001', 'CE', 'RoHS', 'FCC', 'UL', 'BIS', 'BSCI', 'SGS', 'FDA', 'REACH', 'GMP', 'CCC']
 const THIS_YEAR = new Date().getFullYear()
 
-const emptyContact = () => ({ name: '', designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false, notes: '' })
-const emptyAddress = () => ({ type: 'factory', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', isPrimary: false })
+const emptyContactTime = () => ({ from: '', to: '', timeZone: 'Asia/Shanghai' })
+const emptyContact = () => ({ name: '', designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false, notes: '', preferredContactTime: emptyContactTime() })
+const emptyAddress = () => ({ type: 'factory', typeOther: '', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', latitude: null, longitude: null, isPrimary: false })
+
+// Fields filled from the map: only the ones the lookup found, so nothing typed is blanked
+const fromMap = (picked, keys) => {
+  const out = {}
+  keys.forEach((k) => {
+    if (picked[k] !== undefined && picked[k] !== null && picked[k] !== '') out[k] = picked[k]
+  })
+  return out
+}
+const MAIN_MAP_KEYS = ['address', 'city', 'province', 'country', 'latitude', 'longitude']
+const LOCATION_MAP_KEYS = [...MAIN_MAP_KEYS, 'postalCode']
 
 const EMPTY = {
   companyName: '',
   companyNameChinese: '',
   supplierType: 'manufacturer',
+  supplierTypeOther: '',
   country: 'China',
   province: '',
   city: '',
   address: '',
+  latitude: null,
+  longitude: null,
   website: '',
   contacts: [{ ...emptyContact(), isPrimary: true }],
   addresses: [],
@@ -69,6 +93,7 @@ const EMPTY = {
     registeredCapital: '',
     yearEstablished: '',
     facilityType: '',
+    facilityTypeOther: '',
     employeeCount: '',
     exportExperienceYears: '',
     exportMarkets: [],
@@ -80,6 +105,7 @@ const EMPTY = {
     specifications: '',
     moqNotes: '',
     monthlyCapacity: '',
+    packaging: emptyPackaging(),
     oem: false,
     odm: false,
     privateLabel: false,
@@ -87,7 +113,7 @@ const EMPTY = {
     targetMarkets: []
   },
   commercial: {
-    currency: 'USD',
+    currency: QUOTING_CURRENCY,
     priceNotes: '',
     paymentTerms: '',
     leadTimeDays: '',
@@ -108,11 +134,11 @@ const fromSupplier = (s) => {
   const strip = (obj, tpl) => Object.fromEntries(Object.keys(tpl).map((k) => [k, obj?.[k] ?? tpl[k]]))
   return {
     ...strip(s, EMPTY),
-    contacts: (s.contacts || []).map((c) => ({ ...emptyContact(), ...c })),
+    contacts: (s.contacts || []).map((c) => ({ ...emptyContact(), ...c, preferredContactTime: { ...emptyContactTime(), ...(c.preferredContactTime || {}) } })),
     addresses: (s.addresses || []).map((a) => ({ ...emptyAddress(), ...a })),
     business: strip(s.business, EMPTY.business),
-    capabilities: strip(s.capabilities, EMPTY.capabilities),
-    commercial: strip(s.commercial, EMPTY.commercial),
+    capabilities: { ...strip(s.capabilities, EMPTY.capabilities), packaging: fromPackaging(s.capabilities?.packaging) },
+    commercial: { ...strip(s.commercial, EMPTY.commercial), currency: QUOTING_CURRENCY },
     assignedTo: s.assignedTo?._id || s.assignedTo || ''
   }
 }
@@ -125,10 +151,22 @@ const validate = (f) => {
   if (!f.companyName.trim()) errors.companyName = 'Company name is required'
   if (f.website && !/^(https?:\/\/)?[\w.-]+\.[a-z]{2,}/i.test(f.website.trim())) errors.website = 'Enter a valid website address'
   f.contacts.forEach((c, i) => {
-    const hasAny = Object.entries(c).some(([k, v]) => !['isPrimary', '_id'].includes(k) && String(v || '').trim())
+    const hasAny = Object.entries(c).some(([k, v]) => !['isPrimary', '_id', 'preferredContactTime'].includes(k) && String(v || '').trim()) ||
+      !!(c.preferredContactTime?.from || c.preferredContactTime?.to)
     if (hasAny && !c.name.trim()) errors[`contact.${i}.name`] = 'Contact name is required'
     if (c.email && !EMAIL_RX.test(c.email.trim())) errors[`contact.${i}.email`] = 'Invalid email'
+    if (!isValidPhone(c.phone)) errors[`contact.${i}.phone`] = 'Enter 6–15 digits'
+    if (!isValidPhone(c.whatsapp)) errors[`contact.${i}.whatsapp`] = 'Enter 6–15 digits'
+    const pt = c.preferredContactTime || {}
+    if (!!pt.from !== !!pt.to) errors[`contact.${i}.time`] = 'Choose both the start and end time'
+    else if (pt.from && pt.from === pt.to) errors[`contact.${i}.time`] = 'Start and end time must be different'
   })
+  f.addresses.forEach((a, i) => {
+    if (a.type === 'other' && (a.address.trim() || a.city.trim()) && !String(a.typeOther || '').trim()) errors[`address.${i}.typeOther`] = 'Specify the location type'
+  })
+  if (f.business.facilityType === 'other' && !String(f.business.facilityTypeOther || '').trim()) errors.facilityOther = 'Describe the facility type'
+  const pkgError = packagingErrors(f.capabilities.packaging)
+  if (pkgError) errors.packaging = pkgError
   const uscc = f.business.unifiedSocialCreditCode.trim().toUpperCase()
   if (uscc && !USCC_RX.test(uscc)) errors.uscc = 'A Unified Social Credit Code has 18 characters (digits and capital letters, no I, O, Z, S or V)'
   const year = f.business.yearEstablished
@@ -142,8 +180,8 @@ const validate = (f) => {
 }
 
 const sectionOfError = (key) => {
-  if (['uscc', 'year', 'exportYears'].includes(key)) return 'business'
-  if (['leadTime', 'validity'].includes(key)) return 'capabilities'
+  if (['uscc', 'year', 'exportYears', 'facilityOther'].includes(key)) return 'business'
+  if (['leadTime', 'validity', 'packaging'].includes(key)) return 'capabilities'
   return 'company'
 }
 
@@ -197,6 +235,8 @@ const SupplierForm = () => {
   const [duplicates, setDuplicates] = useState([])
   // New supplier: products are kept here and saved right after the supplier is created
   const [products, setProducts] = useState([])
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const bulkColumns = useMemo(() => adminProductColumns(taxonomy), [taxonomy])
   const [editingProduct, setEditingProduct] = useState(null) // null | { index (null = new), body, link (catalogue product) }
 
   useEffect(() => {
@@ -257,6 +297,18 @@ const SupplierForm = () => {
   )
 
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }))
+  // Map picks use the latest form state (the map may stay open while other fields change)
+  const pickMain = (picked) => setForm((f) => ({ ...f, ...fromMap(picked, MAIN_MAP_KEYS) }))
+  const pickLocation = (index, picked) =>
+    setForm((f) => ({ ...f, addresses: f.addresses.map((a, i) => (i === index ? { ...a, ...fromMap(picked, LOCATION_MAP_KEYS) } : a)) }))
+  // WhatsApp ticked as "same as phone" keeps following the phone number
+  const setContactPhone = (index, phone) =>
+    setForm((f) => ({
+      ...f,
+      contacts: f.contacts.map((c, i) => (i === index ? { ...c, phone, ...(c.whatsapp && c.whatsapp === c.phone ? { whatsapp: phone } : {}) } : c))
+    }))
+  const clearLocationPin = (index) =>
+    setForm((f) => ({ ...f, addresses: f.addresses.map((a, i) => (i === index ? { ...a, latitude: null, longitude: null } : a)) }))
   const setGroup = (group, key, value) => setForm((f) => ({ ...f, [group]: { ...f[group], [key]: value } }))
   const setListItem = (list, index, patch) =>
     setForm((f) => ({ ...f, [list]: f[list].map((item, i) => (i === index ? { ...item, ...patch } : item)) }))
@@ -309,8 +361,10 @@ const SupplierForm = () => {
     const payload = {
       ...form,
       companyName: form.companyName.trim(),
+      supplierTypeOther: form.supplierType === 'other' ? form.supplierTypeOther.trim() : '',
       website: form.website.trim(),
       business: { ...form.business, unifiedSocialCreditCode: form.business.unifiedSocialCreditCode.trim().toUpperCase() },
+      capabilities: { ...form.capabilities, packaging: cleanPackaging(form.capabilities.packaging) },
       contacts: form.contacts.filter((c) => c.name.trim()),
       addresses: form.addresses.filter((a) => a.address.trim() || a.city.trim()),
       assignedTo: form.assignedTo || null
@@ -447,6 +501,11 @@ const SupplierForm = () => {
                   <Field label="Business type">
                     <Select value={form.supplierType} onChange={(e) => set('supplierType', e.target.value)} options={SUPPLIER_TYPE_OPTIONS} />
                   </Field>
+                  {form.supplierType === 'other' && (
+                    <Field label="Describe business type" hint="e.g. OEM assembler, sourcing office, distributor">
+                      <Input value={form.supplierTypeOther} onChange={(e) => set('supplierTypeOther', e.target.value)} maxLength={100} placeholder="What kind of business is this?" />
+                    </Field>
+                  )}
                   <Field label="Country">
                     <Input value={form.country} list="sf-countries" onChange={(e) => setForm((f) => ({ ...f, country: e.target.value, province: f.country === e.target.value ? f.province : '' }))} />
                   </Field>
@@ -461,6 +520,10 @@ const SupplierForm = () => {
                   </Field>
                   <Field label="Company address" className="sm:col-span-2">
                     <Input value={form.address} onChange={(e) => set('address', e.target.value)} placeholder="Street, district, building" />
+                    <div className="mt-2">
+                      <AddressMapPicker latitude={form.latitude} longitude={form.longitude} country={form.country} onPick={pickMain}
+                        onClear={() => setForm((f) => ({ ...f, latitude: null, longitude: null }))} />
+                    </div>
                   </Field>
                 </div>
                 <datalist id="sf-countries">{COUNTRY_SUGGESTIONS.map((c) => <option key={c} value={c} />)}</datalist>
@@ -499,17 +562,23 @@ const SupplierForm = () => {
                         <Field label="Email" error={errors[`contact.${i}.email`]}>
                           <Input type="email" value={c.email} onChange={(e) => setListItem('contacts', i, { email: e.target.value })} />
                         </Field>
-                        <Field label="Phone">
-                          <Input type="tel" value={c.phone} onChange={(e) => setListItem('contacts', i, { phone: e.target.value })} placeholder="+86 ..." />
-                        </Field>
-                        <Field label="WhatsApp">
-                          <Input type="tel" value={c.whatsapp} onChange={(e) => setListItem('contacts', i, { whatsapp: e.target.value })} />
+                        <Field label="Phone" error={errors[`contact.${i}.phone`]}>
+                          <PhoneInput value={c.phone} onChange={(val) => setContactPhone(i, val)} placeholder="Phone number" ariaLabel="Phone" />
                         </Field>
                         <Field label="WeChat ID">
                           <Input value={c.wechatId} onChange={(e) => setListItem('contacts', i, { wechatId: e.target.value })} />
                         </Field>
-                        <Field label="Internal note" hint="Only the team sees this" className="sm:col-span-2 lg:col-span-3">
-                          <Input value={c.notes} onChange={(e) => setListItem('contacts', i, { notes: e.target.value })} placeholder="e.g. Speaks English, best reached after 2 pm IST" />
+                        <Field label="WhatsApp" error={errors[`contact.${i}.whatsapp`]}>
+                          <PhoneInput key={c.phone && c.whatsapp === c.phone ? 'same' : 'own'} value={c.whatsapp} disabled={!!c.phone && c.whatsapp === c.phone}
+                            onChange={(val) => setListItem('contacts', i, { whatsapp: val })} placeholder="WhatsApp number" ariaLabel="WhatsApp" />
+                          <label className={cx('mt-1.5 inline-flex items-center gap-2 text-xs', c.phone ? 'cursor-pointer text-gray-600' : 'cursor-not-allowed text-gray-400')}>
+                            <input type="checkbox" className="h-3.5 w-3.5 rounded border-gray-300 accent-[#F41703]" checked={!!c.phone && c.whatsapp === c.phone} disabled={!c.phone}
+                              onChange={(e) => setListItem('contacts', i, { whatsapp: e.target.checked ? c.phone : '' })} />
+                            Same as phone number
+                          </label>
+                        </Field>
+                        <Field label="Preferred time to contact" error={errors[`contact.${i}.time`]} className="sm:col-span-2 lg:col-span-3">
+                          <ContactTimeField value={c.preferredContactTime} onChange={(t) => setListItem('contacts', i, { preferredContactTime: t })} />
                         </Field>
                       </div>
                     </div>
@@ -529,16 +598,26 @@ const SupplierForm = () => {
                     {form.addresses.map((a, i) => (
                       <div key={a._id || `new-${i}`} className="rounded-xl border border-gray-200 p-4">
                         <div className="mb-3 flex items-center justify-between">
-                          <p className="text-sm font-semibold text-gray-800">{ADDRESS_TYPES[a.type] || 'Location'}{a.label ? ` – ${a.label}` : ''}</p>
+                          <p className="text-sm font-semibold text-gray-800">{addressTypeLabel(a)}{a.label ? ` – ${a.label}` : ''}</p>
                           <button type="button" onClick={() => removeListItem('addresses', i)} className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600" title="Remove location" aria-label="Remove location">
                             <Icon name="trash" />
                           </button>
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                          <Field label="Type"><Select value={a.type} onChange={(e) => setListItem('addresses', i, { type: e.target.value })} options={ADDRESS_TYPE_OPTIONS} /></Field>
+                          <Field label="Type"><Select value={a.type} onChange={(e) => setListItem('addresses', i, { type: e.target.value, ...(e.target.value !== 'other' && { typeOther: '' }) })} options={ADDRESS_TYPE_OPTIONS} /></Field>
+                          {a.type === 'other' && (
+                            <Field label="Specify location type" required error={errors[`address.${i}.typeOther`]}>
+                              <Input value={a.typeOther || ''} onChange={(e) => setListItem('addresses', i, { typeOther: e.target.value })} maxLength={100} placeholder="e.g. R&D centre, sample room" />
+                            </Field>
+                          )}
                           <Field label="Label"><Input value={a.label} onChange={(e) => setListItem('addresses', i, { label: e.target.value })} placeholder="e.g. Plant 2" /></Field>
                           <Field label="Country"><Input value={a.country} list="sf-countries" onChange={(e) => setListItem('addresses', i, { country: e.target.value, province: '' })} /></Field>
-                          <Field label="Address" className="sm:col-span-2 lg:col-span-3"><Input value={a.address} onChange={(e) => setListItem('addresses', i, { address: e.target.value })} /></Field>
+                          <Field label="Address" className="sm:col-span-2 lg:col-span-3">
+                            <Input value={a.address} onChange={(e) => setListItem('addresses', i, { address: e.target.value })} placeholder="Street, district, building" />
+                            <div className="mt-2">
+                              <AddressMapPicker latitude={a.latitude} longitude={a.longitude} country={a.country} onPick={(picked) => pickLocation(i, picked)} onClear={() => clearLocationPin(i)} />
+                            </div>
+                          </Field>
                           <Field label="Province / state"><ProvinceField country={a.country} value={a.province} onChange={(v) => setListItem('addresses', i, { province: v })} /></Field>
                           <Field label="City"><Input value={a.city} onChange={(e) => setListItem('addresses', i, { city: e.target.value })} /></Field>
                           <Field label="Postal code"><Input value={a.postalCode} onChange={(e) => setListItem('addresses', i, { postalCode: e.target.value })} /></Field>
@@ -586,8 +665,13 @@ const SupplierForm = () => {
               <Card title="Company scale" subtitle="Helps the team understand the size and setup of the operation.">
                 <div className="grid gap-5 sm:grid-cols-3">
                   <Field label="Facility type">
-                    <Select value={biz.facilityType} onChange={(e) => setGroup('business', 'facilityType', e.target.value)} placeholder="Select" options={FACILITY_TYPE_OPTIONS} />
+                    <Select value={biz.facilityType} onChange={(e) => { setGroup('business', 'facilityType', e.target.value); if (e.target.value !== 'other') setGroup('business', 'facilityTypeOther', '') }} placeholder="Select" options={FACILITY_TYPE_OPTIONS} />
                   </Field>
+                  {biz.facilityType === 'other' && (
+                    <Field label="Specify facility type" required error={errors.facilityOther}>
+                      <Input value={biz.facilityTypeOther || ''} onChange={(e) => setGroup('business', 'facilityTypeOther', e.target.value)} maxLength={100} placeholder="e.g. Shared workshop, home workshop" />
+                    </Field>
+                  )}
                   <Field label="Number of employees">
                     <Select value={biz.employeeCount} onChange={(e) => setGroup('business', 'employeeCount', e.target.value)} placeholder="Select" options={withCurrent(EMPLOYEE_RANGES, biz.employeeCount)} />
                   </Field>
@@ -636,6 +720,9 @@ const SupplierForm = () => {
                     <Input value={cap.moqNotes} onChange={(e) => setGroup('capabilities', 'moqNotes', e.target.value)} placeholder="e.g. 1 set, or 500 pcs per model" />
                   </Field>
                 </div>
+                <div className="mt-5">
+                  <PackagingFields value={cap.packaging} onChange={(v) => setGroup('capabilities', 'packaging', v)} error={errors.packaging} />
+                </div>
                 <div className="mt-6 grid gap-3 sm:grid-cols-3">
                   <Toggle checked={cap.oem} onChange={(v) => setGroup('capabilities', 'oem', v)} label="OEM" hint="Build to the buyer's design" />
                   <Toggle checked={cap.odm} onChange={(v) => setGroup('capabilities', 'odm', v)} label="ODM" hint="Their design, buyer's brand" />
@@ -652,7 +739,7 @@ const SupplierForm = () => {
               <Card title="Commercial terms" subtitle="Indicative terms. Product-specific offers are recorded as quotations.">
                 <div className="grid gap-5 sm:grid-cols-3">
                   <Field label="Quoting currency">
-                    <Select value={com.currency} onChange={(e) => setGroup('commercial', 'currency', e.target.value)} options={CURRENCIES} />
+                    <Select value={com.currency} onChange={(e) => setGroup('commercial', 'currency', e.target.value)} options={QUOTING_CURRENCY_OPTIONS} />
                   </Field>
                   <Field label="Typical lead time (days)" error={errors.leadTime} hint="From deposit to ready for shipment">
                     <Input type="number" inputMode="numeric" min={0} value={com.leadTimeDays} onChange={(e) => setGroup('commercial', 'leadTimeDays', e.target.value)} />
@@ -684,7 +771,7 @@ const SupplierForm = () => {
                   </div>
                 </Field>
                 <Field label="Ports of loading" className="mt-5">
-                  <TagInput value={com.portsOfLoading} onChange={(v) => setGroup('commercial', 'portsOfLoading', v)} suggestions={PORT_SUGGESTIONS} placeholder="e.g. Ningbo" />
+                  <PortSelect value={com.portsOfLoading} onChange={(v) => setGroup('commercial', 'portsOfLoading', v)} />
                 </Field>
                 <div className="mt-5 grid gap-5 sm:grid-cols-2">
                   <Field label="Pricing notes">
@@ -710,7 +797,12 @@ const SupplierForm = () => {
             <Card
               title="Product catalogue"
               subtitle="Add the products this supplier can supply, with the same details a supplier enters on the website. They are saved together with the supplier."
-              actions={<Button size="sm" icon="plus" onClick={() => setEditingProduct({ index: null, body: null, link: null })}>Add product</Button>}
+              actions={(
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="secondary" icon="upload" onClick={() => setBulkOpen(true)}>Bulk upload</Button>
+                  <Button size="sm" icon="plus" onClick={() => setEditingProduct({ index: null, body: null, link: null })}>Add product</Button>
+                </div>
+              )}
               noBody
             >
               {products.length === 0 ? (
@@ -767,6 +859,21 @@ const SupplierForm = () => {
                 </div>
               )}
             </Card>
+          )}
+          {!isEdit && (
+            <BulkProductUpload
+              open={bulkOpen}
+              onClose={() => setBulkOpen(false)}
+              columns={bulkColumns}
+              existing={products}
+              categories={taxonomy.categories}
+              maxRows={500}
+              submit={async (rows) => {
+                setProducts((list) => [...list, ...rows.map((r) => ({ ...r.body, product: null }))])
+                return { created: rows.length, skipped: 0, errors: [] }
+              }}
+              templateName="new-supplier-product-upload"
+            />
           )}
 
           {/* ---------------- 5. Internal controls ---------------- */}

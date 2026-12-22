@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { apiError, updateSupplierProfile } from '../../../services/supplierPortalApi'
-import { CATEGORY_SUGGESTIONS, CURRENCIES, INCOTERMS, MARKET_SUGGESTIONS } from '../../../utils/supplierOptions'
+import { CATEGORY_SUGGESTIONS, INCOTERMS, MARKET_SUGGESTIONS, QUOTING_CURRENCY, QUOTING_CURRENCY_OPTIONS } from '../../../utils/supplierOptions'
 import { Card, ChipSelect, Field, Input, SaveBar, Select, TagInput, Textarea, Toggle, toast, useForm } from './ui'
+import PortSelect from './PortSelect'
+import PackagingFields from './PackagingFields'
+import { cleanPackaging, fromPackaging, packagingErrors } from '../../../utils/packaging'
 import { tx, isZh } from '../../../utils/portalText'
 
 const numOrEmpty = (n) => (n === null || n === undefined ? '' : String(n))
@@ -16,6 +19,7 @@ const fromSupplier = (s) => {
       specifications: c.specifications || '',
       moqNotes: c.moqNotes || '',
       monthlyCapacity: c.monthlyCapacity || '',
+      packaging: fromPackaging(c.packaging),
       oem: !!c.oem,
       odm: !!c.odm,
       privateLabel: !!c.privateLabel,
@@ -23,7 +27,7 @@ const fromSupplier = (s) => {
       targetMarkets: c.targetMarkets || []
     },
     commercial: {
-      currency: m.currency || 'USD',
+      currency: QUOTING_CURRENCY,
       priceNotes: m.priceNotes || '',
       paymentTerms: m.paymentTerms || '',
       leadTimeDays: numOrEmpty(m.leadTimeDays),
@@ -36,7 +40,6 @@ const fromSupplier = (s) => {
 }
 
 const PAYMENT_SUGGESTIONS = ['30% deposit, 70% before shipment', '30% deposit, 70% against B/L copy', '100% T/T in advance', 'L/C at sight']
-const PORT_SUGGESTIONS = ['Shanghai', 'Ningbo', 'Shenzhen', 'Guangzhou', 'Qingdao', 'Tianjin', 'Xiamen']
 
 const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange }) => {
   const form = useForm(fromSupplier(profile.supplier))
@@ -54,10 +57,12 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange }) => {
     if ((lead !== '' && (Number.isNaN(lead) || lead < 0)) || (validity !== '' && (Number.isNaN(validity) || validity < 0))) {
       return toast('Please enter valid numbers of days', 'error')
     }
+    const pkgError = packagingErrors(cap.packaging)
+    if (pkgError) return toast(pkgError, 'error')
     setSaving(true)
     try {
       const res = await updateSupplierProfile({
-        capabilities: cap,
+        capabilities: { ...cap, packaging: cleanPackaging(cap.packaging) },
         commercial: { ...com, leadTimeDays: lead, quotationValidityDays: validity }
       })
       onProfileChange(res.data)
@@ -95,6 +100,9 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange }) => {
             <Input value={cap.moqNotes} onChange={(e) => setIn('capabilities', 'moqNotes', e.target.value)} placeholder={tx('e.g. 1 set, or 500 pcs per model')} />
           </Field>
         </div>
+        <div className="mt-5">
+          <PackagingFields value={cap.packaging} onChange={(val) => setIn('capabilities', 'packaging', val)} />
+        </div>
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           <Toggle checked={cap.oem} onChange={(val) => setIn('capabilities', 'oem', val)} label="OEM" hint={tx('Build to the buyer\'s design')} />
           <Toggle checked={cap.odm} onChange={(val) => setIn('capabilities', 'odm', val)} label="ODM" hint={tx('Your design, buyer\'s brand')} />
@@ -111,7 +119,7 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange }) => {
       <Card title={tx('Commercial terms')} subtitle={tx('Indicative terms. Every order is confirmed by quotation.')}>
         <div className="grid gap-5 sm:grid-cols-3">
           <Field label={tx('Quoting currency')}>
-            <Select value={com.currency} onChange={(e) => setIn('commercial', 'currency', e.target.value)} options={CURRENCIES} />
+            <Select value={com.currency} onChange={(e) => setIn('commercial', 'currency', e.target.value)} options={QUOTING_CURRENCY_OPTIONS} />
           </Field>
           <Field label={tx('Typical lead time (days)')} hint={tx('From deposit to ready for shipment')}>
             <Input type="number" inputMode="numeric" min={0} value={com.leadTimeDays} onChange={(e) => setIn('commercial', 'leadTimeDays', e.target.value)} />
@@ -128,7 +136,7 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange }) => {
           <ChipSelect options={INCOTERMS} value={com.incoterms} onChange={(val) => setIn('commercial', 'incoterms', val)} />
         </Field>
         <Field label={tx('Ports of loading')} className="mt-5">
-          <TagInput value={com.portsOfLoading} onChange={(val) => setIn('commercial', 'portsOfLoading', val)} suggestions={PORT_SUGGESTIONS} placeholder={tx('e.g. Ningbo')} />
+          <PortSelect value={com.portsOfLoading} onChange={(val) => setIn('commercial', 'portsOfLoading', val)} />
         </Field>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <Field label={tx('Pricing notes')}>

@@ -161,6 +161,48 @@ const assertRequired = (p) => {
   if (missing.length) throw new HttpError(400, `Please fill in: ${missing.join(", ")}`);
 };
 
+const productKey = (p) => `${String(p.productName || "").trim().toLowerCase()}|${String(p.modelNumber || "").trim().toLowerCase()}`;
+
+/**
+ * Checks bulk-upload rows with the same rules as the product form.
+ * Each item is { line, body } (spreadsheet row number + product fields); older clients send
+ * flat rows with list cells separated by "|". Returns { valid: [{ line, data }], errors: [{ line, message }] }.
+ * Rows matching an existing product (same name and model) or an earlier row are rejected.
+ */
+const prepareBulkRows = (items, { allowed = SUPPLIER_EDITABLE_FIELDS, existing = [] } = {}) => {
+  const seen = new Map(existing.map((p) => [productKey(p), 0]));
+  const valid = [];
+  const errors = [];
+  items.forEach((item, i) => {
+    const hasBody = item && typeof item === "object" && item.body && typeof item.body === "object";
+    const line = hasBody && Number.isInteger(item.line) && item.line > 0 ? item.line : i + 2;
+    const input = { ...(hasBody ? item.body : item) };
+    LIST_FIELDS.forEach((k) => {
+      if (typeof input[k] === "string") input[k] = input[k].split("|");
+    });
+    if (typeof input.specs === "string") input.specs = parseSpecifications(input.specs);
+    let data;
+    try {
+      data = sanitizeSupplierProduct(input, allowed);
+    } catch (error) {
+      return errors.push({ line, message: error.message });
+    }
+    const missing = missingRequired(data);
+    if (missing.length) return errors.push({ line, message: `Missing ${missing.join(", ")}` });
+    if (data.moq !== null && data.moq !== undefined && data.moq <= 0) return errors.push({ line, message: "MOQ must be more than 0" });
+    if (data.bis?.status === "applicable" && !data.bis.standard) return errors.push({ line, message: "Enter the BIS standard (IS number) when BIS is Applicable" });
+    if (data.specifications && !(data.specs || []).length) data.specs = parseSpecifications(data.specifications);
+    const key = productKey(data);
+    if (seen.has(key)) {
+      const first = seen.get(key);
+      return errors.push({ line, message: first ? `Same product (name and model) as row ${first}` : "This product (same name and model) is already in the catalogue" });
+    }
+    seen.set(key, line);
+    valid.push({ line, data });
+  });
+  return { valid, errors };
+};
+
 // Existing website catalogue taxonomy: categories, sub categories and category -> sub categories
 const catalogueTaxonomy = async ({ activeOnly = false } = {}) => {
   const rows = await Product.aggregate([
@@ -236,6 +278,7 @@ module.exports = {
   cleanSpecs,
   cleanBis,
   catalogueTaxonomy,
+  prepareBulkRows,
   saveZhTranslation,
   parseSpecifications,
 };

@@ -1,17 +1,18 @@
 import React, { useEffect } from 'react'
 import { apiError, updateSupplierProfile } from '../../../services/supplierPortalApi'
-import { ADDRESS_TYPES, CHINA_PROVINCES, SUPPLIER_TYPES, toOptions } from '../../../utils/supplierOptions'
+import { addressTypeLabel, ADDRESS_TYPES, CHINA_PROVINCES, SUPPLIER_TYPES, toOptions } from '../../../utils/supplierOptions'
 import { COUNTRIES } from '../../../components/auth/authShared'
 import { Button, Card, Field, ICONS, Icon, Input, SaveBar, Select, cx, toast, useForm } from './ui'
 import { tx, countryText } from '../../../utils/portalText'
 import AddressMapPicker from './AddressMapPicker'
+import PhoneInput, { isValidPhone } from './PhoneInput'
 
 const COUNTRY_NAMES = ['China', ...COUNTRIES.map((c) => c.name).filter((n) => n !== 'China')]
 const countryOptions = () => COUNTRY_NAMES.map((name) => ({ value: name, label: countryText(name) }))
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const blankContact = () => ({ name: '', designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false })
-const blankAddress = () => ({ type: 'factory', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', latitude: null, longitude: null, isPrimary: false })
+const blankAddress = () => ({ type: 'factory', typeOther: '', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', latitude: null, longitude: null, isPrimary: false })
 
 // Fields filled from the map: only the ones the lookup found, so nothing typed is blanked
 const fromMap = (picked, keys) => {
@@ -28,6 +29,7 @@ const fromSupplier = (s) => ({
   companyName: s.companyName || '',
   companyNameChinese: s.companyNameChinese || '',
   supplierType: s.supplierType || 'manufacturer',
+  supplierTypeOther: s.supplierTypeOther || '',
   country: s.country || 'China',
   province: s.province || '',
   city: s.city || '',
@@ -60,6 +62,12 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
   const pickMain = (picked) => form.setValues((s) => ({ ...s, ...fromMap(picked, MAIN_MAP_KEYS) }))
   const pickLocation = (index, picked) =>
     form.setValues((s) => ({ ...s, addresses: s.addresses.map((a, i) => (i === index ? { ...a, ...fromMap(picked, LOCATION_MAP_KEYS) } : a)) }))
+  // WhatsApp ticked as "same as phone" keeps following the phone number
+  const setContactPhone = (index, phone) =>
+    form.setValues((s) => ({
+      ...s,
+      contacts: s.contacts.map((c, i) => (i === index ? { ...c, phone, ...(c.whatsapp && c.whatsapp === c.phone ? { whatsapp: phone } : {}) } : c))
+    }))
   const setPrimary = (key, index) => set(key, v[key].map((item, i) => ({ ...item, isPrimary: i === index })))
   const removeItem = (key, index) => {
     const next = v[key].filter((_, i) => i !== index)
@@ -70,11 +78,16 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
   const save = async () => {
     const contacts = v.contacts.filter((c) => c.name.trim())
     if (!v.companyName.trim()) return toast('Company name is required', 'error')
+    if (v.supplierType === 'other' && !isLocked('supplierType') && !v.supplierTypeOther.trim()) return toast('Please describe your business type', 'error')
     if (!contacts.length) return toast('Add at least one contact person with a name', 'error')
     const badEmail = contacts.find((c) => c.email && !EMAIL_RX.test(c.email.trim()))
     if (badEmail) return toast(`Please check the email address for ${badEmail.name}`, 'error')
+    const badPhone = contacts.find((c) => !isValidPhone(c.phone) || !isValidPhone(c.whatsapp))
+    if (badPhone) return toast(`Please check the phone or WhatsApp number for ${badPhone.name} (6–15 digits)`, 'error')
 
-    const payload = { ...v, contacts, addresses: v.addresses.filter((a) => a.address.trim() || a.city.trim()) }
+    const addresses = v.addresses.filter((a) => a.address.trim() || a.city.trim())
+    if (addresses.some((a) => a.type === 'other' && !String(a.typeOther || '').trim())) return toast('Please specify the type for each location marked Other', 'error')
+    const payload = { ...v, supplierTypeOther: v.supplierType === 'other' ? v.supplierTypeOther.trim() : '', contacts, addresses: addresses.map((a) => ({ ...a, typeOther: a.type === 'other' ? String(a.typeOther || '').trim() : '' })) }
     LOCKED_KEYS.forEach((k) => isLocked(k) && delete payload[k])
 
     setSaving(true)
@@ -103,6 +116,11 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
           <Field label={tx('Business type')} required locked={isLocked('supplierType')}>
             <Select value={v.supplierType} onChange={(e) => set('supplierType', e.target.value)} options={toOptions(SUPPLIER_TYPES)} disabled={isLocked('supplierType')} />
           </Field>
+          {v.supplierType === 'other' && (
+            <Field label={tx('Describe your business type')} required locked={isLocked('supplierType')} className="sm:col-span-2" hint={tx('e.g. OEM assembler, sourcing office, distributor')}>
+              <Input value={v.supplierTypeOther} onChange={(e) => set('supplierTypeOther', e.target.value)} disabled={isLocked('supplierType')} maxLength={100} placeholder={tx('Tell us what kind of business you are')} />
+            </Field>
+          )}
           <Field label={tx('Country')} required>
             <Select value={v.country} onChange={(e) => form.setValues((s) => ({ ...s, country: e.target.value, province: '' }))} options={countryOptions()} />
           </Field>
@@ -154,9 +172,25 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
                 <Field label={tx('Full name')} required><Input value={c.name} onChange={(e) => updateList('contacts', i, { name: e.target.value })} /></Field>
                 <Field label={tx('Job title')}><Input value={c.designation} onChange={(e) => updateList('contacts', i, { designation: e.target.value })} placeholder={tx('e.g. Sales Manager')} /></Field>
                 <Field label={tx('Email')}><Input type="email" value={c.email} onChange={(e) => updateList('contacts', i, { email: e.target.value })} /></Field>
-                <Field label={tx('Phone')}><Input type="tel" value={c.phone} onChange={(e) => updateList('contacts', i, { phone: e.target.value })} placeholder="+86 ..." /></Field>
-                <Field label="WhatsApp"><Input type="tel" value={c.whatsapp} onChange={(e) => updateList('contacts', i, { whatsapp: e.target.value })} /></Field>
+                <Field label={tx('Phone')}>
+                  <PhoneInput value={c.phone} onChange={(val) => setContactPhone(i, val)} placeholder={tx('Phone number')} ariaLabel={tx('Phone')} />
+                </Field>
                 <Field label={tx('WeChat ID')}><Input value={c.wechatId} onChange={(e) => updateList('contacts', i, { wechatId: e.target.value })} /></Field>
+                <Field label="WhatsApp">
+                  {(() => {
+                    const same = !!c.phone && c.whatsapp === c.phone
+                    return (
+                      <>
+                        <PhoneInput key={same ? 'same' : 'own'} value={c.whatsapp} disabled={same} onChange={(val) => updateList('contacts', i, { whatsapp: val })} placeholder={tx('WhatsApp number')} ariaLabel="WhatsApp" />
+                        <label className={cx('mt-1.5 inline-flex items-center gap-2 text-xs', c.phone ? 'cursor-pointer text-gray-600' : 'cursor-not-allowed text-gray-400')}>
+                          <input type="checkbox" className="h-3.5 w-3.5 rounded border-gray-300 accent-[#F41703]" checked={same} disabled={!c.phone}
+                            onChange={(e) => updateList('contacts', i, { whatsapp: e.target.checked ? c.phone : '' })} />
+                          {tx('Same as phone number')}
+                        </label>
+                      </>
+                    )
+                  })()}
+                </Field>
               </div>
             </div>
           ))}
@@ -175,11 +209,16 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
             {v.addresses.map((a, i) => (
               <div key={a._id || `new-${i}`} className="rounded-xl border border-gray-200 p-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <p className="text-sm font-semibold text-gray-800">{tx(ADDRESS_TYPES[a.type] || 'Location')}{a.label ? ` – ${a.label}` : ''}</p>
+                  <p className="text-sm font-semibold text-gray-800">{addressTypeLabel(a, tx)}{a.label ? ` – ${a.label}` : ''}</p>
                   <Button variant="ghost" size="sm" icon="trash" onClick={() => removeItem('addresses', i)} aria-label={tx('Remove location')} />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <Field label={tx('Type')}><Select value={a.type} onChange={(e) => updateList('addresses', i, { type: e.target.value })} options={toOptions(ADDRESS_TYPES)} /></Field>
+                  <Field label={tx('Type')}><Select value={a.type} onChange={(e) => updateList('addresses', i, { type: e.target.value, ...(e.target.value !== 'other' && { typeOther: '' }) })} options={toOptions(ADDRESS_TYPES)} /></Field>
+                  {a.type === 'other' && (
+                    <Field label={tx('Specify location type')} required>
+                      <Input value={a.typeOther || ''} onChange={(e) => updateList('addresses', i, { typeOther: e.target.value })} maxLength={100} placeholder={tx('e.g. R&D centre, sample room')} />
+                    </Field>
+                  )}
                   <Field label={tx('Label')}><Input value={a.label} onChange={(e) => updateList('addresses', i, { label: e.target.value })} placeholder={tx('e.g. Plant 2')} /></Field>
                   <Field label={tx('Country')}><Select value={a.country} onChange={(e) => updateList('addresses', i, { country: e.target.value, province: '' })} options={countryOptions()} /></Field>
                   <Field label={tx('Address')} className="sm:col-span-2 lg:col-span-3">
@@ -204,6 +243,6 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange }) => {
   )
 }
 
-const LOCKED_KEYS = ['companyName', 'companyNameChinese', 'supplierType']
+const LOCKED_KEYS = ['companyName', 'companyNameChinese', 'supplierType', 'supplierTypeOther']
 
 export default CompanySection

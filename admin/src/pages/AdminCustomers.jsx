@@ -398,7 +398,7 @@ const AdminCustomers = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Mobile Number</label>
                   <input
-                    type="text"
+                    type="tel" inputMode="tel" autoComplete="tel"
                     value={editForm.phone}
                     onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent outline-none"
@@ -407,7 +407,7 @@ const AdminCustomers = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Alternate Mobile</label>
                   <input
-                    type="text"
+                    type="tel" inputMode="tel" autoComplete="tel"
                     value={editForm.alternateMobile}
                     onChange={(e) => setEditForm({ ...editForm, alternateMobile: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent outline-none"
@@ -416,7 +416,7 @@ const AdminCustomers = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">WhatsApp No</label>
                   <input
-                    type="text"
+                    type="tel" inputMode="tel" autoComplete="tel"
                     value={editForm.whatsapp}
                     onChange={(e) => setEditForm({ ...editForm, whatsapp: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent outline-none"

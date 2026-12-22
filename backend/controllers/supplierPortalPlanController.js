@@ -7,7 +7,7 @@ const mongoose = require("mongoose");
 
 const Supplier = require("../models/Supplier");
 const SupplierProduct = require("../models/SupplierProduct");
-const { missingRequired, parseSpecifications } = require("../utils/supplierProductFields");
+const { prepareBulkRows, SUPPLIER_EDITABLE_FIELDS } = require("../utils/supplierProductFields");
 const SupplierDocument = require("../models/SupplierDocument");
 const SupplierQuotation = require("../models/SupplierQuotation");
 const SupplierSample = require("../models/SupplierSample");
@@ -382,26 +382,12 @@ exports.bulkCreateProducts = handle(async (req, res) => {
   const available = limit - (await ownProductCount(req.supplier._id));
   if (available <= 0) throw new HttpError(403, `You have reached the ${limit}-product limit of your plan`);
 
-  const errors = [];
-  const valid = [];
-  rows.forEach((row, i) => {
-    const line = i + 2; // header is line 1
-    // In a CSV cell, list items (features, applications, package contents) are separated by "|"
-    const input = { ...row, isFeatured: false };
-    ["features", "applications", "packageContents"].forEach((k) => {
-      if (typeof input[k] === "string") input[k] = input[k].split("|");
-    });
-    let data;
-    try {
-      data = productInput(input);
-    } catch (error) {
-      return errors.push({ line, message: error.message });
-    }
-    const missing = missingRequired(data);
-    if (missing.length) return errors.push({ line, message: `Missing ${missing.join(", ")}` });
+  const existing = await SupplierProduct.find({ supplier: req.supplier._id }).select("productName modelNumber").lean();
+  const checked = prepareBulkRows(rows.map((r) => (r && r.body ? { ...r, body: { ...r.body, isFeatured: false } } : { ...r, isFeatured: false })), { allowed: SUPPLIER_EDITABLE_FIELDS, existing });
+  const errors = checked.errors;
+  const valid = checked.valid.map(({ data }) => {
     if (!data.countryOfOrigin) data.countryOfOrigin = req.supplier.country || "";
-    if (data.specifications && !(data.specs || []).length) data.specs = parseSpecifications(data.specifications);
-    valid.push({ ...data, supplier: req.supplier._id, source: "supplier_portal", verification: { status: "pending", submittedAt: new Date() } });
+    return { ...data, supplier: req.supplier._id, source: "supplier_portal", verification: { status: "pending", submittedAt: new Date() } };
   });
 
   const toCreate = valid.slice(0, available);

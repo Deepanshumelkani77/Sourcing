@@ -44,7 +44,7 @@ const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx'
 const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx', 'xls', 'xlsx']
 const TH = 'px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500'
 
-const EMPTY_META = { title: '', documentType: 'business_licence', documentNumber: '', issuingAuthority: '', issueDate: '', expiryDate: '', notes: '' }
+const EMPTY_META = { title: '', documentType: 'business_licence', documentTypeOther: '', documentNumber: '', issuingAuthority: '', issueDate: '', expiryDate: '', notes: '' }
 
 const expiryState = (doc) => {
   if (!doc.expiryDate || doc.reviewStatus === 'rejected') return null
@@ -78,6 +78,11 @@ const MetaFields = ({ meta, set }) => (
       <Field label="Document type">
         <Select value={meta.documentType} onChange={(e) => set('documentType', e.target.value)} options={DOCUMENT_TYPE_OPTIONS} />
       </Field>
+      {meta.documentType === 'other' && (
+        <Field label="Specify document type">
+          <Input value={meta.documentTypeOther} onChange={(e) => set('documentTypeOther', e.target.value)} maxLength={100} placeholder="e.g. Fire safety certificate" />
+        </Field>
+      )}
       <Field label="Document / certificate no.">
         <Input value={meta.documentNumber} onChange={(e) => set('documentNumber', e.target.value)} />
       </Field>
@@ -203,6 +208,7 @@ const DocumentsTab = ({ supplier, perms, readOnly, onChanged }) => {
     setEditMeta({
       title: doc.title || '',
       documentType: doc.documentType || 'other',
+      documentTypeOther: doc.documentTypeOther || '',
       documentNumber: doc.documentNumber || '',
       issuingAuthority: doc.issuingAuthority || '',
       issueDate: toInputDate(doc.issueDate),
@@ -337,7 +343,7 @@ const DocumentsTab = ({ supplier, perms, readOnly, onChanged }) => {
                         </span>
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-gray-900">{d.title}</p>
-                          <p className="text-xs text-gray-500">{DOCUMENT_TYPES[d.documentType] || d.documentType}</p>
+                          <p className="text-xs text-gray-500">{d.documentType === 'other' && d.documentTypeOther ? `Other – ${d.documentTypeOther}` : DOCUMENT_TYPES[d.documentType] || d.documentType}</p>
                           <p className="max-w-[220px] truncate text-xs text-gray-400" title={d.file?.originalName}>
                             {d.file?.originalName} {d.file?.size ? `· ${fmtFileSize(d.file.size)}` : ''}
                           </p>

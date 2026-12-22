@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { tx, msg } from '../../../utils/portalText'
 
 // Small UI kit for the supplier portal, styled to match the website.
@@ -117,7 +118,7 @@ export const Textarea = ({ className, rows = 3, ...props }) => <textarea rows={r
 export const Select = ({ options = [], placeholder, className, children, ...props }) => (
   <select className={cx(CONTROL, className)} {...props}>
     {placeholder !== undefined && <option value="">{placeholder}</option>}
-    {options.map((o) => (typeof o === 'string' ? <option key={o} value={o}>{tx(o)}</option> : <option key={o.value} value={o.value}>{tx(o.label)}</option>))}
+    {options.map((o) => (typeof o === 'string' ? <option key={o} value={o}>{tx(o)}</option> : <option key={o.value} value={o.value} disabled={o.disabled}>{tx(o.label)}</option>))}
     {children}
   </select>
 )
@@ -220,7 +221,8 @@ export const Modal = ({ open, title, subtitle, onClose, children, footer, size =
   }, [open, onClose])
   if (!open) return null
   const widths = { sm: 'max-w-md', md: 'max-w-2xl', lg: 'max-w-3xl' }
-  return (
+  // Rendered on <body> so the backdrop always covers the whole screen
+  return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-center justify-center p-3" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className={cx('relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl', widths[size])}>
@@ -232,9 +234,10 @@ export const Modal = ({ open, title, subtitle, onClose, children, footer, size =
           <button onClick={onClose} aria-label={tx('Close')} className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-gray-100 bg-gray-50 px-6 py-3">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-gray-100 bg-gray-50 px-6 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

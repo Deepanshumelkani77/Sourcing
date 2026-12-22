@@ -158,6 +158,7 @@ const supplierView = (s) => ({
   companyName: s.companyName,
   companyNameChinese: s.companyNameChinese,
   supplierType: s.supplierType,
+  supplierTypeOther: s.supplierTypeOther,
   country: s.country,
   province: s.province,
   city: s.city,
@@ -509,13 +510,13 @@ exports.changePassword = handle(async (req, res) => {
 /* ------------------------------------------------------------------ */
 
 const PORTAL_FIELDS = [
-  "companyName", "companyNameChinese", "supplierType", "country", "province", "city", "address", "latitude", "longitude", "website",
+  "companyName", "companyNameChinese", "supplierType", "supplierTypeOther", "country", "province", "city", "address", "latitude", "longitude", "website",
   "contacts", "addresses", "business", "capabilities", "commercial",
 ];
 const GROUPS = ["business", "capabilities", "commercial"];
 
 // Once verified, the identity details the team checked can only be changed by the team
-const LOCKED_WHEN_VERIFIED = ["companyName", "companyNameChinese", "supplierType"];
+const LOCKED_WHEN_VERIFIED = ["companyName", "companyNameChinese", "supplierType", "supplierTypeOther"];
 const LOCKED_BUSINESS_WHEN_VERIFIED = ["registeredNameEnglish", "registeredNameChinese", "unifiedSocialCreditCode", "registrationNumber"];
 
 exports.getProfile = handle(async (req, res) => {
@@ -555,6 +556,17 @@ exports.updateProfile = handle(async (req, res) => {
   }
 
   if ("companyName" in data && !String(data.companyName || "").trim()) throw new HttpError(400, "Company name is required");
+  // Suppliers quote in Chinese yuan only
+  if (data.commercial) data.commercial.currency = "CNY";
+  if (data.business && data.business.facilityType === "other" && !String(data.business.facilityTypeOther || "").trim()) {
+    throw new HttpError(400, "Please describe your facility type");
+  }
+  if (Array.isArray(data.addresses) && data.addresses.some((a) => a && a.type === "other" && (String(a.address || "").trim() || String(a.city || "").trim()) && !String(a.typeOther || "").trim())) {
+    throw new HttpError(400, "Please specify the type for each location marked Other");
+  }
+  if ((data.supplierType ?? supplier.supplierType) === "other" && "supplierType" in data && !String(data.supplierTypeOther || "").trim()) {
+    throw new HttpError(400, "Please describe your business type");
+  }
   if (Array.isArray(data.contacts) && data.contacts.length === 0) throw new HttpError(400, "Add at least one contact person");
   if (Array.isArray(data.contacts)) {
     const badEmail = data.contacts.find((c) => c.email && !EMAIL_RX.test(String(c.email).trim()));
@@ -843,13 +855,14 @@ exports.deleteProduct = handle(async (req, res) => {
 /* Documents                                                           */
 /* ------------------------------------------------------------------ */
 
-const DOC_FIELDS = ["documentType", "title", "documentNumber", "issuingAuthority", "issueDate", "expiryDate", "notes"];
+const DOC_FIELDS = ["documentType", "documentTypeOther", "title", "documentNumber", "issuingAuthority", "issueDate", "expiryDate", "notes"];
 
 const documentView = (d) => {
   const o = toPlain(d);
   return {
     _id: o._id,
     documentType: o.documentType,
+    documentTypeOther: o.documentTypeOther || "",
     title: o.title,
     documentNumber: o.documentNumber,
     issuingAuthority: o.issuingAuthority,
@@ -895,6 +908,7 @@ exports.uploadDocument = handle(async (req, res) => {
       throw new HttpError(400, `Your ${sub.planName} includes ${sub.limits.brochures} brochure${sub.limits.brochures === 1 ? "" : "s"}. Remove one or upgrade to add more.`);
     }
   }
+  if (data.documentType === "other" && !String(data.documentTypeOther || "").trim()) throw new HttpError(400, "Please describe the document type");
   if (!data.title) data.title = path.parse(req.file.originalname).name;
 
   let uploaded;

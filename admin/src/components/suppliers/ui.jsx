@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { SUPPLIER_STATUS } from '../../utils/supplierConstants'
 
@@ -284,7 +285,7 @@ export const toast = (message, type = 'success') => {
   if (!host) {
     host = document.createElement('div')
     host.id = 'supplier-toast-host'
-    host.className = 'pointer-events-none fixed bottom-5 right-5 z-[200] flex flex-col items-end gap-2'
+    host.className = 'pointer-events-none fixed bottom-5 right-5 z-[1100] flex flex-col items-end gap-2'
     document.body.appendChild(host)
   }
   const el = document.createElement('div')
@@ -317,8 +318,9 @@ export const Modal = ({ open, title, subtitle, onClose, children, footer, size =
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
   if (!open) return null
-  return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-gray-900/50 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+  // Rendered on <body> so the backdrop covers the whole screen, above sticky bars and the sidebar
+  return createPortal(
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-gray-900/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className={cx('flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl', MODAL_SIZES[size])}>
         <div className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
           <div>
@@ -330,9 +332,10 @@ export const Modal = ({ open, title, subtitle, onClose, children, footer, size =
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-6 py-3">{footer}</div>}
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-6 py-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
@@ -392,7 +395,7 @@ export const Textarea = ({ className, rows = 3, ...props }) => <textarea rows={r
 export const Select = ({ options = [], placeholder, className, children, ...props }) => (
   <select className={cx(CONTROL, 'pr-8', className)} {...props}>
     {placeholder !== undefined && <option value="">{placeholder}</option>}
-    {options.map((o) => (typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>))}
+    {options.map((o) => (typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>))}
     {children}
   </select>
 )

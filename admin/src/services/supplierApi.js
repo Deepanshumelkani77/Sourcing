@@ -58,6 +58,8 @@ export const listRecords = (id, segment) => get(`${BASE}/${id}/${segment}`)
 export const createRecord = (id, segment, body) => post(`${BASE}/${id}/${segment}`, body)
 export const updateRecord = (id, segment, recordId, body) => put(`${BASE}/${id}/${segment}/${recordId}`, body)
 export const deleteRecord = (id, segment, recordId) => del(`${BASE}/${id}/${segment}/${recordId}`)
+// Bulk product upload: rows are [{ line, body }]
+export const bulkCreateProducts = (id, rows) => post(`${BASE}/${id}/products/bulk`, { rows })
 export const completeFollowUp = (id, activityId, note) => patch(`${BASE}/${id}/activities/${activityId}/complete`, { note })
 // Supplier follow-ups handled by the signed-in employee
 export const listMyFollowUps = (status) => get(`${BASE}/my-followups`, status ? { status } : undefined)

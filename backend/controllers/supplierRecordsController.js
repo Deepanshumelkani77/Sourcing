@@ -14,7 +14,7 @@ const Admin = require("../models/Admin");
 const { cloudinary } = require("../config/cloudinary");
 const { EVALUATION_MEASURES } = require("../utils/supplierConstants");
 const { HttpError, handle, escapeRegex, pick, diffChanges, toPlain, logAudit } = require("../utils/supplierHelpers");
-const { SUPPLIER_EDITABLE_FIELDS, sanitizeSupplierProduct, assertRequired } = require("../utils/supplierProductFields");
+const { SUPPLIER_EDITABLE_FIELDS, sanitizeSupplierProduct, assertRequired, prepareBulkRows } = require("../utils/supplierProductFields");
 
 const USER_FIELDS = "firstName lastName email";
 const HANDLER_FIELDS = "firstName lastName email role department";
@@ -201,6 +201,53 @@ exports.products = makeRecordHandlers({
     }
     assertRequired(toPlain(doc));
   },
+});
+
+// Bulk upload from the admin panel (Excel / CSV). Every row is checked; valid rows are saved,
+// the others come back with their spreadsheet row number and the reason.
+const ADMIN_BULK_MAX_ROWS = 500;
+exports.bulkCreateProducts = handle(async (req, res) => {
+  const supplier = await loadSupplier(req.params.id, { writable: true });
+  const rows = Array.isArray(req.body.rows) ? req.body.rows : [];
+  if (!rows.length) throw new HttpError(400, "No products found in the file");
+  if (rows.length > ADMIN_BULK_MAX_ROWS) throw new HttpError(400, `Upload up to ${ADMIN_BULK_MAX_ROWS} products at a time`);
+
+  const existing = await SupplierProduct.find({ supplier: supplier._id }).select("productName modelNumber").lean();
+  const { valid, errors } = prepareBulkRows(rows, { allowed: ADMIN_PRODUCT_FIELDS, existing });
+
+  let created = 0;
+  if (valid.length) {
+    const docs = valid.map(({ data }) => ({ ...data, supplier: supplier._id, source: "admin", createdBy: req.user._id, updatedBy: req.user._id }));
+    try {
+      created = (await SupplierProduct.insertMany(docs, { ordered: false })).length;
+    } catch (error) {
+      // With ordered:false the good rows are still saved; report the rows that failed
+      created = error.insertedDocs?.length ?? error.result?.insertedCount ?? 0;
+      (error.writeErrors || []).forEach((w) => {
+        const i = w.index ?? w.err?.index;
+        errors.push({ line: valid[i]?.line ?? 0, message: w.errmsg || w.err?.errmsg || "Could not be saved" });
+      });
+      if (!error.writeErrors) throw error;
+    }
+  }
+  errors.sort((a, b) => a.line - b.line);
+
+  if (created) {
+    await logAudit(req, {
+      supplier: supplier._id,
+      action: "product_created",
+      entityType: "product",
+      entityId: supplier._id,
+      summary: `Bulk-uploaded ${created} product${created > 1 ? "s" : ""}`,
+    });
+  }
+  res.status(created ? 201 : 400).json({
+    success: created > 0,
+    message: created
+      ? `${created} product${created > 1 ? "s" : ""} added${errors.length ? `, ${errors.length} row${errors.length > 1 ? "s" : ""} not saved` : ""}`
+      : "None of the rows could be imported. Check the errors and try again.",
+    data: { created, skipped: 0, errors },
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -427,7 +474,7 @@ exports.evaluations = evaluationHandlers;
 /* Documents (private storage)                                         */
 /* ------------------------------------------------------------------ */
 
-const DOC_FIELDS = ["documentType", "title", "documentNumber", "issuingAuthority", "issueDate", "expiryDate", "notes"];
+const DOC_FIELDS = ["documentType", "documentTypeOther", "title", "documentNumber", "issuingAuthority", "issueDate", "expiryDate", "notes"];
 const REVIEW_RESET_FIELDS = ["documentType", "documentNumber", "issueDate", "expiryDate"];
 
 exports.ALLOWED_DOCUMENT_TYPES = {

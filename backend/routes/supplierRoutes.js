@@ -92,6 +92,7 @@ const mountRecords = (segment, handlers, perms = {}) => {
   router.delete(`/:id/${segment}/:recordId`, can(perms.remove || "delete"), handlers.remove);
 };
 
+router.post("/:id/products/bulk", can("edit"), records.bulkCreateProducts);
 mountRecords("products", records.products);
 // Verification of products suppliers add on the website (publishes them to the catalogue)
 router.post("/:id/products/:recordId/verify", can("approve"), reviews.verifyProduct);

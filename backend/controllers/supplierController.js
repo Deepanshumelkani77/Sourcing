@@ -39,6 +39,7 @@ const EDITABLE_FIELDS = [
   "companyName",
   "companyNameChinese",
   "supplierType",
+  "supplierTypeOther",
   "country",
   "province",
   "city",

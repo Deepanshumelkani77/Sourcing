@@ -600,7 +600,7 @@ const CreateContainerModal = ({ isOpen, onClose, onSuccess }) => {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">Contact No.</label>
                       <input
-                        type="text"
+                        type="tel" inputMode="tel" autoComplete="tel"
                         value={shipper.contactNo}
                         onChange={(e) => {
                           const newShippers = [...formData.shippers]

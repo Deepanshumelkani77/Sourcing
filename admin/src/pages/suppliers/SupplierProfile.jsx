@@ -10,7 +10,7 @@ import {
   deleteSupplierPermanently,
   apiError
 } from '../../services/supplierApi'
-import { SUBSCRIPTION_PLANS, SUPPLIER_STATUS, SUPPLIER_TYPES, effectivePlan, fmtDate, userName } from '../../utils/supplierConstants'
+import { SUBSCRIPTION_PLANS, SUPPLIER_STATUS, effectivePlan, fmtDate, supplierTypeLabel, userName } from '../../utils/supplierConstants'
 import {
   PageHeader,
   Card,
@@ -262,7 +262,7 @@ const SupplierProfile = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-md bg-gray-100 px-2 py-0.5 font-mono text-xs font-semibold text-gray-600">{s.supplierCode}</span>
                 <SupplierStatusBadge status={s.status} archived={s.isArchived} />
-                <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">{SUPPLIER_TYPES[s.supplierType] || s.supplierType}</span>
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">{supplierTypeLabel(s)}</span>
                 <button onClick={() => setTab('subscription')} title="Plan & billing" className={`rounded-full px-2 py-0.5 text-xs font-semibold ${SUBSCRIPTION_PLANS[effectivePlan(s)].badge}`}>
                   {SUBSCRIPTION_PLANS[effectivePlan(s)].label} plan
                 </button>

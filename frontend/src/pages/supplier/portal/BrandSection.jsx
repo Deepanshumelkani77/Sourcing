@@ -5,7 +5,7 @@ import {
   updateSupplierBranding,
   uploadSupplierBrandImage
 } from '../../../services/supplierPortalApi'
-import { SUPPLIER_TYPES } from '../../../utils/supplierOptions'
+import { supplierTypeLabel } from '../../../utils/supplierOptions'
 import { Button, Card, Field, ICONS, Icon, Input, LockedFeature, SaveBar, TagInput, Textarea, cx, toast, useForm } from './ui'
 import { tx, list, Rich, placeText } from '../../../utils/portalText'
 
@@ -95,7 +95,7 @@ const StorefrontPreview = ({ supplier, branding, values, verifiedBadge, features
             </span>
           )}
         </div>
-        <p className="text-xs text-gray-500">{tx(SUPPLIER_TYPES[supplier.supplierType] || 'Supplier')}{supplier.city || supplier.country ? ` · ${placeText(supplier)}` : ''}</p>
+        <p className="text-xs text-gray-500">{supplierTypeLabel(supplier, tx)}{supplier.city || supplier.country ? ` · ${placeText(supplier)}` : ''}</p>
         {features.brandPresentation && values.tagline && <p className="mt-3 text-sm font-medium" style={{ color: accent }}>{values.tagline}</p>}
         {features.brandPresentation && values.about && <p className="mt-2 line-clamp-4 text-xs leading-relaxed text-gray-600">{values.about}</p>}
         {highlights.length > 0 && (

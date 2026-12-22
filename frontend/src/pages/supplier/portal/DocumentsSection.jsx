@@ -6,14 +6,14 @@ import {
   listSupplierDocuments,
   uploadSupplierDocument
 } from '../../../services/supplierPortalApi'
-import { DOCUMENT_REVIEW, DOCUMENT_TYPES, fmtDate, fmtFileSize, toOptions } from '../../../utils/supplierOptions'
+import { DOCUMENT_REVIEW, DOCUMENT_TYPES, documentTypeLabel, fmtDate, fmtFileSize, toOptions } from '../../../utils/supplierOptions'
 import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, ICONS, Icon, Input, Select, Spinner, cx, toast } from './ui'
 import { tx, Rich } from '../../../utils/portalText'
 
 const MAX_SIZE = 10 * 1024 * 1024
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx'
 const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx', 'xls', 'xlsx']
-const EMPTY_META = { documentType: 'business_licence', title: '', documentNumber: '', issuingAuthority: '', issueDate: '', expiryDate: '' }
+const EMPTY_META = { documentType: 'business_licence', documentTypeOther: '', title: '', documentNumber: '', issuingAuthority: '', issueDate: '', expiryDate: '' }
 
 const isExpired = (d) => d.expiryDate && new Date(d.expiryDate) < new Date()
 
@@ -62,11 +62,12 @@ const DocumentsSection = ({ profile, reload }) => {
 
   const upload = async () => {
     if (!file) return toast('Choose a file to upload', 'error')
+    if (meta.documentType === 'other' && !meta.documentTypeOther.trim()) return toast('Please describe the document type', 'error')
     if (meta.issueDate && meta.expiryDate && meta.expiryDate < meta.issueDate) return toast('Expiry date must be after the issue date', 'error')
     setUploading(true)
     setProgress(0)
     try {
-      const res = await uploadSupplierDocument(file, meta, setProgress)
+      const res = await uploadSupplierDocument(file, { ...meta, documentTypeOther: meta.documentType === 'other' ? meta.documentTypeOther.trim() : '' }, setProgress)
       setDocs((list) => [res.data, ...list])
       setFile(null)
       setMeta(EMPTY_META)
@@ -169,7 +170,12 @@ const DocumentsSection = ({ profile, reload }) => {
               )}
             </Select>
           </Field>
-          <Field label={tx('Title')} className="lg:col-span-2">
+          {meta.documentType === 'other' && (
+            <Field label={tx('Specify document type')} required>
+              <Input value={meta.documentTypeOther} onChange={(e) => setM('documentTypeOther', e.target.value)} maxLength={100} placeholder={tx('e.g. Fire safety certificate')} />
+            </Field>
+          )}
+          <Field label={tx('Title')} className={meta.documentType === 'other' ? undefined : 'lg:col-span-2'}>
             <Input value={meta.title} onChange={(e) => setM('title', e.target.value)} placeholder={tx('e.g. Business licence 2026')} maxLength={200} />
           </Field>
           <Field label={tx('Document / certificate number')}>
@@ -218,7 +224,7 @@ const DocumentsSection = ({ profile, reload }) => {
                       {isExpired(d) && <Badge className="bg-red-50 text-red-700 ring-red-200">{tx('Expired')}</Badge>}
                     </div>
                     <p className="mt-0.5 text-xs text-gray-500">
-                      {tx(DOCUMENT_TYPES[d.documentType] || 'Document')}
+                      {documentTypeLabel(d, tx)}
                       {d.documentNumber ? ` · ${tx('No. {{number}}', { number: d.documentNumber })}` : ''}
                       {d.expiryDate ? ` · ${tx('Expires {{date}}', { date: fmtDate(d.expiryDate) })}` : ''}
                       {` · ${d.file?.originalName || ''} ${d.file?.size ? `(${fmtFileSize(d.file.size)})` : ''}`}

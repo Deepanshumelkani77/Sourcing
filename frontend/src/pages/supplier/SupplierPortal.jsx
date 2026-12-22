@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useSupplierAuth } from '../../context/SupplierAuthProvider'
 import { apiError, getSupplierProfile } from '../../services/supplierPortalApi'
-import { PORTAL_STATUS, SUPPLIER_TYPES } from '../../utils/supplierOptions'
+import { PORTAL_STATUS, supplierTypeLabel } from '../../utils/supplierOptions'
 import { FREE_SUBSCRIPTION, formatMoney } from '../../utils/supplierPlans'
 import { Badge, Button, ErrorBanner, ICONS, Icon, PlanBadge, Spinner, Toaster, cx } from './portal/ui'
 import OverviewSection from './portal/OverviewSection'
@@ -184,7 +184,7 @@ const SupplierPortal = () => {
                 <p className="mt-0.5 text-sm text-gray-500">
                   <span className="font-mono font-medium text-gray-600">{supplier.supplierCode}</span>
                   {' · '}
-                  {tx(SUPPLIER_TYPES[supplier.supplierType] || 'Supplier')}
+                  {supplierTypeLabel(supplier, tx)}
                   {supplier.country ? ` · ${placeText(supplier)}` : ''}
                 </p>
               </div>

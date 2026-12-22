@@ -24,6 +24,12 @@ const contactSchema = new Schema(
     wechatId: str,
     isPrimary: { type: Boolean, default: false },
     notes: str,
+    // Best time to reach this contact, in their own time zone ("HH:MM", IANA zone)
+    preferredContactTime: {
+      from: { type: String, trim: true, match: [/^$|^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM for the contact time"], default: "" },
+      to: { type: String, trim: true, match: [/^$|^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM for the contact time"], default: "" },
+      timeZone: { type: String, trim: true, default: "Asia/Shanghai" },
+    },
   },
   { _id: true }
 );
@@ -31,6 +37,7 @@ const contactSchema = new Schema(
 const addressSchema = new Schema(
   {
     type: { type: String, enum: ADDRESS_TYPES, default: "registered_office" },
+    typeOther: { type: String, trim: true, maxlength: 100, default: "" },
     label: str,
     address: str,
     city: str,
@@ -65,6 +72,8 @@ const supplierSchema = new Schema(
     companyName: { type: String, required: [true, "Company name is required"], trim: true },
     companyNameChinese: str,
     supplierType: { type: String, enum: SUPPLIER_TYPES, default: "manufacturer" },
+    // The supplier's own description when the type is "other"
+    supplierTypeOther: { type: String, trim: true, maxlength: 100, default: "" },
     country: { type: String, trim: true, default: "China" },
     province: str,
     city: str,
@@ -87,6 +96,7 @@ const supplierSchema = new Schema(
       registeredCapital: str,
       yearEstablished: { type: Number, min: 1800, max: 2100 },
       facilityType: { type: String, enum: FACILITY_TYPES, default: "" },
+      facilityTypeOther: { type: String, trim: true, maxlength: 100, default: "" },
       employeeCount: str,
       exportExperienceYears: { type: Number, min: 0 },
       exportMarkets: { type: [String], default: [] },
@@ -100,6 +110,19 @@ const supplierSchema = new Schema(
       specifications: str,
       moqNotes: str,
       monthlyCapacity: str,
+      // Standard export package: size, weight and CBM
+      packaging: {
+        packingUnit: { type: String, trim: true, maxlength: 40, default: "Carton" },
+        unitsPerPackage: { type: Number, min: 0, default: null },
+        length: { type: Number, min: 0, default: null },
+        width: { type: Number, min: 0, default: null },
+        height: { type: Number, min: 0, default: null },
+        dimensionUnit: { type: String, enum: ["cm", "mm", "m", "in"], default: "cm" },
+        cbm: { type: Number, min: 0, default: null },
+        grossWeight: { type: Number, min: 0, default: null },
+        netWeight: { type: Number, min: 0, default: null },
+        weightUnit: { type: String, enum: ["kg", "lb"], default: "kg" },
+      },
       oem: { type: Boolean, default: false },
       odm: { type: Boolean, default: false },
       privateLabel: { type: Boolean, default: false },
@@ -109,7 +132,7 @@ const supplierSchema = new Schema(
 
     // ---------- Commercial details ----------
     commercial: {
-      currency: { type: String, trim: true, default: "USD" },
+      currency: { type: String, trim: true, default: "CNY" },
       priceNotes: str,
       paymentTerms: str,
       leadTimeDays: { type: Number, min: 0 },
@@ -229,6 +252,9 @@ supplierSchema.virtual("primaryContact").get(function () {
 });
 
 supplierSchema.pre("validate", async function () {
+  if (this.supplierType !== "other") this.supplierTypeOther = "";
+  for (const a of this.addresses || []) if (a.type !== "other") a.typeOther = "";
+  if (this.business && this.business.facilityType !== "other") this.business.facilityTypeOther = "";
   if (!this.supplierCode) {
     const seq = await Counter.next("supplier");
     this.supplierCode = `SUP-${String(seq).padStart(5, "0")}`;

@@ -17,6 +17,9 @@ import {
   Spinner, Textarea, Toggle, UsageMeter, cx, toast
 } from './ui'
 import { tx, msg, Rich, plural, isZh } from '../../../utils/portalText'
+import BulkProductUpload from './BulkProductUpload'
+import { makeColumns } from '../../../utils/productImport'
+import { ALL_PORTS } from '../../../utils/portsOfLoading'
 
 const fmtPrice = (p) =>
   p.indicativePrice === null || p.indicativePrice === undefined
@@ -444,187 +447,6 @@ const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, t
   )
 }
 
-/* ---------------- bulk upload (Enterprise) ---------------- */
-// List columns (features, applications, packageContents) take several values separated by "|"
-const CSV_COLUMNS = [
-  'productName', 'category', 'subCategory', 'shortDescription', 'description',
-  'features', 'specifications', 'applications', 'packageContents',
-  'moq', 'moqUnit', 'monthlyCapacity', 'leadTimeDays', 'indicativePrice', 'currency', 'incoterm', 'portOfLoading', 'hsCode',
-  'sampleAvailable', 'sampleCost', 'customization', 'customizationDetails', 'countryOfOrigin', 'packagingDetails', 'warranty', 'notes'
-]
-const BOOLEAN_COLUMNS = ['customization', 'sampleAvailable']
-const HEADER_ALIASES = {
-  ...Object.fromEntries(CSV_COLUMNS.map((c) => [c.toLowerCase(), c])),
-  product: 'productName', name: 'productName',
-  subcategory: 'subCategory', sub: 'subCategory',
-  shortdesc: 'shortDescription', summary: 'shortDescription',
-  specs: 'specifications', unit: 'moqUnit',
-  capacity: 'monthlyCapacity', leadtime: 'leadTimeDays',
-  price: 'indicativePrice', unitprice: 'indicativePrice',
-  customizable: 'customization', samples: 'sampleAvailable', origin: 'countryOfOrigin', packaging: 'packagingDetails'
-}
-
-// Small RFC 4180 parser: quoted fields, escaped quotes, commas and newlines inside quotes
-const parseCsv = (text) => {
-  const rows = []
-  let row = []
-  let field = ''
-  let quoted = false
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text[i]
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { field += '"'; i += 1 }
-      else if (c === '"') quoted = false
-      else field += c
-    } else if (c === '"') quoted = true
-    else if (c === ',') { row.push(field); field = '' }
-    else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i += 1
-      row.push(field); rows.push(row); row = []; field = ''
-    } else field += c
-  }
-  if (field || row.length) { row.push(field); rows.push(row) }
-  return rows.filter((r) => r.some((x) => String(x).trim()))
-}
-
-const rowsFromCsv = (text) => {
-  const [header, ...body] = parseCsv(text.replace(/^﻿/, ''))
-  if (!header) return { rows: [], unknown: [] }
-  const keys = header.map((h) => HEADER_ALIASES[String(h).toLowerCase().replace(/[^a-z]/g, '')] || null)
-  if (!keys.includes('productName')) throw new Error('The file needs a "productName" column')
-  const rows = body.map((cells) => {
-    const o = {}
-    keys.forEach((k, i) => {
-      if (!k) return
-      const val = String(cells[i] ?? '').trim()
-      if (BOOLEAN_COLUMNS.includes(k)) o[k] = /^(yes|y|true|1)$/i.test(val)
-      else if (val !== '') o[k] = val
-    })
-    return o
-  })
-  return { rows, unknown: header.filter((h, i) => !keys[i]) }
-}
-
-const TEMPLATE_ROW = [
-  'Automatic liquid filling machine', 'Packaging Machinery', 'Filling Machines',
-  'Servo-driven 4-head filler for oils and sauces, 500-2,000 bottles per hour.', '',
-  '4 filling heads|±0.5% accuracy|Touch-screen PLC', 'Power: 2 kW; Material: SUS304', 'Edible oil|Sauces', 'Main machine|Spare parts kit',
-  '1', 'sets', '30 sets / month', '25', '6800', 'USD', 'FOB', 'Ningbo', '8422.30',
-  'yes', '500', 'yes', 'Voltage and nozzle size on request', 'China', 'Wooden case', '12 months', ''
-]
-const csvCell = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
-const TEMPLATE = `${CSV_COLUMNS.join(',')}\n${TEMPLATE_ROW.map(csvCell).join(',')}\n`
-
-const BulkUpload = ({ open, onClose, remaining, onDone }) => {
-  const [parsed, setParsed] = useState(null)
-  const [fileName, setFileName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState(null)
-  const ref = useRef(null)
-
-  useEffect(() => {
-    if (open) { setParsed(null); setFileName(''); setResult(null) }
-  }, [open])
-
-  const pick = async (file) => {
-    if (!file) return
-    if (!/\.csv$/i.test(file.name)) return toast('Please choose a .csv file', 'error')
-    try {
-      const out = rowsFromCsv(await file.text())
-      if (!out.rows.length) return toast('No product rows found in the file', 'error')
-      if (out.rows.length > 50) return toast('Upload up to 50 products at a time', 'error')
-      setParsed(out)
-      setFileName(file.name)
-      setResult(null)
-    } catch (err) {
-      toast(err.message || 'Could not read the file', 'error')
-    } finally {
-      if (ref.current) ref.current.value = ''
-    }
-  }
-
-  const submit = async () => {
-    setBusy(true)
-    try {
-      const res = await bulkCreateSupplierProducts(parsed.rows)
-      setResult(res.data)
-      toast(res.message)
-      onDone()
-    } catch (err) {
-      const data = err?.response?.data?.data
-      if (data) setResult(data)
-      toast(apiError(err, 'Upload failed'), 'error')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const downloadTemplate = () => {
-    const url = URL.createObjectURL(new Blob([TEMPLATE], { type: 'text/csv' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'product-upload-template.csv'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-
-  return (
-    <Modal
-      open={open}
-      onClose={() => !busy && onClose()}
-      title={tx('Bulk product upload')}
-      subtitle={tx('Add up to 50 products at once from a CSV file · {{n}} listing{{s}} left on your plan', { n: remaining, s: plural(remaining) })}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>{result ? tx('Close') : tx('Cancel')}</Button>
-          {!result && <Button icon="upload" loading={busy} disabled={!parsed} onClick={submit}>{tx('Import {{n}} products', { n: parsed ? parsed.rows.length : '' })}</Button>}
-        </>
-      }
-    >
-      <div className="space-y-4 text-sm">
-        <ol className="list-decimal space-y-1 pl-5 text-gray-600">
-          <li><Rich text="Download the template and fill in one product per row (Excel: <i>Save as → CSV UTF-8</i>)." /></li>
-          <li><Rich text="Required: <b>productName, category, subCategory, shortDescription, moq, moqUnit, monthlyCapacity, leadTimeDays</b>." /></li>
-          <li><Rich text="Separate several features, applications or package contents with <b>|</b>, and specifications with <b>;</b> (<i>Power: 2 kW; Weight: 80 kg</i>). Use yes/no for <b>customization</b> and <b>sampleAvailable</b>." /></li>
-          <li>{tx('Upload the file and review the result. Add images to each product afterwards.')}</li>
-        </ol>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" icon="download" onClick={downloadTemplate}>{tx('Download template')}</Button>
-          <Button size="sm" icon="file" onClick={() => ref.current?.click()}>{tx('Choose CSV file')}</Button>
-          <input ref={ref} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => pick(e.target.files?.[0])} aria-label={tx('Choose CSV file')} />
-        </div>
-
-        {parsed && !result && (
-          <div className="rounded-xl border border-gray-200">
-            <p className="border-b border-gray-100 px-4 py-2 font-medium text-gray-900">{fileName} · {tx('{{n}} rows', { n: parsed.rows.length })}</p>
-            <ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto">
-              {parsed.rows.slice(0, 20).map((r, i) => (
-                <li key={i} className="flex justify-between gap-3 px-4 py-2">
-                  <span className={cx('truncate', r.productName ? 'text-gray-800' : 'text-red-600')}>{r.productName || tx('Missing product name')}</span>
-                  <span className="flex-shrink-0 text-xs text-gray-400">{[r.category, r.subCategory].filter(Boolean).join(' › ')}</span>
-                </li>
-              ))}
-            </ul>
-            {parsed.unknown.length > 0 && <p className="border-t border-gray-100 px-4 py-2 text-xs text-amber-700">{tx('Ignored columns: {{names}}', { names: parsed.unknown.join(', ') })}</p>}
-            {parsed.rows.length > remaining && <p className="border-t border-gray-100 px-4 py-2 text-xs text-amber-700">{tx('Only the first {{n}} valid rows fit in your plan; the rest will be skipped.', { n: remaining })}</p>}
-          </div>
-        )}
-
-        {result && (
-          <div className="space-y-2">
-            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">{tx('{{n}} added', { n: result.created })}{result.skipped ? ` · ${tx('{{n}} skipped (plan limit)', { n: result.skipped })}` : ''}</p>
-            {result.errors?.length > 0 && (
-              <ul className="max-h-40 overflow-y-auto rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
-                {result.errors.map((e) => <li key={e.line}>{tx('Row {{n}}: {{message}}', { n: e.line, message: msg(e.message) })}</li>)}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
-    </Modal>
-  )
-}
-
 /* ---------------- section ---------------- */
 const ProductsSection = ({ profile, reload, goTo }) => {
   const { features, limits } = profile.subscription
@@ -667,6 +489,13 @@ const ProductsSection = ({ profile, reload, goTo }) => {
     }),
     [catalogue, profile.supplier.capabilities?.categories]
   )
+
+  // Columns of the bulk upload sheet (same rules as this product form)
+  const bulkColumns = useMemo(
+    () => makeColumns({ moqUnits: MOQ_UNITS, currencies: CURRENCIES, ports: ALL_PORTS.map((p) => p.name), categories: taxonomy.categories, subCategories: taxonomy.subCategories || [] }),
+    [taxonomy]
+  )
+
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -885,10 +714,15 @@ const ProductsSection = ({ profile, reload, goTo }) => {
         onImagesChange={replaceItem}
         onUpgrade={() => { setEditing(null); upgrade() }}
       />
-      <BulkUpload
+      <BulkProductUpload
         open={bulkOpen}
         onClose={() => setBulkOpen(false)}
+        columns={bulkColumns}
+        existing={items}
+        categories={catalogue.categories}
+        maxRows={50}
         remaining={usage ? Math.max(usage.limit - usage.listed, 0) : 0}
+        submit={async (rows) => (await bulkCreateSupplierProducts(rows)).data}
         onDone={() => { load(); reload() }}
       />
       <ConfirmDialog

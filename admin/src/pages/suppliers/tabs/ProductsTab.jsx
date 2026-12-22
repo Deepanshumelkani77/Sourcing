@@ -1,5 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react'
-import { listRecords, createRecord, updateRecord, deleteRecord, lookupCatalogueProducts, getCatalogueCategories, apiError } from '../../../services/supplierApi'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { listRecords, createRecord, updateRecord, deleteRecord, lookupCatalogueProducts, getCatalogueCategories, bulkCreateProducts, apiError } from '../../../services/supplierApi'
+import BulkProductUpload from '../../../components/suppliers/BulkProductUpload'
+import { adminProductColumns } from '../../../utils/productImportColumns'
 import { PRODUCT_VERIFICATION, WEBSITE_URL, fmtMoney, fmtNumber } from '../../../utils/supplierConstants'
 import ProductReviewModal from '../../../components/suppliers/ProductReviewModal'
 import SupplierProductForm from '../../../components/suppliers/SupplierProductForm'
@@ -98,6 +100,8 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
   const [deleting, setDeleting] = useState(false)
 
   const [reviewing, setReviewing] = useState(null)
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const bulkColumns = useMemo(() => adminProductColumns(taxonomy), [taxonomy])
   const canWrite = perms.edit && !readOnly
   const canDelete = perms.remove && !readOnly
   const canReview = perms.approve && !readOnly
@@ -162,7 +166,12 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
         subtitle={pendingCount
           ? `${pendingCount} product${pendingCount > 1 ? 's' : ''} added by the supplier ${pendingCount > 1 ? 'are' : 'is'} awaiting verification. Verified products are published to the website catalogue.`
           : 'Products this supplier can supply, with MOQ, capacity and lead time. One product can be linked to several suppliers.'}
-        actions={canWrite && <Button size="sm" icon="plus" onClick={openNew}>Add product</Button>}
+        actions={canWrite && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" icon="upload" onClick={() => setBulkOpen(true)}>Bulk upload</Button>
+            <Button size="sm" icon="plus" onClick={openNew}>Add product</Button>
+          </div>
+        )}
         noBody
       >
         {error && <div className="p-4"><ErrorBanner message={error} onRetry={load} /></div>}
@@ -171,7 +180,12 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
             icon="box"
             title="No products mapped yet"
             message="Link this supplier to the products it makes so the team can find suppliers by product."
-            action={canWrite && <Button size="sm" icon="plus" onClick={openNew}>Add product</Button>}
+            action={canWrite && (
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button size="sm" variant="secondary" icon="upload" onClick={() => setBulkOpen(true)}>Bulk upload</Button>
+                <Button size="sm" icon="plus" onClick={openNew}>Add product</Button>
+              </div>
+            )}
           />
         ) : (
           <div className="overflow-x-auto">
@@ -273,6 +287,18 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
         supplier={supplier}
         onClose={() => setReviewing(null)}
         onDone={async () => { setReviewing(null); await load(); onChanged?.() }}
+      />
+
+      <BulkProductUpload
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        columns={bulkColumns}
+        existing={items}
+        categories={taxonomy.categories}
+        maxRows={500}
+        submit={async (rows) => (await bulkCreateProducts(id, rows)).data}
+        onDone={async () => { await load(); onChanged?.() }}
+        templateName={`${supplier.supplierCode || 'supplier'}-product-upload`}
       />
 
       <ConfirmModal

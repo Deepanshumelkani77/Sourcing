@@ -11,6 +11,8 @@ const supplierDocumentSchema = new Schema(
   {
     supplier: { type: Schema.Types.ObjectId, ref: "Supplier", required: true, index: true },
     documentType: { type: String, enum: DOCUMENT_TYPES, default: "other" },
+    // What the document is, when the type is "other"
+    documentTypeOther: { type: String, trim: true, maxlength: 100, default: "" },
     title: { type: String, required: [true, "Document title is required"], trim: true },
     documentNumber: str,
     issuingAuthority: str,
@@ -38,6 +40,10 @@ const supplierDocumentSchema = new Schema(
   },
   { timestamps: true }
 );
+
+supplierDocumentSchema.pre("validate", function () {
+  if (this.documentType !== "other") this.documentTypeOther = "";
+});
 
 module.exports =
   mongoose.models.SupplierDocument || mongoose.model("SupplierDocument", supplierDocumentSchema);

@@ -11,6 +11,13 @@ export const SUPPLIER_TYPES = {
   other: 'Other'
 }
 
+// Business type label, using the supplier's own words when they chose "Other"
+export const supplierTypeLabel = (s, translate = (x) => x) =>
+  s?.supplierType === 'other' && s?.supplierTypeOther ? s.supplierTypeOther : translate(SUPPLIER_TYPES[s?.supplierType] || 'Supplier')
+
+export const addressTypeLabel = (a, translate = (x) => x) =>
+  a?.type === 'other' && a?.typeOther ? a.typeOther : translate(ADDRESS_TYPES[a?.type] || 'Location')
+
 export const FACILITY_TYPES = {
   own_factory: 'Own factory',
   leased_factory: 'Leased factory',
@@ -40,6 +47,10 @@ export const DOCUMENT_TYPES = {
   agreement: 'Agreement / contract',
   other: 'Other'
 }
+
+// Document type label, using the supplier's own words when they chose "Other"
+export const documentTypeLabel = (d, translate = (x) => x) =>
+  d?.documentType === 'other' && d?.documentTypeOther ? d.documentTypeOther : translate(DOCUMENT_TYPES[d?.documentType] || 'Document')
 
 export const DOCUMENT_REVIEW = {
   pending: { label: 'Awaiting review', badge: 'bg-amber-50 text-amber-700 ring-amber-200' },
@@ -82,6 +93,12 @@ export const PORTAL_STATUS = {
 }
 
 export const CURRENCIES = ['USD', 'CNY', 'INR', 'EUR', 'GBP', 'AED', 'HKD']
+// Suppliers quote in Chinese yuan only; the other currencies are listed but not selectable
+export const QUOTING_CURRENCY = 'CNY'
+export const QUOTING_CURRENCY_OPTIONS = [
+  { value: 'CNY', label: 'CNY – Chinese yuan (¥)' },
+  ...['USD', 'INR', 'EUR', 'GBP', 'AED', 'HKD'].map((c) => ({ value: c, label: `${c} – not available`, disabled: true }))
+]
 export const INCOTERMS = ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP']
 export const EMPLOYEE_RANGES = ['1-10', '11-50', '51-200', '201-500', '501-1000', '1000+']
 export const MOQ_UNITS = ['pcs', 'sets', 'units', 'kg', 'tons', 'meters', 'rolls', 'cartons', 'containers']

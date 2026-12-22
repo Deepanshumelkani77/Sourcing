@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthProvider'
 import { can } from '../../utils/permissions'
 import { apiError, exportSuppliersCsv, getAssignees, getSupplierFilters, listSuppliers } from '../../services/supplierApi'
-import { EVALUATION_RECOMMENDATIONS, PLAN_FILTER_OPTIONS, REGISTRATION_CHANNELS, SUBSCRIPTION_PLANS, SUPPLIER_STATUS, SUPPLIER_STATUS_ORDER, SUPPLIER_TYPE_OPTIONS, SUPPLIER_TYPES, effectivePlan, timeAgo, userName } from '../../utils/supplierConstants'
+import { EVALUATION_RECOMMENDATIONS, PLAN_FILTER_OPTIONS, REGISTRATION_CHANNELS, SUBSCRIPTION_PLANS, SUPPLIER_STATUS, SUPPLIER_STATUS_ORDER, SUPPLIER_TYPE_OPTIONS, effectivePlan, supplierTypeLabel, timeAgo, userName } from '../../utils/supplierConstants'
 import {
   Avatar,
   Button,
@@ -224,7 +224,7 @@ const SupplierDirectory = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-700">{SUPPLIER_TYPES[s.supplierType] || '—'}</td>
+                    <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-700">{supplierTypeLabel(s)}</td>
                     <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-700">
                       {[s.city, s.province].filter(Boolean).join(', ') || '—'}
                       {s.country && s.country !== 'China' && <span className="block text-xs text-gray-400">{s.country}</span>}

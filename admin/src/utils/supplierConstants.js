@@ -20,6 +20,62 @@ export const SUPPLIER_TYPES = {
   other: 'Other'
 }
 
+// Business type label, using the supplier's own description when the type is "Other"
+export const supplierTypeLabel = (s) =>
+  s?.supplierType === 'other' && s?.supplierTypeOther ? `Other – ${s.supplierTypeOther}` : SUPPLIER_TYPES[s?.supplierType] || s?.supplierType || '—'
+
+export const facilityTypeLabel = (b) =>
+  b?.facilityType === 'other' && b?.facilityTypeOther ? `Other – ${b.facilityTypeOther}` : FACILITY_TYPES[b?.facilityType] || b?.facilityType || ''
+
+export const addressTypeLabel = (a) =>
+  a?.type === 'other' && a?.typeOther ? a.typeOther : ADDRESS_TYPES[a?.type] || a?.type || 'Location'
+
+// Time zones offered for a contact's preferred contact time
+export const CONTACT_TIME_ZONES = [
+  { value: 'Asia/Shanghai', label: 'China (UTC+8)' },
+  { value: 'Asia/Hong_Kong', label: 'Hong Kong (UTC+8)' },
+  { value: 'Asia/Taipei', label: 'Taiwan (UTC+8)' },
+  { value: 'Asia/Kolkata', label: 'India (UTC+5:30)' },
+  { value: 'Asia/Ho_Chi_Minh', label: 'Vietnam (UTC+7)' },
+  { value: 'Asia/Bangkok', label: 'Thailand (UTC+7)' },
+  { value: 'Asia/Kuala_Lumpur', label: 'Malaysia (UTC+8)' },
+  { value: 'Asia/Singapore', label: 'Singapore (UTC+8)' },
+  { value: 'Asia/Jakarta', label: 'Indonesia – Jakarta (UTC+7)' },
+  { value: 'Asia/Seoul', label: 'South Korea (UTC+9)' },
+  { value: 'Asia/Tokyo', label: 'Japan (UTC+9)' },
+  { value: 'Asia/Dubai', label: 'UAE (UTC+4)' },
+  { value: 'Europe/Istanbul', label: 'Turkey (UTC+3)' },
+  { value: 'Europe/Berlin', label: 'Central Europe (CET)' },
+  { value: 'Europe/London', label: 'United Kingdom (GMT/BST)' },
+  { value: 'America/New_York', label: 'US Eastern' },
+  { value: 'America/Los_Angeles', label: 'US Pacific' }
+]
+const TZ_LABEL = Object.fromEntries(CONTACT_TIME_ZONES.map((z) => [z.value, z.label]))
+
+const to12h = (hhmm) => {
+  const [h, m] = String(hhmm).split(':').map(Number)
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+}
+
+// "9:00 am – 12:00 pm, China (UTC+8)"
+export const formatContactTime = (t) =>
+  t?.from && t?.to ? `${to12h(t.from)} – ${to12h(t.to)}, ${TZ_LABEL[t.timeZone] || t.timeZone || 'China (UTC+8)'}` : ''
+
+// The contact's local time now, and whether it falls inside their preferred window
+export const contactTimeNow = (t, now = new Date()) => {
+  if (!t?.from || !t?.to) return null
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: t.timeZone || 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now)
+    const hh = parts.find((p) => p.type === 'hour').value
+    const mm = parts.find((p) => p.type === 'minute').value
+    const local = `${hh}:${mm}`
+    const inWindow = t.from <= t.to ? local >= t.from && local < t.to : local >= t.from || local < t.to
+    return { local: to12h(local), inWindow }
+  } catch {
+    return null
+  }
+}
+
 export const LEAD_SOURCES = {
   alibaba: 'Alibaba',
   1688: '1688',
@@ -78,6 +134,13 @@ export const DOCUMENT_REVIEW = {
 }
 
 export const CURRENCIES = ['USD', 'CNY', 'INR', 'EUR', 'GBP', 'AED', 'HKD']
+
+// Suppliers quote in Chinese yuan only; the other currencies are listed but not selectable
+export const QUOTING_CURRENCY = 'CNY'
+export const QUOTING_CURRENCY_OPTIONS = [
+  { value: 'CNY', label: 'CNY – Chinese yuan (¥)' },
+  ...['USD', 'INR', 'EUR', 'GBP', 'AED', 'HKD'].map((c) => ({ value: c, label: `${c} – not available`, disabled: true }))
+]
 
 // Indicative defaults only – staff should confirm the rate used for each quotation.
 export const DEFAULT_USD_RATES = { USD: 1, CNY: 0.14, INR: 0.012, EUR: 1.08, GBP: 1.27, AED: 0.272, HKD: 0.128 }

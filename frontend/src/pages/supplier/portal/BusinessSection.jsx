@@ -16,6 +16,7 @@ const fromSupplier = (s) => {
     registeredCapital: b.registeredCapital || '',
     yearEstablished: numOrEmpty(b.yearEstablished),
     facilityType: b.facilityType || '',
+    facilityTypeOther: b.facilityTypeOther || '',
     employeeCount: b.employeeCount || '',
     exportExperienceYears: numOrEmpty(b.exportExperienceYears),
     exportMarkets: b.exportMarkets || [],
@@ -42,7 +43,9 @@ const BusinessSection = ({ profile, onProfileChange, onDirtyChange }) => {
     const exp = v.exportExperienceYears === '' ? '' : Number(v.exportExperienceYears)
     if (exp !== '' && (Number.isNaN(exp) || exp < 0 || exp > 100)) return toast('Please enter valid years of export experience', 'error')
 
-    const business = { ...v, yearEstablished: year, exportExperienceYears: exp }
+    if (v.facilityType === 'other' && !v.facilityTypeOther.trim()) return toast('Please describe your facility type', 'error')
+
+    const business = { ...v, yearEstablished: year, exportExperienceYears: exp, facilityTypeOther: v.facilityType === 'other' ? v.facilityTypeOther.trim() : '' }
     Object.keys(business).forEach((k) => isLocked(k) && delete business[k])
 
     setSaving(true)
@@ -98,8 +101,13 @@ const BusinessSection = ({ profile, onProfileChange, onDirtyChange }) => {
       <Card title={tx('Company scale')} subtitle={tx('Helps buyers understand the size and setup of your operation.')}>
         <div className="grid gap-5 sm:grid-cols-3">
           <Field label={tx('Facility type')}>
-            <Select value={v.facilityType} onChange={(e) => set('facilityType', e.target.value)} placeholder={tx('Select')} options={toOptions(FACILITY_TYPES)} />
+            <Select value={v.facilityType} onChange={(e) => form.setValues((s) => ({ ...s, facilityType: e.target.value, facilityTypeOther: e.target.value === 'other' ? s.facilityTypeOther : '' }))} placeholder={tx('Select')} options={toOptions(FACILITY_TYPES)} />
           </Field>
+          {v.facilityType === 'other' && (
+            <Field label={tx('Specify facility type')} required>
+              <Input value={v.facilityTypeOther} onChange={(e) => set('facilityTypeOther', e.target.value)} maxLength={100} placeholder={tx('e.g. Shared workshop, home workshop')} />
+            </Field>
+          )}
           <Field label={tx('Number of employees')}>
             <Select value={v.employeeCount} onChange={(e) => set('employeeCount', e.target.value)} placeholder={tx('Select')} options={EMPLOYEE_RANGES} />
           </Field>
