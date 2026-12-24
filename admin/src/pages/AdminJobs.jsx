@@ -1,47 +1,154 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { getAllJobs, createJob, updateJob, deleteJob } from '../services/jobApi'
 import { useAuth } from '../context/AuthProvider'
 import { can } from '../utils/permissions'
+import {
+  BRAND, CONTROL, LABEL, Icon, Modal, ConfirmDialog, Button, IconButton, StatusPill,
+  PageHeader, EmptyState, ErrorBanner, useNotice, formatDate
+} from '../components/ops/OpsUI'
 
-const STATUS_COLORS = {
-  Active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  Closed: 'bg-slate-50 text-slate-700 border-slate-200',
-  Draft: 'bg-amber-50 text-amber-700 border-amber-200'
+const STATUSES = [
+  { value: 'Active', label: 'Active', tone: 'done', strip: 'from-emerald-400 to-emerald-500', hint: 'Visible on the careers page' },
+  { value: 'Draft', label: 'Draft', tone: 'warn', strip: 'from-amber-300 to-amber-400', hint: 'Only visible to admins' },
+  { value: 'Closed', label: 'Closed', tone: 'neutral', strip: 'from-gray-300 to-gray-400', hint: 'No longer accepting applications' }
+]
+const STATUS_MAP = Object.fromEntries(STATUSES.map(s => [s.value, s]))
+const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Contract', 'Internship', 'Remote']
+const EXPERIENCE_LEVELS = ['Entry-level', 'Mid-level', 'Senior', 'Lead', 'Executive']
+
+const LIST_FIELDS = [
+  { key: 'responsibilities', label: 'Responsibilities', single: 'responsibility', placeholder: 'e.g. Coordinate with suppliers in China', icon: 'checkCircle' },
+  { key: 'requirements', label: 'Requirements', single: 'requirement', placeholder: 'e.g. 3+ years in procurement', icon: 'shield' },
+  { key: 'skills', label: 'Skills', single: 'skill', placeholder: 'e.g. Negotiation', icon: 'star' },
+  { key: 'benefits', label: 'Benefits', single: 'benefit', placeholder: 'e.g. Health insurance', icon: 'flag' }
+]
+
+const EMPTY_FORM = {
+  title: '',
+  department: '',
+  location: '',
+  employmentType: 'Full-time',
+  experienceLevel: 'Entry-level',
+  salary: '',
+  description: '',
+  requirements: [''],
+  responsibilities: [''],
+  benefits: [''],
+  skills: [''],
+  applicationDeadline: '',
+  status: 'Active',
+  applicationEmail: '',
+  applicationUrl: ''
 }
 
-const STATUS_BADGE = {
-  Active: 'bg-emerald-500',
-  Closed: 'bg-slate-400',
-  Draft: 'bg-amber-500'
+const daysUntil = (date) => {
+  if (!date) return null
+  const d = new Date(date)
+  if (Number.isNaN(d.getTime())) return null
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  d.setHours(0, 0, 0, 0)
+  return Math.round((d - today) / 86400000)
 }
+
+const DeadlineHint = ({ date, status }) => {
+  const days = daysUntil(date)
+  if (days === null) return <span className="text-gray-400">No deadline</span>
+  if (status === 'Closed') return <span className="text-gray-500">Closed · deadline {formatDate(date)}</span>
+  if (days < 0) return <span className="font-semibold text-red-600">Deadline passed {Math.abs(days)}d ago</span>
+  if (days === 0) return <span className="font-semibold text-amber-600">Closes today</span>
+  if (days <= 7) return <span className="font-semibold text-amber-600">Closes in {days} day{days === 1 ? '' : 's'}</span>
+  return <span className="text-gray-600">Closes {formatDate(date)}</span>
+}
+
+const Meta = ({ icon, children }) => (
+  <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600 ring-1 ring-gray-100">
+    <Icon name={icon} className="h-3.5 w-3.5 text-gray-400" />{children}
+  </span>
+)
+
+const FormSection = ({ step, title, text, children }) => (
+  <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+    <div className="mb-4 flex items-start gap-3">
+      <span className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${BRAND}`}>{step}</span>
+      <div>
+        <h3 className="text-sm font-bold text-gray-900">{title}</h3>
+        {text && <p className="text-xs text-gray-500">{text}</p>}
+      </div>
+    </div>
+    {children}
+  </section>
+)
+
+const ListEditor = ({ field, items, onChange, onAdd, onRemove }) => {
+  const filled = items.filter(i => i.trim()).length
+  return (
+    <div className="rounded-xl border border-gray-100 bg-gray-50/60 p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+          <span className="text-[#F41703]"><Icon name={field.icon} /></span>{field.label}
+        </span>
+        <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-gray-500 ring-1 ring-gray-200">{filled}</span>
+      </div>
+      <div className="space-y-2">
+        {items.map((item, index) => (
+          <div key={index} className="flex items-center gap-2">
+            <span className="w-5 flex-shrink-0 text-right text-xs font-semibold text-gray-400">{index + 1}.</span>
+            <input
+              type="text"
+              value={item}
+              onChange={(e) => onChange(field.key, index, e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onAdd(field.key) } }}
+              className={CONTROL}
+              placeholder={field.placeholder}
+            />
+            {items.length > 1 && (
+              <button type="button" onClick={() => onRemove(field.key, index)} aria-label={`Remove ${field.label} ${index + 1}`}
+                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-gray-400 transition hover:bg-red-50 hover:text-red-600">
+                <Icon name="close" />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={() => onAdd(field.key)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#F41703] hover:underline">
+        <Icon name="plus" className="h-3.5 w-3.5" />Add {field.single}
+      </button>
+    </div>
+  )
+}
+
+const CardSkeleton = () => (
+  <div className="grid gap-4 xl:grid-cols-2">
+    {Array.from({ length: 4 }).map((_, i) => (
+      <div key={i} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+        <div className="h-4 w-1/2 animate-pulse rounded bg-gray-100" />
+        <div className="mt-2 h-3 w-1/4 animate-pulse rounded bg-gray-100" />
+        <div className="mt-4 flex gap-2">{[1, 2, 3].map(k => <div key={k} className="h-6 w-20 animate-pulse rounded-lg bg-gray-100" />)}</div>
+        <div className="mt-4 h-3 w-full animate-pulse rounded bg-gray-100" />
+        <div className="mt-2 h-3 w-4/5 animate-pulse rounded bg-gray-100" />
+      </div>
+    ))}
+  </div>
+)
 
 const AdminJobs = () => {
   const { user } = useAuth()
   const perm = (m, a = 'view') => can(user, m, a)
+  const [notify, noticeNode] = useNotice()
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showModal, setShowModal] = useState(false)
   const [editingJob, setEditingJob] = useState(null)
   const [submitting, setSubmitting] = useState(false)
-
-  const [formData, setFormData] = useState({
-    title: '',
-    department: '',
-    location: '',
-    employmentType: 'Full-time',
-    experienceLevel: 'Entry-level',
-    salary: '',
-    description: '',
-    requirements: [''],
-    responsibilities: [''],
-    benefits: [''],
-    skills: [''],
-    applicationDeadline: '',
-    status: 'Active',
-    applicationEmail: '',
-    applicationUrl: ''
-  })
+  const [formError, setFormError] = useState('')
+  const [formData, setFormData] = useState(EMPTY_FORM)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const [statusBusy, setStatusBusy] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [department, setDepartment] = useState('')
 
   useEffect(() => {
     fetchJobs()
@@ -64,25 +171,39 @@ const AdminJobs = () => {
     }
   }
 
+  const counts = useMemo(() => {
+    const c = { all: jobs.length, Active: 0, Draft: 0, Closed: 0, closingSoon: 0 }
+    jobs.forEach(j => {
+      if (c[j.status] !== undefined) c[j.status] += 1
+      const d = daysUntil(j.applicationDeadline)
+      if (j.status === 'Active' && d !== null && d >= 0 && d <= 7) c.closingSoon += 1
+    })
+    return c
+  }, [jobs])
+
+  const departments = useMemo(
+    () => [...new Set(jobs.map(j => (j.department || '').trim()).filter(Boolean))].sort(),
+    [jobs]
+  )
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return jobs.filter(j => {
+      if (statusFilter && j.status !== statusFilter) return false
+      if (department && (j.department || '').trim() !== department) return false
+      if (!q) return true
+      return [j.title, j.department, j.location, j.employmentType, j.experienceLevel, ...(j.skills || [])]
+        .some(v => (v || '').toLowerCase().includes(q))
+    })
+  }, [jobs, statusFilter, department, search])
+
+  const hasFilters = statusFilter || department || search.trim()
+  const clearFilters = () => { setStatusFilter(''); setDepartment(''); setSearch('') }
+
   const handleAddJob = () => {
     setEditingJob(null)
-    setFormData({
-      title: '',
-      department: '',
-      location: '',
-      employmentType: 'Full-time',
-      experienceLevel: 'Entry-level',
-      salary: '',
-      description: '',
-      requirements: [''],
-      responsibilities: [''],
-      benefits: [''],
-      skills: [''],
-      applicationDeadline: '',
-      status: 'Active',
-      applicationEmail: '',
-      applicationUrl: ''
-    })
+    setFormData({ ...EMPTY_FORM, requirements: [''], responsibilities: [''], benefits: [''], skills: [''] })
+    setFormError('')
     setShowModal(true)
   }
 
@@ -105,26 +226,54 @@ const AdminJobs = () => {
       applicationEmail: job.applicationEmail || '',
       applicationUrl: job.applicationUrl || ''
     })
+    setFormError('')
     setShowModal(true)
   }
 
-  const handleDeleteJob = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this job?')) return
-
+  const handleDeleteJob = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
     try {
-      const result = await deleteJob(id)
+      const result = await deleteJob(deleteTarget._id)
       if (result.success) {
-        setJobs(jobs.filter(j => j._id !== id))
+        setJobs(prev => prev.filter(j => j._id !== deleteTarget._id))
+        notify(`“${deleteTarget.title}” was deleted`)
+        setDeleteTarget(null)
       } else {
-        alert(result.message || 'Failed to delete job')
+        notify(result.message || 'Failed to delete job', 'error')
       }
     } catch (err) {
-      alert(err.message || 'Failed to delete job')
+      notify(err.message || 'Failed to delete job', 'error')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleQuickStatus = async (job, status) => {
+    if (status === job.status) return
+    setStatusBusy(job._id)
+    try {
+      const result = await updateJob(job._id, { status })
+      if (result.success) {
+        setJobs(prev => prev.map(j => j._id === job._id ? (result.job || { ...j, status }) : j))
+        notify(`“${job.title}” is now ${status.toLowerCase()}`)
+      } else {
+        notify(result.message || 'Failed to update status', 'error')
+      }
+    } catch (err) {
+      notify(err.message || 'Failed to update status', 'error')
+    } finally {
+      setStatusBusy('')
     }
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (!formData.title.trim() || !formData.department.trim() || !formData.location.trim() || !formData.description.trim()) {
+      setFormError('Please fill in the job title, department, location and description.')
+      return
+    }
+    setFormError('')
     setSubmitting(true)
 
     try {
@@ -141,500 +290,290 @@ const AdminJobs = () => {
       if (editingJob) {
         result = await updateJob(editingJob._id, data)
         if (result.success) {
-          setJobs(jobs.map(j => j._id === editingJob._id ? result.job : j))
+          setJobs(prev => prev.map(j => j._id === editingJob._id ? result.job : j))
         }
       } else {
         result = await createJob(data)
         if (result.success) {
-          setJobs([result.job, ...jobs])
+          setJobs(prev => [result.job, ...prev])
         }
       }
 
       if (result.success) {
         setShowModal(false)
+        notify(editingJob ? 'Job updated' : 'Job created')
       } else {
-        alert(result.message || 'Failed to save job')
+        setFormError(result.message || 'Failed to save job')
       }
     } catch (err) {
-      alert(err.message || 'Failed to save job')
+      setFormError(err.message || 'Failed to save job')
     } finally {
       setSubmitting(false)
     }
   }
 
   const handleArrayChange = (field, index, value) => {
-    const newArray = [...formData[field]]
-    newArray[index] = value
-    setFormData({ ...formData, [field]: newArray })
-  }
-
-  const addArrayItem = (field) => {
-    setFormData({ ...formData, [field]: [...formData[field], ''] })
-  }
-
-  const removeArrayItem = (field, index) => {
-    const newArray = formData[field].filter((_, i) => i !== index)
-    setFormData({ ...formData, [field]: newArray })
-  }
-
-  const formatDate = (date) => {
-    return new Date(date).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
+    setFormData(prev => {
+      const arr = [...prev[field]]
+      arr[index] = value
+      return { ...prev, [field]: arr }
     })
   }
 
-  const getStats = () => {
-    return {
-      total: jobs.length,
-      active: jobs.filter(j => j.status === 'Active').length,
-      closed: jobs.filter(j => j.status === 'Closed').length,
-      draft: jobs.filter(j => j.status === 'Draft').length
-    }
+  const addArrayItem = (field) => {
+    setFormData(prev => ({ ...prev, [field]: [...prev[field], ''] }))
   }
 
-  const stats = getStats()
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#F41703]"></div>
-      </div>
-    )
+  const removeArrayItem = (field, index) => {
+    setFormData(prev => ({ ...prev, [field]: prev[field].filter((_, i) => i !== index) }))
   }
+
+  const set = (key) => (e) => { setFormError(''); setFormData(prev => ({ ...prev, [key]: e.target.value })) }
+
+  const subtitle = loading ? 'Loading positions…' : (
+    <span>
+      <b className="text-gray-800">{counts.Active}</b> open position{counts.Active === 1 ? '' : 's'}
+      <span className="mx-1.5 text-gray-300">·</span>{counts.Draft} draft{counts.Draft === 1 ? '' : 's'}
+      <span className="mx-1.5 text-gray-300">·</span>{counts.Closed} closed
+      {counts.closingSoon > 0 && <><span className="mx-1.5 text-gray-300">·</span><span className="font-semibold text-amber-600">{counts.closingSoon} closing within 7 days</span></>}
+    </span>
+  )
+
+  const tabs = [
+    { value: '', label: 'All jobs', count: counts.all },
+    ...STATUSES.map(s => ({ value: s.value, label: s.label, count: counts[s.value], tone: s.tone }))
+  ]
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <h1 className="text-2xl font-bold text-gray-900">Careers</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage job postings</p>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Careers"
+        subtitle={subtitle}
+        actions={perm('careers', 'create') && <Button icon="plus" onClick={handleAddJob}>Add job opening</Button>}
+      />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-            <p className="text-sm font-medium text-gray-500">Total Jobs</p>
-            <p className="text-3xl font-bold text-gray-900 mt-2">{stats.total}</p>
+      {/* Toolbar */}
+      <div className="rounded-2xl border border-gray-100 bg-white p-3 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-1 rounded-xl bg-gray-100/80 p-1">
+            {tabs.map(t => {
+              const active = statusFilter === t.value
+              return (
+                <button key={t.label} type="button" onClick={() => setStatusFilter(t.value)}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${active ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}>
+                  {t.label}
+                  <span className={`rounded-full px-1.5 text-[11px] ${active ? `${BRAND} text-white` : 'bg-white text-gray-500'}`}>{t.count}</span>
+                </button>
+              )
+            })}
           </div>
-          <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-            <p className="text-sm font-medium text-gray-500">Active</p>
-            <p className="text-3xl font-bold text-emerald-600 mt-2">{stats.active}</p>
+          <div className="relative min-w-[220px] flex-1">
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-gray-400"><Icon name="search" /></span>
+            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search title, location, skill…" className={`${CONTROL} h-10 pl-9`} />
           </div>
-          <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-            <p className="text-sm font-medium text-gray-500">Closed</p>
-            <p className="text-3xl font-bold text-slate-600 mt-2">{stats.closed}</p>
-          </div>
-          <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-            <p className="text-sm font-medium text-gray-500">Draft</p>
-            <p className="text-3xl font-bold text-amber-600 mt-2">{stats.draft}</p>
+          <div className="w-52">
+            <select value={department} onChange={(e) => setDepartment(e.target.value)} className={`${CONTROL} h-10`} aria-label="Department">
+              <option value="">All departments</option>
+              {departments.map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
           </div>
         </div>
-
-        {/* Error Message */}
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-            <p className="text-sm text-red-700">{error}</p>
+        {hasFilters && !loading && (
+          <div className="mt-2 flex items-center justify-between px-1 text-xs text-gray-500">
+            <span>Showing {filtered.length} of {jobs.length} jobs</span>
+            <button type="button" onClick={clearFilters} className="font-semibold text-[#F41703] hover:underline">Clear filters</button>
           </div>
         )}
-
-        {/* Jobs Table */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">All Jobs</h2>
-            <div className="flex gap-3">
-              <button
-                onClick={fetchJobs}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-              >
-                Refresh
-              </button>
-              {perm('careers','create') && (
-              <button
-                onClick={handleAddJob}
-                className="px-4 py-2 text-sm font-medium text-white bg-[#F41703] rounded-lg hover:bg-[#d01503] transition-colors"
-              >
-                Add Job
-              </button>
-              )}
-            </div>
-          </div>
-
-          {jobs.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
-                <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                </svg>
-              </div>
-              <p className="text-gray-800 font-medium">No jobs posted</p>
-              <p className="text-gray-500 text-sm mt-1">Click "Add Job" to create your first job posting</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="text-left text-sm text-gray-500 border-b border-gray-200 bg-gray-50">
-                    <th className="px-6 py-3 font-medium">Title</th>
-                    <th className="px-6 py-3 font-medium">Department</th>
-                    <th className="px-6 py-3 font-medium">Location</th>
-                    <th className="px-6 py-3 font-medium">Type</th>
-                    <th className="px-6 py-3 font-medium">Status</th>
-                    <th className="px-6 py-3 font-medium">Deadline</th>
-                    <th className="px-6 py-3 font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {jobs.map((job) => (
-                    <tr key={job._id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-6 py-4">
-                        <span className="text-sm font-semibold text-gray-900">{job.title}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-sm text-gray-700">{job.department}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-sm text-gray-700">{job.location}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-sm text-gray-700">{job.employmentType}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${STATUS_COLORS[job.status]}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${STATUS_BADGE[job.status]}`} />
-                          {job.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-sm text-gray-600">{job.applicationDeadline ? formatDate(job.applicationDeadline) : 'No deadline'}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex gap-2">
-                          {perm('careers','edit') && (
-<button
-                            onClick={() => handleEditJob(job)}
-                            className="text-sm font-medium text-[#F41703] hover:text-[#d01503] transition-colors"
-                          >
-                            Edit
-                          </button>
-)}
-                          {perm('careers','delete') && (
-<button
-                            onClick={() => handleDeleteJob(job._id)}
-                            className="text-sm font-medium text-red-600 hover:text-red-700 transition-colors"
-                          >
-                            Delete
-                          </button>
-)}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
       </div>
 
-      {/* Job Form Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-gray-900">
-                {editingJob ? 'Edit Job' : 'Add New Job'}
-              </h3>
-              <button
-                onClick={() => setShowModal(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
+      {error && <ErrorBanner message={error} onRetry={fetchJobs} />}
 
-            {/* Modal Content */}
-            <form onSubmit={handleSubmit} className="px-6 py-6 space-y-6">
-              {/* Basic Info */}
-              <div className="grid grid-cols--1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Job Title *</label>
-                  <input
-                    type="text"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Department *</label>
-                  <input
-                    type="text"
-                    value={formData.department}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Location *</label>
-                  <input
-                    type="text"
-                    value={formData.location}
-                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Employment Type *</label>
-                  <select
-                    value={formData.employmentType}
-                    onChange={(e) => setFormData({ ...formData, employmentType: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                    required
-                  >
-                    <option value="Full-time">Full-time</option>
-                    <option value="Part-time">Part-time</option>
-                    <option value="Contract">Contract</option>
-                    <option value="Internship">Internship</option>
-                    <option value="Remote">Remote</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Experience Level *</label>
-                  <select
-                    value={formData.experienceLevel}
-                    onChange={(e) => setFormData({ ...formData, experienceLevel: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                    required
-                  >
-                    <option value="Entry-level">Entry-level</option>
-                    <option value="Mid-level">Mid-level</option>
-                    <option value="Senior">Senior</option>
-                    <option value="Lead">Lead</option>
-                    <option value="Executive">Executive</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Salary</label>
-                  <input
-                    type="text"
-                    value={formData.salary}
-                    onChange={(e) => setFormData({ ...formData, salary: e.target.value })}
-                    placeholder="e.g., $50,000 - $70,000"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                  />
-                </div>
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Job Description *</label>
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  rows={4}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent resize-none"
-                  required
-                />
-              </div>
-
-              {/* Requirements */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Requirements</label>
-                {formData.requirements.map((req, index) => (
-                  <div key={index} className="flex gap-2 mb-2">
-                    <input
-                      type="text"
-                      value={req}
-                      onChange={(e) => handleArrayChange('requirements', index, e.target.value)}
-                      placeholder="e.g., 3+ years of experience"
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeArrayItem('requirements', index)}
-                      className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200"
-                    >
-                      Remove
-                    </button>
+      {loading ? <CardSkeleton /> : filtered.length === 0 ? (
+        <div className="rounded-2xl border border-gray-100 bg-white shadow-sm">
+          {jobs.length === 0 ? (
+            <EmptyState icon="briefcase" title="No job openings yet" text="Create your first opening and it will appear on the careers page once it is active.">
+              {perm('careers', 'create') && <Button icon="plus" onClick={handleAddJob}>Add job opening</Button>}
+            </EmptyState>
+          ) : (
+            <EmptyState icon="search" title="No jobs match your filters" text="Try a different search or clear the filters.">
+              <Button variant="secondary" onClick={clearFilters}>Clear filters</Button>
+            </EmptyState>
+          )}
+        </div>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-2">
+          {filtered.map(job => {
+            const st = STATUS_MAP[job.status] || STATUS_MAP.Draft
+            const skills = (job.skills || []).filter(Boolean)
+            return (
+              <article key={job._id}
+                className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-orange-500/10 ${job.status === 'Closed' ? 'border-dashed border-gray-200' : 'border-gray-200/80'}`}>
+                <div className={`h-1 bg-gradient-to-r ${st.strip}`} />
+                <div className="flex flex-1 flex-col p-5">
+                  <div className="flex items-start gap-3">
+                    <span className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${job.status === 'Active' ? 'bg-red-50 text-[#F41703]' : 'bg-gray-100 text-gray-400'}`}>
+                      <Icon name="briefcase" className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className={`truncate text-base font-bold ${job.status === 'Closed' ? 'text-gray-500' : 'text-gray-900'}`} title={job.title}>{job.title}</h3>
+                      <p className="truncate text-sm text-gray-500">{job.department || 'No department'}</p>
+                    </div>
+                    <StatusPill label={st.label} tone={st.tone} />
                   </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => addArrayItem('requirements')}
-                  className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-                >
-                  Add Requirement
-                </button>
-              </div>
 
-              {/* Responsibilities */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Responsibilities</label>
-                {formData.responsibilities.map((resp, index) => (
-                  <div key={index} className="flex gap-2 mb-2">
-                    <input
-                      type="text"
-                      value={resp}
-                      onChange={(e) => handleArrayChange('responsibilities', index, e.target.value)}
-                      placeholder="e.g., Lead development team"
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeArrayItem('responsibilities', index)}
-                      className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200"
-                    >
-                      Remove
-                    </button>
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {job.location && <Meta icon="pin">{job.location}</Meta>}
+                    {job.employmentType && <Meta icon="clock">{job.employmentType}</Meta>}
+                    {job.experienceLevel && <Meta icon="user">{job.experienceLevel}</Meta>}
+                    {job.salary && <Meta icon="money">{job.salary}</Meta>}
                   </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => addArrayItem('responsibilities')}
-                  className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-                >
-                  Add Responsibility
-                </button>
-              </div>
 
-              {/* Benefits */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Benefits</label>
-                {formData.benefits.map((benefit, index) => (
-                  <div key={index} className="flex gap-2 mb-2">
-                    <input
-                      type="text"
-                      value={benefit}
-                      onChange={(e) => handleArrayChange('benefits', index, e.target.value)}
-                      placeholder="e.g., Health insurance"
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeArrayItem('benefits', index)}
-                      className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200"
-                    >
-                      Remove
-                    </button>
+                  {job.description && <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-gray-600">{job.description}</p>}
+
+                  {skills.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {skills.slice(0, 5).map((s, i) => (
+                        <span key={i} className="rounded-full bg-orange-50 px-2.5 py-0.5 text-[11px] font-semibold text-orange-700 ring-1 ring-orange-100">{s}</span>
+                      ))}
+                      {skills.length > 5 && <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-500">+{skills.length - 5}</span>}
+                    </div>
+                  )}
+
+                  <div className="mt-auto pt-4">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-gray-100 pt-3 text-xs">
+                      <span className="inline-flex items-center gap-1.5"><Icon name="calendar" className="h-3.5 w-3.5 text-gray-400" /><DeadlineHint date={job.applicationDeadline} status={job.status} /></span>
+                      <span className="text-gray-400">Posted {formatDate(job.createdAt)}</span>
+                      <div className="ml-auto flex items-center gap-1.5">
+                        {perm('careers', 'edit') && (
+                          <select value={job.status} disabled={statusBusy === job._id} onChange={(e) => handleQuickStatus(job, e.target.value)}
+                            aria-label={`Status of ${job.title}`}
+                            className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-xs font-semibold text-gray-700 outline-none transition focus:border-[#F41703] disabled:opacity-60">
+                            {STATUSES.map(s => <option key={s.value} value={s.value}>{statusBusy === job._id && s.value === job.status ? 'Saving…' : s.label}</option>)}
+                          </select>
+                        )}
+                        {perm('careers', 'edit') && <IconButton icon="edit" label={`Edit ${job.title}`} onClick={() => handleEditJob(job)} />}
+                        {perm('careers', 'delete') && <IconButton icon="trash" tone="danger" label={`Delete ${job.title}`} onClick={() => setDeleteTarget(job)} />}
+                      </div>
+                    </div>
                   </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => addArrayItem('benefits')}
-                  className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-                >
-                  Add Benefit
-                </button>
-              </div>
-
-              {/* Skills */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Skills</label>
-                {formData.skills.map((skill, index) => (
-                  <div key={index} className="flex gap-2 mb-2">
-                    <input
-                      type="text"
-                      value={skill}
-                      onChange={(e) => handleArrayChange('skills', index, e.target.value)}
-                      placeholder="e.g., React, Node.js"
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeArrayItem('skills', index)}
-                      className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => addArrayItem('skills')}
-                  className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-                >
-                  Add Skill
-                </button>
-              </div>
-
-              {/* Application Info */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Application Deadline</label>
-                  <input
-                    type="date"
-                    value={formData.applicationDeadline}
-                    onChange={(e) => setFormData({ ...formData, applicationDeadline: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                  />
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
-                  <select
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Draft">Draft</option>
-                    <option value="Closed">Closed</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Application Email</label>
-                  <input
-                    type="email"
-                    value={formData.applicationEmail}
-                    onChange={(e) => setFormData({ ...formData, applicationEmail: e.target.value })}
-                    placeholder="careers@company.com"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Application URL</label>
-                  <input
-                    type="url"
-                    value={formData.applicationUrl}
-                    onChange={(e) => setFormData({ ...formData, applicationUrl: e.target.value })}
-                    placeholder="https://company.com/apply"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                  />
-                </div>
-              </div>
-
-              {/* Form Actions */}
-              <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-6 py-2 text-sm font-medium text-white bg-[#F41703] rounded-lg hover:bg-[#d01503] disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
-                >
-                  {submitting ? 'Saving...' : editingJob ? 'Update Job' : 'Create Job'}
-                </button>
-              </div>
-            </form>
-          </div>
+              </article>
+            )
+          })}
         </div>
       )}
+
+      {showModal && (
+        <Modal
+          title={editingJob ? 'Edit job opening' : 'New job opening'}
+          subtitle={editingJob ? editingJob.title : 'Fill in the details candidates will see on the careers page'}
+          icon="briefcase"
+          size="max-w-4xl"
+          closeOnBackdrop={false}
+          onClose={() => !submitting && setShowModal(false)}
+          footer={
+            <>
+              {formError && <span className="mr-auto flex items-center gap-1.5 self-center text-sm font-medium text-red-600"><Icon name="alert" />{formError}</span>}
+              <Button variant="secondary" onClick={() => setShowModal(false)} disabled={submitting}>Cancel</Button>
+              <Button type="submit" form="job-form" icon={submitting ? undefined : 'check'} disabled={submitting}>
+                {submitting ? 'Saving…' : editingJob ? 'Save changes' : 'Create job'}
+              </Button>
+            </>
+          }
+        >
+          <form id="job-form" onSubmit={handleSubmit} noValidate className="space-y-4 bg-gray-50/70 p-5">
+            <FormSection step="1" title="Role basics" text="The headline information shown on the job card">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="md:col-span-2">
+                  <label className={LABEL}>Job title *</label>
+                  <input type="text" value={formData.title} onChange={set('title')} className={CONTROL} placeholder="e.g. Sourcing Executive" />
+                </div>
+                <div>
+                  <label className={LABEL}>Department *</label>
+                  <input type="text" value={formData.department} onChange={set('department')} className={CONTROL} placeholder="e.g. Procurement" list="job-departments" />
+                  <datalist id="job-departments">{departments.map(d => <option key={d} value={d} />)}</datalist>
+                </div>
+                <div>
+                  <label className={LABEL}>Location *</label>
+                  <input type="text" value={formData.location} onChange={set('location')} className={CONTROL} placeholder="e.g. New Delhi / Remote" />
+                </div>
+                <div>
+                  <label className={LABEL}>Employment type *</label>
+                  <select value={formData.employmentType} onChange={set('employmentType')} className={CONTROL}>
+                    {EMPLOYMENT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={LABEL}>Experience level *</label>
+                  <select value={formData.experienceLevel} onChange={set('experienceLevel')} className={CONTROL}>
+                    {EXPERIENCE_LEVELS.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div className="md:col-span-2">
+                  <label className={LABEL}>Salary range</label>
+                  <input type="text" value={formData.salary} onChange={set('salary')} className={CONTROL} placeholder="e.g. ₹6 – 9 LPA (optional)" />
+                </div>
+              </div>
+            </FormSection>
+
+            <FormSection step="2" title="Job description" text="A short overview of the role and the team">
+              <textarea value={formData.description} onChange={set('description')} rows={5} className={CONTROL} placeholder="Describe the role, the team and what success looks like…" />
+              <p className="mt-1 text-right text-[11px] text-gray-400">{formData.description.length} characters</p>
+            </FormSection>
+
+            <FormSection step="3" title="Details" text="Press Enter to add the next line quickly. Empty lines are ignored.">
+              <div className="grid gap-4 md:grid-cols-2">
+                {LIST_FIELDS.map(f => (
+                  <ListEditor key={f.key} field={f} items={formData[f.key]} onChange={handleArrayChange} onAdd={addArrayItem} onRemove={removeArrayItem} />
+                ))}
+              </div>
+            </FormSection>
+
+            <FormSection step="4" title="Applications & publishing" text="Where candidates apply and who can see this opening">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className={LABEL}>Application email</label>
+                  <input type="email" value={formData.applicationEmail} onChange={set('applicationEmail')} className={CONTROL} placeholder="careers@company.com" />
+                </div>
+                <div>
+                  <label className={LABEL}>Application URL</label>
+                  <input type="url" value={formData.applicationUrl} onChange={set('applicationUrl')} className={CONTROL} placeholder="https://…" />
+                </div>
+                <div>
+                  <label className={LABEL}>Application deadline</label>
+                  <input type="date" value={formData.applicationDeadline} onChange={set('applicationDeadline')} className={CONTROL} />
+                </div>
+              </div>
+              <label className={`${LABEL} mt-4`}>Status</label>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {STATUSES.map(s => {
+                  const active = formData.status === s.value
+                  return (
+                    <button key={s.value} type="button" onClick={() => setFormData(prev => ({ ...prev, status: s.value }))}
+                      className={`rounded-xl border p-3 text-left transition ${active ? 'border-[#F41703] bg-red-50/60 ring-2 ring-[#F41703]/15' : 'border-gray-200 bg-white hover:border-gray-300'}`}>
+                      <StatusPill label={s.label} tone={s.tone} />
+                      <p className="mt-1.5 text-xs text-gray-500">{s.hint}</p>
+                    </button>
+                  )
+                })}
+              </div>
+            </FormSection>
+          </form>
+        </Modal>
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Delete this job opening?"
+          message={`“${deleteTarget.title}” will be removed permanently.`}
+          hint="Tip: set it to Closed instead if you only want to stop applications."
+          busy={deleting}
+          onConfirm={handleDeleteJob}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
+
+      {noticeNode}
     </div>
   )
 }

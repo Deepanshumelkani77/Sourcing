@@ -71,9 +71,19 @@ const fetchJson = async (path, signal) => {
   return res.json()
 }
 
+// Optional region presets. 'in' = India: English-labelled map, starts on India, searches Indian addresses only
+const REGIONS = {
+  in: { center: [22.6, 79], zoom: 4, countrycodes: 'in', placeholder: 'Search for an address, area or landmark in India' }
+}
+const ENGLISH_TILES = {
+  url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+  attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+}
+
 const hasPin = (lat, lng) => Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && lat !== null && lng !== null && lat !== '' && lng !== ''
 
-const MapPanel = ({ latitude, longitude, country, onPick, onClose }) => {
+const MapPanel = ({ latitude, longitude, country, onPick, onClose, region }) => {
+  const preset = REGIONS[region]
   const mapEl = useRef(null)
   const mapRef = useRef(null)
   const markerRef = useRef(null)
@@ -125,12 +135,18 @@ const MapPanel = ({ latitude, longitude, country, onPick, onClose }) => {
 
   // Create the map once
   useEffect(() => {
-    const start = hasPin(latitude, longitude) ? [Number(latitude), Number(longitude)] : country === 'China' || !country ? [32.5, 112] : [20, 0]
-    const map = L.map(mapEl.current, { zoomControl: true, attributionControl: true }).setView(start, hasPin(latitude, longitude) ? 16 : country === 'China' || !country ? 4 : 2)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-    }).addTo(map)
+    const pinned = hasPin(latitude, longitude)
+    const start = pinned ? [Number(latitude), Number(longitude)] : preset ? preset.center : country === 'China' || !country ? [32.5, 112] : [20, 0]
+    const zoom = pinned ? 16 : preset ? preset.zoom : country === 'China' || !country ? 4 : 2
+    const map = L.map(mapEl.current, { zoomControl: true, attributionControl: true }).setView(start, zoom)
+    if (preset) {
+      L.tileLayer(ENGLISH_TILES.url, { maxZoom: 19, attribution: ENGLISH_TILES.attribution }).addTo(map)
+    } else {
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+      }).addTo(map)
+    }
     mapRef.current = map
     if (hasPin(latitude, longitude)) placeMarker(Number(latitude), Number(longitude), 16)
     map.on('click', (e) => {
@@ -157,7 +173,7 @@ const MapPanel = ({ latitude, longitude, country, onPick, onClose }) => {
     const t = setTimeout(async () => {
       setSearching(true)
       try {
-        const data = await fetchJson(`/search?format=jsonv2&addressdetails=1&limit=6&accept-language=en&q=${encodeURIComponent(q)}`, ctrl.signal)
+        const data = await fetchJson(`/search?format=jsonv2&addressdetails=1&limit=6&accept-language=en${preset ? `&countrycodes=${preset.countrycodes}` : ''}&q=${encodeURIComponent(q)}`, ctrl.signal)
         setResults(Array.isArray(data) ? data : [])
       } catch (err) {
         if (err.name !== 'AbortError') setResults([])
@@ -201,7 +217,7 @@ const MapPanel = ({ latitude, longitude, country, onPick, onClose }) => {
       <div className="relative z-10 flex flex-col gap-2 border-b border-gray-100 p-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><Icon d={PIN_ICONS.search} className="h-4 w-4" /></span>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx('Search for your company, street or industrial park')}
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={preset ? preset.placeholder : tx('Search for your company, street or industrial park')}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (results[0]) choose(results[0]) } }}
             className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-[#F41703] focus:outline-none focus:ring-2 focus:ring-[#F41703]/20" />
           {(results.length > 0 || searching) && (
@@ -246,7 +262,7 @@ const MapPanel = ({ latitude, longitude, country, onPick, onClose }) => {
  * Button + collapsible map. `onPick` receives any of
  * { address, city, province, country, postalCode, latitude, longitude }.
  */
-const AddressMapPicker = ({ latitude, longitude, country, onPick, onClear, disabled }) => {
+const AddressMapPicker = ({ latitude, longitude, country, onPick, onClear, disabled, region }) => {
   const [open, setOpen] = useState(false)
   const pinned = hasPin(latitude, longitude)
   return (
@@ -269,7 +285,7 @@ const AddressMapPicker = ({ latitude, longitude, country, onPick, onClear, disab
         )}
         {!pinned && !open && <span className="text-xs text-gray-400">{tx('or type the address above')}</span>}
       </div>
-      {open && <MapPanel latitude={latitude} longitude={longitude} country={country} onPick={onPick} onClose={() => setOpen(false)} />}
+      {open && <MapPanel latitude={latitude} longitude={longitude} country={country} onPick={onPick} onClose={() => setOpen(false)} region={region} />}
     </div>
   )
 }

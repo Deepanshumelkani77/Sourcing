@@ -135,6 +135,9 @@ const orderSchema = new mongoose.Schema(
         trim: true,
         default: ''
       },
+      // Pin picked on the map (optional)
+      latitude: { type: Number, default: null },
+      longitude: { type: Number, default: null },
       contactNo: {
         type: String,
         trim: true,

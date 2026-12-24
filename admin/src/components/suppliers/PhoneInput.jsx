@@ -31,9 +31,9 @@ export const formatPhone = (iso, number) => {
 // 6–15 digits after the code
 export const isValidPhone = (value) => !value || /^\d{6,15}$/.test(parsePhone(value).number)
 
-const PhoneInput = ({ value, onChange, placeholder, disabled, ariaLabel }) => {
+const PhoneInput = ({ value, onChange, placeholder, disabled, ariaLabel, defaultCountry = 'cn' }) => {
   useFlagIcons(true)
-  const parsed = parsePhone(value)
+  const parsed = parsePhone(value, defaultCountry)
   // The chosen country is kept even while the number is still empty
   const [iso, setIso] = useState(parsed.iso)
   const number = parsed.number

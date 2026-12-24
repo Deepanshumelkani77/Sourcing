@@ -65,6 +65,14 @@ const shipperSchema = new mongoose.Schema(
       trim: true,
       default: ''
     },
+    // Name split into parts; `name` keeps the full name for older screens
+    firstName: { type: String, trim: true, default: '' },
+    middleName: { type: String, trim: true, default: '' },
+    lastName: { type: String, trim: true, default: '' },
+    city: { type: String, trim: true, default: '' },
+    // Pin picked on the map (optional)
+    latitude: { type: Number, default: null },
+    longitude: { type: Number, default: null },
     address: {
       type: String,
       trim: true,
