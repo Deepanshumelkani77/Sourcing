@@ -1,400 +1,175 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { Link } from 'react-router-dom'
-import { getIssues, updateIssueStatus } from '../services/issueApi'
-import { useAuth } from '../context/AuthProvider'
-import { can } from '../utils/permissions'
+import api from '../config/axios'
+import RequestInbox, { Section, Field, personName, fmtDateTime, timeAgo } from '../components/inbox/RequestInbox'
+import { LABEL, Icon } from '../components/ops/OpsUI'
 
-const ISSUE_TYPES = {
-  wrong_item: 'Wrong item received',
-  missing_items: 'Missing items',
-  damaged: 'Damaged goods',
-  quantity: 'Quantity mismatch',
-  quality: 'Quality not as expected',
-  other: 'Something else'
+const TYPES = {
+  wrong_item: { label: 'Wrong item', cls: 'bg-violet-50 text-violet-700' },
+  missing_items: { label: 'Missing items', cls: 'bg-sky-50 text-sky-700' },
+  damaged: { label: 'Damaged', cls: 'bg-red-50 text-red-700' },
+  quantity: { label: 'Wrong quantity', cls: 'bg-amber-50 text-amber-700' },
+  quality: { label: 'Quality issue', cls: 'bg-orange-50 text-orange-700' },
+  other: { label: 'Other', cls: 'bg-gray-100 text-gray-700' }
+}
+const PRIORITY = {
+  urgent: { label: 'Urgent', cls: 'bg-red-600 text-white' },
+  high: { label: 'High', cls: 'bg-orange-100 text-orange-700' },
+  normal: { label: 'Normal', cls: 'bg-gray-100 text-gray-600' },
+  low: { label: 'Low', cls: 'bg-gray-50 text-gray-400' }
+}
+const PRIORITY_RANK = { urgent: 0, high: 1, normal: 2, low: 3 }
+const STATUS_DOT = { Pending: 'bg-blue-500', 'In Review': 'bg-amber-500', Resolved: 'bg-emerald-500', Closed: 'bg-gray-400' }
+
+const fileUrl = (p) => (/^https?:/.test(p) ? p : `${(api.defaults.baseURL || '').replace(/\/+$/, '')}${p}`)
+const customer = (r) => (r.userId && typeof r.userId === 'object' ? r.userId : {})
+const hours = (ms) => {
+  const h = ms / 3600000
+  return h < 1 ? `${Math.max(1, Math.round(h * 60))}m` : h < 48 ? `${Math.round(h)}h` : `${Math.round(h / 24)}d`
 }
 
-const STATUS_COLORS = {
-  Pending: 'bg-amber-50 text-amber-700 border-amber-200',
-  'In Review': 'bg-blue-50 text-blue-700 border-blue-200',
-  Resolved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  Closed: 'bg-slate-50 text-slate-700 border-slate-200'
+const TypeChip = ({ type }) => {
+  const t = TYPES[type] || TYPES.other
+  return <span className={`inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${t.cls}`}>{t.label}</span>
+}
+const PriorityChip = ({ p }) => {
+  const m = PRIORITY[p || 'normal']
+  return <span className={`inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${m.cls}`}>{m.label}</span>
 }
 
-const STATUS_BADGE = {
-  Pending: 'bg-amber-500',
-  'In Review': 'bg-blue-500',
-  Resolved: 'bg-emerald-500',
-  Closed: 'bg-slate-400'
-}
-
-const AdminIssues = () => {
-  const { user } = useAuth()
-  const perm = (m, a = 'view') => can(user, m, a)
-  const [issues, setIssues] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [selectedIssue, setSelectedIssue] = useState(null)
-  const [showModal, setShowModal] = useState(false)
-  const [updating, setUpdating] = useState(false)
-
-  useEffect(() => {
-    fetchIssues()
-  }, [])
-
-  const fetchIssues = async () => {
-    try {
-      setLoading(true)
-      const result = await getIssues()
-      if (result.success) {
-        setIssues(result.issues || [])
-        setError('')
-      } else {
-        setError(result.message || 'Failed to fetch issues')
-      }
-    } catch (err) {
-      setError(err.message || 'Failed to fetch issues')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleViewIssue = (issue) => {
-    setSelectedIssue(issue)
-    setShowModal(true)
-  }
-
-  const handleUpdateStatus = async (status, adminNotes) => {
-    if (!selectedIssue) return
-
-    try {
-      setUpdating(true)
-      const result = await updateIssueStatus(selectedIssue._id, status, adminNotes)
-      if (result.success) {
-        setIssues(issues.map(i => i._id === selectedIssue._id ? { ...i, status, adminNotes } : i))
-        setSelectedIssue({ ...selectedIssue, status, adminNotes })
-        setShowModal(false)
-      } else {
-        alert(result.message || 'Failed to update status')
-      }
-    } catch (err) {
-      alert(err.message || 'Failed to update status')
-    } finally {
-      setUpdating(false)
-    }
-  }
-
-  const formatDate = (date) => {
-    return new Date(date).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  }
-
-  const getStats = () => {
-    return {
-      total: issues.length,
-      pending: issues.filter(i => i.status === 'Pending').length,
-      inReview: issues.filter(i => i.status === 'In Review').length,
-      resolved: issues.filter(i => i.status === 'Resolved').length
-    }
-  }
-
-  const stats = getStats()
-
-  if (loading) {
+const config = {
+  module: 'complaints',
+  title: 'Complaints',
+  subtitle: 'Problems customers report on their orders — damaged, missing or wrong items.',
+  crumb: 'CRM / Complaints',
+  icon: 'alert',
+  csvName: 'complaints',
+  endpoint: '/api/issues',
+  listKey: 'issues',
+  leadKey: null,
+  notesKey: 'adminNotes',
+  newStatus: 'Pending',
+  openStatuses: ['Pending', 'In Review'],
+  statuses: {
+    Pending: { label: 'New', tone: 'blue', hint: 'Not looked at yet' },
+    'In Review': { label: 'In review', tone: 'amber', hint: 'Investigating with supplier / logistics' },
+    Resolved: { label: 'Resolved', tone: 'green', hint: 'Replacement, refund or fix agreed' },
+    Closed: { label: 'Closed', tone: 'gray', hint: 'Finished — nothing more to do' }
+  },
+  next: {
+    Pending: { to: 'In Review', label: 'Start review' },
+    'In Review': { to: 'Resolved', label: 'Mark as resolved' },
+    Resolved: { to: 'Closed', label: 'Close ticket' }
+  },
+  topicLabel: 'Problem',
+  searchPlaceholder: 'Search ticket, order, customer or description…',
+  emptyTitle: 'No complaints',
+  emptyText: 'When a customer reports a problem with an order, the ticket will appear here.',
+  deleteTitle: 'Delete this complaint?',
+  deleteHint: "This can't be undone. Close the ticket instead if you want to keep a record.",
+  name: (r) => personName(customer(r)) || 'Customer',
+  sub: (r) => customer(r).companyName || customer(r).email,
+  email: (r) => customer(r).email,
+  phone: (r) => customer(r).phone,
+  subject: (r) => `Your complaint ${r.ticketNumber} — order ${r.orderNumber}`,
+  topic: (r) => `${r.ticketNumber || 'Ticket'} · Order ${r.orderNumber}`,
+  topicSub: (r) => r.description,
+  thumb: (r) => <span className="hidden xl:inline"><TypeChip type={r.type} /></span>,
+  extraColumn: { label: 'Priority', render: (r) => <PriorityChip p={r.priority} /> },
+  extraFilter: {
+    label: 'Priority',
+    options: [{ v: 'urgent', l: 'Urgent' }, { v: 'high', l: 'High' }, { v: 'normal', l: 'Normal' }, { v: 'low', l: 'Low' }, { v: 'top', l: 'Urgent + high' }],
+    test: (r, v) => (v === 'top' ? ['urgent', 'high'].includes(r.priority) : (r.priority || 'normal') === v)
+  },
+  extraSorts: [{ v: 'priority', l: 'Priority', fn: (a, b) => (PRIORITY_RANK[a.priority || 'normal'] - PRIORITY_RANK[b.priority || 'normal']) || (new Date(a.createdAt) - new Date(b.createdAt)) }],
+  searchText: (r) => [r.ticketNumber, r.orderNumber, personName(customer(r)), customer(r).email, customer(r).phone, r.description, TYPES[r.type]?.label, r.resolution, r.adminNotes].join(' '),
+  stats: (items, n) => {
+    const open = items.filter((r) => ['Pending', 'In Review'].includes(r.status))
+    const hot = open.filter((r) => ['urgent', 'high'].includes(r.priority)).length
+    const solved = items.filter((r) => r.resolvedAt)
+    const avg = solved.length ? solved.reduce((s, r) => s + (new Date(r.resolvedAt) - new Date(r.createdAt)), 0) / solved.length : 0
+    const oldest = open.reduce((m, r) => Math.min(m, new Date(r.createdAt).getTime()), Infinity)
+    return [
+      { label: 'New tickets', value: n.Pending || 0, hint: 'Waiting to be looked at', icon: 'alert', tone: 'bg-blue-50 text-blue-600', tab: 'Pending' },
+      { label: 'Open', value: open.length, hint: hot ? `${hot} urgent / high priority` : open.length ? `oldest ${timeAgo(oldest)}` : 'Nothing open', icon: 'clock', tone: hot ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600', tab: 'open' },
+      { label: 'Resolved', value: (n.Resolved || 0) + (n.Closed || 0), hint: avg ? `avg ${hours(avg)} to resolve` : 'Resolution time shows here', icon: 'checkCircle', tone: 'bg-emerald-50 text-emerald-600', tab: 'Resolved' },
+      { label: 'Total tickets', value: items.length, hint: `${items.filter((r) => Date.now() - new Date(r.createdAt) < 30 * 864e5).length} in the last 30 days`, icon: 'doc', tone: 'bg-red-50 text-[#F41703]' }
+    ]
+  },
+  toForm: (r) => ({ status: r.status || 'Pending', adminNotes: r.adminNotes || '', priority: r.priority || 'normal' }),
+  save: async (id, f) => (await api.put(`/api/issues/${id}/status`, { status: f.status, adminNotes: f.adminNotes, priority: f.priority, assignedTo: f.assignedTo })).data.issue,
+  deleteEndpoint: (id) => `/api/issues/${id}`,
+  renderForm: ({ form, set, canEdit }) => (
+    <div className="sm:col-span-2">
+      <label className={LABEL}>Priority</label>
+      <div className="grid grid-cols-4 gap-2">
+        {['low', 'normal', 'high', 'urgent'].map((p) => (
+          <button key={p} type="button" disabled={!canEdit} onClick={() => set('priority')(p)}
+            className={`rounded-lg border px-2 py-2 text-xs font-semibold transition disabled:cursor-not-allowed ${form.priority === p ? (p === 'urgent' ? 'border-red-600 bg-red-600 text-white' : p === 'high' ? 'border-orange-400 bg-orange-50 text-orange-700' : 'border-[#F41703] bg-red-50 text-[#F41703]') : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}>
+            {PRIORITY[p].label}
+          </button>
+        ))}
+      </div>
+    </div>
+  ),
+  renderDetails: (r) => {
+    const history = r.history?.length ? r.history : [{ status: 'Pending', note: 'Complaint received', byName: 'Customer', at: r.createdAt }]
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#F41703]"></div>
-      </div>
-    )
-  }
+      <>
+        <Section title="Complaint" icon="alert" action={<PriorityChip p={r.priority} />}>
+          <div className="flex flex-wrap items-center gap-2">
+            <TypeChip type={r.type} />
+            <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-gray-700">{r.ticketNumber}</span>
+          </div>
+          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-gray-800">{r.description}</p>
+          <dl className="mt-3 grid grid-cols-1 gap-x-4 border-t border-gray-100 pt-2 sm:grid-cols-2">
+            <Field label="Order">
+              <Link to={`/orders?search=${encodeURIComponent(r.orderNumber)}`} className="font-mono font-semibold text-[#F41703] hover:underline">{r.orderNumber}</Link>
+              {r.orderId?.status && <span className="ml-1.5 text-xs text-gray-500">· {r.orderId.status}</span>}
+            </Field>
+            <Field label="Customer wants">{r.resolution && <span className="font-semibold">{r.resolution}</span>}</Field>
+            <Field label="Items affected" wide>{(r.itemIds || []).map((i) => i?.productName).filter(Boolean).join(', ')}</Field>
+            <Field label="Reported">{fmtDateTime(r.createdAt)}</Field>
+            <Field label="Resolved">{r.resolvedAt ? `${fmtDateTime(r.resolvedAt)} (${hours(new Date(r.resolvedAt) - new Date(r.createdAt))})` : ''}</Field>
+          </dl>
+        </Section>
 
-  return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <h1 className="text-2xl font-bold text-gray-900">Customer Complaints</h1>
-          <p className="text-sm text-gray-500 mt-1">View and manage reported order complaints</p>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-            <p className="text-sm font-medium text-gray-500">Total Issues</p>
-            <p className="text-3xl font-bold text-gray-900 mt-2">{stats.total}</p>
-          </div>
-          <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-            <p className="text-sm font-medium text-gray-500">Pending</p>
-            <p className="text-3xl font-bold text-amber-600 mt-2">{stats.pending}</p>
-          </div>
-          <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-            <p className="text-sm font-medium text-gray-500">In Review</p>
-            <p className="text-3xl font-bold text-blue-600 mt-2">{stats.inReview}</p>
-          </div>
-          <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-            <p className="text-sm font-medium text-gray-500">Resolved</p>
-            <p className="text-3xl font-bold text-emerald-600 mt-2">{stats.resolved}</p>
-          </div>
-        </div>
-
-        {/* Error Message */}
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-            <p className="text-sm text-red-700">{error}</p>
-          </div>
+        {r.files?.length > 0 && (
+          <Section title={`Photos (${r.files.length})`} icon="image">
+            <div className="grid grid-cols-3 gap-2">
+              {r.files.map((f, i) => (
+                <a key={i} href={fileUrl(f.path)} target="_blank" rel="noreferrer" className="group relative aspect-square overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+                  <span className="absolute inset-0 flex items-center justify-center text-gray-300"><Icon name="image" className="h-6 w-6" /></span>
+                  <img src={fileUrl(f.path)} alt={f.filename || `Photo ${i + 1}`} className="relative h-full w-full object-cover transition group-hover:scale-105"
+                    onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                </a>
+              ))}
+            </div>
+            <p className="mt-2 text-[11px] text-gray-400">Click a photo to open it full size.</p>
+          </Section>
         )}
 
-        {/* Issues Table */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">All Issues</h2>
-            <button
-              onClick={fetchIssues}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-            >
-              Refresh
-            </button>
-          </div>
-
-          {issues.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 flex items-center justify-center">
-                <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-              <p className="text-gray-800 font-medium">No issues reported</p>
-              <p className="text-gray-500 text-sm mt-1">Customer issues will appear here</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="text-left text-sm text-gray-500 border-b border-gray-200 bg-gray-50">
-                    <th className="px-6 py-3 font-medium">Ticket</th>
-                    <th className="px-6 py-3 font-medium">Order</th>
-                    <th className="px-6 py-3 font-medium">Customer</th>
-                    <th className="px-6 py-3 font-medium">Type</th>
-                    <th className="px-6 py-3 font-medium">Status</th>
-                    <th className="px-6 py-3 font-medium">Date</th>
-                    <th className="px-6 py-3 font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {issues.map((issue) => (
-                    <tr key={issue._id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-6 py-4">
-                        <span className="text-sm font-semibold text-gray-900">{issue.ticketNumber}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-sm text-gray-900">{issue.orderNumber}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div>
-                          <p className="text-sm text-gray-900">
-                            {issue.userId?.firstName || ''} {issue.userId?.lastName || ''}
-                          </p>
-                          <p className="text-xs text-gray-500">{issue.userId?.email || ''}</p>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-sm text-gray-700">{ISSUE_TYPES[issue.type] || issue.type}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${STATUS_COLORS[issue.status]}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${STATUS_BADGE[issue.status]}`} />
-                          {issue.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="text-sm text-gray-600">{formatDate(issue.createdAt)}</span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <button
-                          onClick={() => handleViewIssue(issue)}
-                          className="text-sm font-medium text-[#F41703] hover:text-[#d01503] transition-colors"
-                        >
-                          View Details
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Issue Detail Modal */}
-      {showModal && selectedIssue && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowModal(false)} />
-          <div className="relative bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">{selectedIssue.ticketNumber}</h3>
-                <p className="text-sm text-gray-500">{selectedIssue.orderNumber}</p>
-              </div>
-              <button
-                onClick={() => setShowModal(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Modal Content */}
-            <div className="px-6 py-6 space-y-6">
-              {/* Customer Info */}
-              <div className="bg-gray-50 rounded-lg p-4">
-                <h4 className="text-sm font-medium text-gray-700 mb-3">Customer Information</h4>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-gray-500">Name</p>
-                    <p className="text-gray-900 font-medium">
-                      {selectedIssue.userId?.firstName || ''} {selectedIssue.userId?.lastName || ''}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-gray-500">Email</p>
-                    <p className="text-gray-900 font-medium">{selectedIssue.userId?.email || ''}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Issue Details */}
-              <div>
-                <h4 className="text-sm font-medium text-gray-700 mb-3">Issue Details</h4>
-                <div className="space-y-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Type</span>
-                    <span className="text-gray-900 font-medium">{ISSUE_TYPES[selectedIssue.type] || selectedIssue.type}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Resolution Requested</span>
-                    <span className="text-gray-900 font-medium">{selectedIssue.resolution}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Status</span>
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${STATUS_COLORS[selectedIssue.status]}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${STATUS_BADGE[selectedIssue.status]}`} />
-                      {selectedIssue.status}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Reported On</span>
-                    <span className="text-gray-900 font-medium">{formatDate(selectedIssue.createdAt)}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Description */}
-              <div>
-                <h4 className="text-sm font-medium text-gray-700 mb-3">Description</h4>
-                <p className="text-sm text-gray-900 bg-gray-50 rounded-lg p-4">{selectedIssue.description}</p>
-              </div>
-
-              {/* Affected Items */}
-              {selectedIssue.itemIds && selectedIssue.itemIds.length > 0 && (
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-3">Affected Items</h4>
-                  <div className="space-y-2">
-                    {selectedIssue.itemIds.map((itemId, index) => (
-                      <div key={index} className="text-sm text-gray-900 bg-gray-50 rounded-lg px-4 py-2">
-                        Item ID: {itemId}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Attached Photos */}
-              {selectedIssue.files && selectedIssue.files.length > 0 && (
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-3">Attached Photos</h4>
-                  <div className="grid grid-cols-3 gap-3">
-                    {selectedIssue.files.map((file, index) => (
-                      <div key={index} className="aspect-square rounded-lg overflow-hidden border border-gray-200">
-                        <img
-                          src={`http://localhost:5000${file.path}`}
-                          alt={`Attachment ${index + 1}`}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            e.target.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100"%3E%3Crect fill="%23f3f4f6" width="100" height="100"/%3E%3Ctext x="50%25)" y="50%25" dominant-baseline="middle" text-anchor="middle" fill="%239ca3af"%3ENo Image%3C/text%3E%3C/svg%3E'
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Admin Notes */}
-              {selectedIssue.adminNotes && (
-                <div>
-                  <h4 className="text-sm font-medium text-gray-700 mb-3">Admin Notes</h4>
-                  <p className="text-sm text-gray-900 bg-blue-50 rounded-lg p-4">{selectedIssue.adminNotes}</p>
-                </div>
-              )}
-
-              {/* Status Update */}
-              <div className="border-t border-gray-200 pt-6">
-                <h4 className="text-sm font-medium text-gray-700 mb-3">Update Status</h4>
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm text-gray-600 mb-2">New Status</label>
-                    <select
-                      id="status-select"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent"
-                      defaultValue={selectedIssue.status}
-                    >
-                      <option value="Pending">Pending</option>
-                      <option value="In Review">In Review</option>
-                      <option value="Resolved">Resolved</option>
-                      <option value="Closed">Closed</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm text-gray-600 mb-2">Admin Notes</label>
-                    <textarea
-                      id="admin-notes"
-                      rows={3}
-                      placeholder="Add notes about this issue..."
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#F41703] focus:border-transparent resize-none"
-                      defaultValue={selectedIssue.adminNotes || ''}
-                    />
-                  </div>
-                  {perm('complaints','edit') && (
-                  <button
-                    onClick={() => {
-                      const status = document.getElementById('status-select').value
-                      const adminNotes = document.getElementById('admin-notes').value
-                      handleUpdateStatus(status, adminNotes)
-                    }}
-                    disabled={updating}
-                    className="w-full px-4 py-2 bg-[#F41703] text-white rounded-lg font-medium hover:bg-[#d01503] disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
-                  >
-                    {updating ? 'Updating...' : 'Update Status'}
-                  </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  )
+        <Section title="Timeline" icon="clock">
+          <ol className="relative space-y-3 border-l border-gray-200 pl-5">
+            {[...history].reverse().map((h, i) => (
+              <li key={i} className="relative">
+                <span className={`absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white ${STATUS_DOT[h.status] || 'bg-gray-400'}`} />
+                <p className="text-sm font-medium text-gray-900">{config.statuses[h.status]?.label || h.status}</p>
+                <p className="text-xs text-gray-500">{fmtDateTime(h.at)} · {h.byName || 'Admin'}</p>
+                {h.note && <p className="mt-0.5 text-sm text-gray-600">{h.note}</p>}
+              </li>
+            ))}
+          </ol>
+        </Section>
+      </>
+    )
+  },
+  csv: {
+    header: ['Ticket', 'Date', 'Order', 'Customer', 'Email', 'Phone', 'Problem', 'Description', 'Wants', 'Priority', 'Status', 'Handled by', 'Resolved on', 'Notes'],
+    row: (r) => [r.ticketNumber, fmtDateTime(r.createdAt), r.orderNumber, personName(customer(r)), customer(r).email, customer(r).phone, TYPES[r.type]?.label, r.description, r.resolution, PRIORITY[r.priority || 'normal'].label, config.statuses[r.status]?.label, personName(r.assignedTo), r.resolvedAt ? fmtDateTime(r.resolvedAt) : '', r.adminNotes]
+  }
 }
+
+const AdminIssues = () => <RequestInbox config={config} />
 
 export default AdminIssues

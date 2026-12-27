@@ -2,23 +2,47 @@ import React, { useState } from 'react'
 import { apiError, submitSupplierProfile } from '../../../services/supplierPortalApi'
 import { PORTAL_STATUS, fmtDate } from '../../../utils/supplierOptions'
 import { formatMoney } from '../../../utils/supplierPlans'
-import { PortalOfferPopup } from '../../../components/supplier/OfferPopup'
 import { Badge, Button, Card, ConfirmDialog, ICONS, Icon, PlanBadge, cx, toast } from './ui'
 import { tx, list, isZh } from '../../../utils/portalText'
 
-// Which portal section completes each completion group
-const SECTION_FOR = {
-  company: 'company',
-  contact: 'company',
-  business: 'business',
-  capabilities: 'capabilities',
-  commercial: 'capabilities',
-  products: 'products',
-  documents: 'documents'
+// Checklist groups in the order of the portal menu, with the page that completes each
+const GROUPS = [
+  { key: 'company', label: 'Company information', section: 'company' },
+  { key: 'contact', label: 'Contact person', section: 'company' },
+  { key: 'business', label: 'Registration & export details', section: 'company' },
+  { key: 'documents', label: 'Business licence', section: 'company' },
+  { key: 'capabilities', label: 'What you make', section: 'capabilities' },
+  { key: 'commercial', label: 'Commercial terms', section: 'capabilities' },
+  { key: 'products', label: 'Product catalogue', section: 'products' }
+]
+// Fields that are no longer in the portal forms are never asked for
+const RETIRED = ['Monthly capacity', 'Year established', 'Number of employees', 'Registered capital', 'Key specifications & materials']
+
+// Rebuild the checklist so it matches the current portal pages
+const tidyCompletion = (completion) => {
+  const byKey = Object.fromEntries(completion.sections.map((s) => [s.key, s]))
+  let done = 0
+  let total = 0
+  const sections = GROUPS.filter((g) => byKey[g.key]).map((g) => {
+    const s = byKey[g.key]
+    const missing = (s.missing || []).filter((m) => !RETIRED.includes(m))
+    const retired = (s.missing || []).length - missing.length
+    const sTotal = Math.max(s.total - retired, 0)
+    const sDone = Math.max(sTotal - missing.length, 0)
+    done += sDone
+    total += sTotal
+    return { ...s, label: g.label, section: g.section, missing, total: sTotal, done: sDone, complete: missing.length === 0 }
+  })
+  return {
+    sections,
+    percent: total ? Math.round((done / total) * 100) : 0,
+    readyForReview: sections.filter((s) => s.required).every((s) => s.complete)
+  }
 }
 
 const OverviewSection = ({ profile, onProfileChange, goTo }) => {
-  const { supplier, completion, counts, subscription: sub } = profile
+  const { supplier, counts, subscription: sub } = profile
+  const completion = tidyCompletion(profile.completion)
   const status = PORTAL_STATUS[supplier.status] || PORTAL_STATUS.new
   const [confirming, setConfirming] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -53,8 +77,6 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
 
   return (
     <div className="space-y-6">
-      <PortalOfferPopup offer={sub.pendingInvoice ? null : sub.offer} onViewPlans={() => goTo('subscription')} />
-
       {/* Status */}
       <Card>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -101,6 +123,41 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
         </ol>
       </Card>
 
+      {/* What to do next */}
+      {(() => {
+        const next = completion.sections.find((s) => s.required && !s.complete) || completion.sections.find((s) => !s.complete)
+        if (!next && !canSubmit) return null
+        const ready = !next || (completion.readyForReview && canSubmit && !next.required)
+        return (
+          <div className="flex flex-col gap-4 rounded-2xl border border-red-100 bg-gradient-to-r from-red-50/70 to-white p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[#F41703] text-white">
+                <Icon d={ready ? ICONS.send : ICONS.arrow} className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#F41703]">{tx('Next step')}</p>
+                {ready ? (
+                  <>
+                    <p className="mt-0.5 text-base font-semibold text-gray-900">{tx('Submit your profile for verification')}</p>
+                    <p className="text-sm text-gray-600">{tx('All required details are in. Verified suppliers get more buyer enquiries.')}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-0.5 text-base font-semibold text-gray-900">{tx('Complete {{section}}', { section: tx(next.label) })}</p>
+                    <p className="text-sm text-gray-600">{tx('Missing: {{items}}', { items: list(next.missing.map((m) => tx(m))) })}</p>
+                  </>
+                )}
+              </div>
+            </div>
+            {ready ? (
+              <Button icon="send" onClick={() => setConfirming(true)} className="sm:flex-shrink-0">{supplier.status === 'rejected' ? tx('Resubmit for review') : tx('Submit for verification')}</Button>
+            ) : (
+              <Button onClick={() => goTo(next.section)} className="sm:flex-shrink-0">{tx('Continue')} →</Button>
+            )}
+          </div>
+        )
+      })()}
+
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* Checklist */}
         <Card title={tx('Complete your profile')} subtitle={tx('Buyers and our sourcing team rely on complete, accurate information.')}>
@@ -133,16 +190,20 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
                       {tx(s.label)}
-                      {s.required && !s.complete && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">{tx('Required')}</span>}
+                      {!s.complete && (s.required
+                        ? <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">{tx('Required')}</span>
+                        : <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">{tx('Recommended')}</span>)}
                     </p>
                     <p className="truncate text-xs text-gray-500">
-                      {s.complete ? tx('{{done}} of {{total}} complete', { done: s.done, total: s.total }) : tx('Missing: {{items}}', { items: list(s.missing) })}
+                      {s.complete ? (s.total > 1 ? tx('{{done}} of {{total}} complete', { done: s.done, total: s.total }) : tx('Done')) : tx('Missing: {{items}}', { items: list(s.missing.map((m) => tx(m))) })}
                     </p>
                   </div>
                 </div>
-                {!s.complete && (
-                  <button onClick={() => goTo(SECTION_FOR[s.key])} className="flex-shrink-0 text-sm font-semibold text-[#F41703] hover:underline">
-                    {tx('Complete')}
+                {s.complete ? (
+                  <button onClick={() => goTo(s.section)} className="flex-shrink-0 text-xs font-medium text-gray-400 hover:text-gray-700">{tx('Edit')}</button>
+                ) : (
+                  <button onClick={() => goTo(s.section)} className="flex-shrink-0 text-sm font-semibold text-[#F41703] hover:underline">
+                    {tx('Complete')} →
                   </button>
                 )}
               </li>
@@ -157,12 +218,33 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
                 <dt className="text-xs font-medium text-gray-500">{tx('Products listed')}</dt>
                 <dd className="mt-1 text-2xl font-bold text-gray-900">{counts.products}</dd>
               </button>
-              <button onClick={() => goTo('documents')} className="rounded-xl bg-gray-50 p-4 text-left transition hover:bg-gray-100">
-                <dt className="text-xs font-medium text-gray-500">{tx('Documents')}</dt>
+              <button onClick={() => goTo('company')} className="rounded-xl bg-gray-50 p-4 text-left transition hover:bg-gray-100">
+                <dt className="text-xs font-medium text-gray-500">{tx('Licences & certificates')}</dt>
                 <dd className="mt-1 text-2xl font-bold text-gray-900">{counts.documents}</dd>
                 {counts.pendingDocuments > 0 && <dd className="text-xs text-amber-600">{tx('{{n}} awaiting review', { n: counts.pendingDocuments })}</dd>}
               </button>
             </dl>
+          </Card>
+
+          <Card title={tx('Quick actions')} bodyClassName="p-3">
+            <div className="space-y-1">
+              {[
+                { icon: ICONS.plus, label: 'Add a product', hint: 'List what you can supply', to: 'products' },
+                { icon: ICONS.upload, label: 'Upload licence & certificates', hint: 'Business licence, ISO, audits', to: 'company' },
+                { icon: ICONS.sparkle, label: 'Brand & storefront', hint: 'Logo, banner and brochures', to: 'brand' }
+              ].map((a) => (
+                <button key={a.to + a.label} onClick={() => goTo(a.to)} className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-gray-50">
+                  <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-red-50 text-[#F41703]">
+                    <Icon d={a.icon} className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-gray-800">{tx(a.label)}</span>
+                    <span className="block truncate text-xs text-gray-500">{tx(a.hint)}</span>
+                  </span>
+                  <Icon d={ICONS.arrow} className="h-4 w-4 text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-[#F41703]" />
+                </button>
+              ))}
+            </div>
           </Card>
 
           <Card title={tx('Your plan')} bodyClassName="p-5">
@@ -172,8 +254,8 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
             </div>
             <p className="mt-3 text-sm text-gray-600">
               {sub.plan === 'free'
-                ? tx('{{n}} product listing. Upgrade for more listings, product images, your logo and analytics.', { n: sub.limits.products })
-                : tx('Active until {{date}}. Up to {{n}} product listings.', { date: fmtDate(sub.currentPeriodEnd), n: sub.limits.products })}
+                ? tx('Add unlimited products, {{n}} published on the website. Upgrade to publish more, with product images, your logo and analytics.', { n: sub.limits.products })
+                : tx('Active until {{date}}. Up to {{n}} products published on the website.', { date: fmtDate(sub.currentPeriodEnd), n: sub.limits.products })}
             </p>
             {sub.verifiedBadge === false && supplier.status === 'verified' && (
               <p className="mt-2 text-xs text-gray-500">{tx('Your company is verified. Upgrade to Basic or above to show the verification badge to buyers.')}</p>
@@ -207,8 +289,8 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
         onClose={() => setConfirming(false)}
         message={
           <div className="space-y-2">
-            <p>{tx('Our sourcing team will review your company details, products and documents. We may contact you for more information or to arrange a factory visit.')}</p>
-            <p>{tx('You can keep updating your products and documents while the review is in progress.')}</p>
+            <p>{tx('Our sourcing team will review your company details, business licence, products and certificates. We may contact you for more information or to arrange a factory visit.')}</p>
+            <p>{tx('You can keep updating your products and certificates while the review is in progress.')}</p>
           </div>
         }
       />

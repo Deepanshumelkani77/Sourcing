@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { SUPPLIER_STATUS } from '../../utils/supplierConstants'
@@ -373,18 +373,125 @@ export const ConfirmModal = ({ open, title, message, confirmLabel = 'Confirm', t
 /* ------------------------------------------------------------------ */
 const CONTROL = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15 disabled:bg-gray-50 disabled:text-gray-500'
 
-export const Field = ({ label, required, hint, error, children, className }) => (
-  <div className={className}>
-    {label && (
-      <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">
-        {label}
-        {required && <span className="ml-0.5 text-[#F41703]">*</span>}
-      </label>
-    )}
-    {children}
-    {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
-  </div>
+/* ---------- Hover help (same as the supplier portal) ----------
+   tip: { title, text, examples?, listTitle?, avoid? } */
+const TIP_WIDTH = 320
+const FieldTip = ({ tip, open, anchorRef }) => {
+  const [pos, setPos] = useState(null)
+  const cardRef = useRef(null)
+  useLayoutEffect(() => {
+    if (!open) return setPos(null)
+    const place = () => {
+      const a = anchorRef.current?.getBoundingClientRect()
+      if (!a) return
+      const h = cardRef.current?.offsetHeight || 220
+      const width = Math.min(TIP_WIDTH, window.innerWidth - 24)
+      const left = Math.max(12, Math.min(a.left, window.innerWidth - width - 12))
+      const above = a.top - h - 10 >= 12
+      setPos({ left, width, top: above ? a.top - h - 10 : a.bottom + 10 })
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [open, anchorRef])
+  if (!open) return null
+  return createPortal(
+    <div
+      ref={cardRef}
+      role="tooltip"
+      style={pos ? { left: pos.left, top: pos.top, width: pos.width } : { left: -9999, top: 0, width: TIP_WIDTH }}
+      className="pointer-events-none fixed z-[1050] rounded-xl border border-gray-200 bg-white p-4 text-left normal-case tracking-normal shadow-xl ring-1 ring-black/5 animate-[fieldTipIn_140ms_ease-out]"
+    >
+      <p className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#F41703]/10 text-[11px] font-bold text-[#F41703]">i</span>
+        {tip.title}
+      </p>
+      <p className="mt-1.5 text-xs font-normal leading-relaxed text-gray-600">{tip.text}</p>
+      {tip.examples?.length > 0 && (
+        <div className="mt-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">{tip.listTitle || 'Good examples'}</p>
+          <ul className="mt-1 space-y-1">
+            {tip.examples.map((ex) => (
+              <li key={ex} className="flex items-start gap-1.5 text-xs font-normal text-gray-700">
+                <Icon name="check" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" strokeWidth={2.4} />
+                <span>{ex}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {tip.avoid && (
+        <p className="mt-3 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-normal leading-relaxed text-amber-800">
+          <span className="font-semibold">Avoid:</span> {tip.avoid}
+        </p>
+      )}
+    </div>,
+    document.body
+  )
+}
+
+const TipButton = ({ open, setOpen, label }) => (
+  <button
+    type="button"
+    aria-label={label}
+    onFocus={() => setOpen(true)}
+    onBlur={() => setOpen(false)}
+    onClick={(e) => { e.preventDefault(); setOpen(true) }}
+    className={cx('flex h-4 w-4 items-center justify-center rounded-full border text-[10px] font-bold normal-case leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]/40', open ? 'border-[#F41703] bg-[#F41703] text-white' : 'border-gray-300 text-gray-400 hover:border-[#F41703] hover:text-[#F41703]')}
+  >
+    i
+  </button>
 )
+
+// A heading with hover help, e.g. a sub-section title
+export const TipTitle = ({ tip, children, className }) => {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  return (
+    <span
+      ref={ref}
+      className={cx('inline-flex w-fit cursor-help items-center gap-1.5', className)}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onKeyDown={(e) => e.key === 'Escape' && open && (e.stopPropagation(), setOpen(false))}
+    >
+      {children}
+      <TipButton open={open} setOpen={setOpen} label={`About ${tip.title}`} />
+      <FieldTip tip={tip} open={open} anchorRef={ref} />
+    </span>
+  )
+}
+
+export const Field = ({ label, required, hint, error, children, className, tip }) => {
+  const [tipOpen, setTipOpen] = useState(false)
+  const labelRef = useRef(null)
+  return (
+    <div className={className} onKeyDown={tip ? (e) => e.key === 'Escape' && tipOpen && (e.stopPropagation(), setTipOpen(false)) : undefined}>
+      {label && (
+        <label
+          ref={labelRef}
+          // The help opens only over the label, not the inputs or buttons below
+          onMouseEnter={tip ? () => setTipOpen(true) : undefined}
+          onMouseLeave={tip ? () => setTipOpen(false) : undefined}
+          className={cx('mb-1 text-xs font-bold uppercase tracking-wide text-gray-500', tip ? 'flex w-fit cursor-help items-center gap-1.5' : 'block')}
+        >
+          <span>
+            {label}
+            {required && <span className="ml-0.5 text-[#F41703]">*</span>}
+          </span>
+          {tip && <TipButton open={tipOpen} setOpen={setTipOpen} label={`What to enter in ${typeof label === 'string' ? label : tip.title}`} />}
+        </label>
+      )}
+      {children}
+      {error ? <p className="mt-1 text-xs text-red-600">{error}</p> : hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
+      {tip && <FieldTip tip={tip} open={tipOpen} anchorRef={labelRef} />}
+    </div>
+  )
+}
 
 export const Input = React.forwardRef(({ className, ...props }, ref) => <input ref={ref} className={cx(CONTROL, className)} {...props} />)
 Input.displayName = 'Input'
@@ -411,7 +518,8 @@ export const Checkbox = ({ label, checked, onChange, disabled, hint }) => (
 )
 
 // Free-text chips (categories, products, markets...). Enter or comma adds a value.
-export const TagInput = ({ value = [], onChange, placeholder = 'Type and press Enter', suggestions = [] }) => {
+// chips: show suggestions as one-click "+ name" buttons under the box (as on the supplier portal) instead of a dropdown
+export const TagInput = ({ value = [], onChange, placeholder = 'Type and press Enter', suggestions = [], chips = false }) => {
   const [text, setText] = useState('')
   const listId = `tags-${React.useId().replace(/:/g, '')}`
   const add = (raw) => {
@@ -419,7 +527,8 @@ export const TagInput = ({ value = [], onChange, placeholder = 'Type and press E
     if (v && !value.some((x) => x.toLowerCase() === v.toLowerCase())) onChange([...value, v])
     setText('')
   }
-  return (
+  const remaining = chips ? suggestions.filter((s) => !value.some((x) => x.toLowerCase() === s.toLowerCase())) : []
+  const box = (
     <div className="flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-2 py-1.5 focus-within:border-[#F41703] focus-within:ring-2 focus-within:ring-[#F41703]/15">
       {value.map((t) => (
         <span key={t} className="inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
@@ -428,7 +537,7 @@ export const TagInput = ({ value = [], onChange, placeholder = 'Type and press E
         </span>
       ))}
       <input
-        list={suggestions.length ? listId : undefined}
+        list={suggestions.length && !chips ? listId : undefined}
         value={text}
         onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value) : setText(e.target.value))}
         onKeyDown={(e) => {
@@ -439,8 +548,23 @@ export const TagInput = ({ value = [], onChange, placeholder = 'Type and press E
         placeholder={value.length ? '' : placeholder}
         className="min-w-[120px] flex-1 border-0 bg-transparent px-1 py-0.5 text-sm outline-none"
       />
-      {suggestions.length > 0 && (
+      {suggestions.length > 0 && !chips && (
         <datalist id={listId}>{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
+      )}
+    </div>
+  )
+  if (!chips) return box
+  return (
+    <div>
+      {box}
+      {remaining.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {remaining.slice(0, 12).map((s) => (
+            <button key={s} type="button" onClick={() => add(s)} className="rounded-full border border-dashed border-gray-300 px-2.5 py-0.5 text-xs text-gray-500 hover:border-[#F41703] hover:text-[#F41703]">
+              + {s}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   )

@@ -58,6 +58,7 @@ export const EMPTY_PRODUCT = {
   portOfLoading: '',
   hsCode: '',
   sampleAvailable: false,
+  bisServiceRequested: false,
   sampleCost: '',
   packagingDetails: '',
   warranty: '',
@@ -110,6 +111,7 @@ export const toProductForm = (p, defaults = {}) => {
     portOfLoading: str(p.portOfLoading),
     hsCode: str(p.hsCode),
     sampleAvailable: !!p.sampleAvailable,
+    bisServiceRequested: !!p.bisServiceRequested,
     sampleCost: str(p.sampleCost),
     packagingDetails: str(p.packagingDetails),
     warranty: str(p.warranty),
@@ -153,7 +155,8 @@ export const validateProduct = (f) => {
     const v = String(f[k] ?? '').trim()
     if (v && (Number.isNaN(Number(v)) || Number(v) < 0)) errors[k] = `${label} must be a positive number`
   })
-  if (f.bis?.status === 'applicable' && !f.bis.standard.trim()) errors.bisStandard = 'Enter the Indian Standard (IS) number'
+  // The IS number can be left for our team when the supplier asks for the BIS service
+  if (f.bis?.status === 'applicable' && !f.bisServiceRequested && !f.bis.standard.trim()) errors.bisStandard = 'Enter the Indian Standard (IS) number'
   return errors
 }
 

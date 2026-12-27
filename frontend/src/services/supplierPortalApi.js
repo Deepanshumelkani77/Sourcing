@@ -53,7 +53,7 @@ export const updateSupplierProduct = (id, body) => data(api.put(`/products/${id}
 export const deleteSupplierProduct = (id) => data(api.delete(`/products/${id}`))
 
 /* ---------- documents ---------- */
-export const listSupplierDocuments = () => data(api.get('/documents'))
+export const listSupplierDocuments = (params = {}) => data(api.get('/documents', { params }))
 export const uploadSupplierDocument = (file, meta = {}, onProgress) => {
   const fd = new FormData()
   fd.append('file', file)
@@ -98,3 +98,11 @@ export const bulkCreateSupplierProducts = (rows) => data(api.post('/products/bul
 
 /* ---------- analytics ---------- */
 export const getSupplierAnalytics = () => data(api.get('/analytics'))
+
+/* ---------- contact visiting cards ---------- */
+// Uploads the file only; the returned card is saved with the contact on "Save changes"
+export const uploadContactCard = (file) => {
+  const fd = new FormData()
+  fd.append('file', file)
+  return data(api.post('/contacts/card', fd))
+}

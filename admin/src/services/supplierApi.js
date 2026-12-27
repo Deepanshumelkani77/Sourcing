@@ -109,3 +109,11 @@ export const updateSubscriptionOffer = (body) => put(`${BASE}/subscription-offer
 export const getCatalogueCategories = () => get(`${BASE}/lookup/catalogue-categories`)
 export const verifySupplierProduct = (id, recordId, body) => post(`${BASE}/${id}/products/${recordId}/verify`, body)
 export const rejectSupplierProduct = (id, recordId, reason, unpublish = true) => post(`${BASE}/${id}/products/${recordId}/reject`, { reason, unpublish })
+
+/* ---------- contact visiting cards ---------- */
+// Uploads the file only; the returned card is saved with the contact when the supplier is saved
+export const uploadContactCard = (file) => {
+  const fd = new FormData()
+  fd.append('file', file)
+  return api.post(`${BASE}/contact-card`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data)
+}

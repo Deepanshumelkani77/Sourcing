@@ -19,7 +19,7 @@ export const MODULES = [
   { key: 'service_requests', label: 'Service Requests', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'product_requests', label: 'Product Requests', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'sample_requests', label: 'Sample Requests', actions: ['view', 'edit', 'delete'] },
-  { key: 'contact_submissions', label: 'Contact Submissions', actions: ['view', 'edit'] },
+  { key: 'contact_submissions', label: 'Contact Submissions', actions: ['view', 'edit', 'delete'] },
   { key: 'complaints', label: 'Complaints', actions: ['view', 'edit', 'delete'] },
   { key: 'reviews', label: 'Reviews', actions: ['view', 'edit', 'delete'] },
   { key: 'employees', label: 'Employees', actions: ['view', 'create', 'edit', 'delete'] },

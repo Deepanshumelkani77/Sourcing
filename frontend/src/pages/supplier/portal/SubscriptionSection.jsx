@@ -266,10 +266,10 @@ const SubscriptionSection = ({ reload }) => {
 
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
               <UsageMeter
-                label={tx('Product listings')}
-                used={usage.listed}
+                label={tx('Published on website')}
+                used={usage.published ?? 0}
                 limit={usage.limit}
-                hint={usage.listed > usage.limit ? tx('Above your plan limit: existing products stay listed, new ones need an upgrade.') : undefined}
+                hint={tx('{{n}} product{{s}} saved in total. Upgrade to publish more of them.', { n: usage.listed, s: plural(usage.listed) })}
               />
               {usage.featuredLimit > 0 && <UsageMeter label={tx('Featured products')} used={usage.featured} limit={usage.featuredLimit} />}
               {usage.brochureLimit > 0 && <UsageMeter label={tx('Brochures')} used={usage.brochures} limit={usage.brochureLimit} />}

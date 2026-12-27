@@ -55,7 +55,7 @@ export const FREE_SUBSCRIPTION = {
   verifiedBadge: false,
   limits: { products: 1, imagesPerProduct: 0, featuredProducts: 0, brochures: 0, highlights: 0 },
   features: {
-    companyLogo: false, productImages: false, productSpecifications: false, verificationBadge: false,
+    companyLogo: false, productImages: false, productSpecifications: true, verificationBadge: false,
     analytics: 'none', brandPresentation: false, featuredPlacement: false, promotionalMedia: false,
     categoryInsights: false, customStorefront: false, bulkUpload: false, accountManager: false,
     priorityOnboarding: false, performanceReview: false, placementPriority: 0, support: 'standard'

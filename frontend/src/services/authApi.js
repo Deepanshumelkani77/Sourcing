@@ -121,3 +121,8 @@ export const resetPassword = async (
 
 
 export default authApi
+
+// Customer dashboard: own requests/tickets/reviews, profile and password
+export const getMyActivity = async () => (await authApi.get('/activity')).data
+export const updateMyProfile = async (body) => (await authApi.put('/profile', body)).data
+export const changeMyPassword = async (body) => (await authApi.put('/password', body)).data

@@ -238,9 +238,11 @@ const MapPanel = ({ latitude, longitude, country, onPick, onClose, region }) => 
           <Button variant="secondary" size="sm" onClick={locate} loading={locating}>
             <Icon d={PIN_ICONS.locate} className="h-4 w-4" />{tx('Use my location')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label={tx('Close map')}>
-            <Icon d={PIN_ICONS.close} className="h-4 w-4" />
-          </Button>
+          {onClose && (
+            <Button variant="ghost" size="sm" onClick={onClose} aria-label={tx('Close map')}>
+              <Icon d={PIN_ICONS.close} className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </div>
       <div className="relative z-0 overflow-hidden">
@@ -262,9 +264,24 @@ const MapPanel = ({ latitude, longitude, country, onPick, onClose, region }) => 
  * Button + collapsible map. `onPick` receives any of
  * { address, city, province, country, postalCode, latitude, longitude }.
  */
-const AddressMapPicker = ({ latitude, longitude, country, onPick, onClear, disabled, region }) => {
+const AddressMapPicker = ({ latitude, longitude, country, onPick, onClear, disabled, region, inline = false }) => {
   const [open, setOpen] = useState(false)
   const pinned = hasPin(latitude, longitude)
+  // Inline: the map is always shown next to the typed address, no button needed
+  if (inline) {
+    return (
+      <div>
+        {!disabled && <MapPanel latitude={latitude} longitude={longitude} country={country} onPick={onPick} region={region} />}
+        {pinned && (
+          <span className="mt-2 inline-flex items-center gap-2 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs text-emerald-700">
+            <span className="font-semibold">✓ {tx('Pinned on map')}</span>
+            <span className="font-mono text-[11px]">{Number(latitude).toFixed(5)}, {Number(longitude).toFixed(5)}</span>
+            {!disabled && <button type="button" onClick={onClear} className="font-semibold text-emerald-800 hover:text-red-600">{tx('Remove')}</button>}
+          </span>
+        )}
+      </div>
+    )
+  }
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">

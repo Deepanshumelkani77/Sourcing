@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+
 import { useAuth } from '../../context/AuthProvider'
 import { can } from '../../utils/permissions'
 import {
@@ -11,6 +11,8 @@ import {
   getAssignableEmployees
 } from '../../services/sampleRequestApi'
 import { WEBSITE_URL } from '../../utils/supplierConstants'
+import { PageTitle, StatCard as InboxStat, LinkedLead } from '../../components/inbox/RequestInbox'
+import { Button } from '../../components/ops/OpsUI'
 
 /* ------------------------------------------------------------------ */
 /* Constants                                                           */
@@ -138,7 +140,7 @@ const inputCls =
 /* ------------------------------------------------------------------ */
 
 const Section = ({ title, children, action }) => (
-  <section className="rounded-xl border border-gray-200 bg-white">
+  <section className="rounded-2xl border border-gray-100 bg-white shadow-sm">
     <div className="flex items-center justify-between border-b border-gray-100 px-4 py-2.5">
       <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-500">{title}</h4>
       {action}
@@ -301,7 +303,7 @@ const SampleRequestDrawer = ({ id, employees, canEdit, canDelete, canCreateLead,
 
               {/* Quick actions */}
               {canEdit && (next || !closed || canCreateLead) && (
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-3">
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-orange-100 bg-gradient-to-r from-orange-50/80 to-white p-3">
                   {next && (
                     <button
                       disabled={saving}
@@ -312,7 +314,7 @@ const SampleRequestDrawer = ({ id, employees, canEdit, canDelete, canCreateLead,
                         }
                         save({ status: next.to })
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#F41703] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[#d10f02] disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#F41703] to-[#F97316] px-3.5 py-2 text-sm font-semibold text-white shadow-md shadow-orange-500/20 disabled:opacity-60"
                     >
                       <Icon d={ICON.check} className="h-4 w-4" /> {next.label}
                     </button>
@@ -327,12 +329,7 @@ const SampleRequestDrawer = ({ id, employees, canEdit, canDelete, canCreateLead,
                     </button>
                   )}
                   {request.lead && (
-                    <Link
-                      to="/crm/leads"
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-700 hover:bg-green-100"
-                    >
-                      Lead {request.lead.leadNumber} · {request.lead.status}
-                    </Link>
+                    <LinkedLead lead={request.lead} />
                   )}
                 </div>
               )}
@@ -340,7 +337,7 @@ const SampleRequestDrawer = ({ id, employees, canEdit, canDelete, canCreateLead,
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Section title="Customer">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gray-900 text-sm font-semibold text-white">
+                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-orange-400 text-sm font-semibold text-white">
                       {initials(request)}
                     </div>
                     <div className="min-w-0">
@@ -529,7 +526,7 @@ const SampleRequestDrawer = ({ id, employees, canEdit, canDelete, canCreateLead,
                 <button
                   onClick={() => save()}
                   disabled={!dirty || saving}
-                  className="rounded-lg bg-gray-900 px-5 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-40"
+                  className="rounded-lg bg-gradient-to-r from-[#F41703] to-[#F97316] px-5 py-2 text-sm font-semibold text-white shadow-md shadow-orange-500/20 disabled:opacity-40"
                 >
                   {saving ? 'Saving…' : 'Save changes'}
                 </button>
@@ -545,19 +542,6 @@ const SampleRequestDrawer = ({ id, employees, canEdit, canDelete, canCreateLead,
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
-
-const StatCard = ({ label, value, icon, tone, hint }) => (
-  <div className="rounded-xl border border-gray-200 bg-white p-4">
-    <div className="flex items-center justify-between">
-      <p className="text-sm font-medium text-gray-500">{label}</p>
-      <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${tone}`}>
-        <Icon d={icon} className="h-5 w-5" />
-      </span>
-    </div>
-    <p className="mt-2 text-2xl font-bold tabular-nums text-gray-900">{value ?? '—'}</p>
-    {hint && <p className="mt-0.5 text-xs text-gray-500">{hint}</p>}
-  </div>
-)
 
 const EMPTY_FILTERS = { search: '', priority: '', purpose: '', assignedTo: '', from: '', to: '' }
 
@@ -661,39 +645,21 @@ const SampleRequests = () => {
   const delivered = (stats?.byStatus?.delivered || 0) + (stats?.byStatus?.completed || 0)
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <nav className="mb-1 text-xs text-gray-500">
-            <Link to="/crm" className="hover:text-gray-700">CRM</Link>
-            <span className="mx-1.5">/</span>
-            <Link to="/crm/leads" className="hover:text-gray-700">Leads</Link>
-            <span className="mx-1.5">/</span>
-            <span className="text-gray-700">Sample Requests</span>
-          </nav>
-          <h1 className="text-2xl font-bold text-gray-900">Sample Requests</h1>
-          <p className="mt-1 text-sm text-gray-500">Product samples requested by customers from the website.</p>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={load} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-            <Icon d={ICON.refresh} className="h-4 w-4" /> Refresh
-          </button>
-          <button onClick={exportCsv} disabled={!rows.length} className="inline-flex items-center gap-1.5 rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-40">
-            <Icon d={ICON.download} className="h-4 w-4" /> Export CSV
-          </button>
-        </div>
+    <div className="space-y-5">
+      <PageTitle icon="flask" title="Sample Requests" crumb="Leads / Sample Requests" subtitle="Product samples requested by customers from the website."
+        actions={<>
+          <Button variant="secondary" icon="refresh" onClick={load} disabled={loading}>Refresh</Button>
+          <Button icon="upload" onClick={exportCsv} disabled={!rows.length}>Export CSV</Button>
+        </>} />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <InboxStat label="Awaiting review" value={stats?.byStatus?.new} icon="alert" tone="bg-blue-50 text-blue-600" hint="New requests" active={tab === 'new'} onClick={() => { setTab(tab === 'new' ? '' : 'new'); setPage(1) }} />
+        <InboxStat label="Open" value={stats?.open} icon="flask" tone="bg-amber-50 text-amber-600" hint={stats ? `of ${stats.total} requests` : ''} active={tab === 'open'} onClick={() => { setTab(tab === 'open' ? '' : 'open'); setPage(1) }} />
+        <InboxStat label="In transit" value={stats?.byStatus?.dispatched} icon="truck" tone="bg-violet-50 text-violet-600" hint="Dispatched, not delivered" active={tab === 'dispatched'} onClick={() => { setTab(tab === 'dispatched' ? '' : 'dispatched'); setPage(1) }} />
+        <InboxStat label="This month" value={stats?.thisMonth} icon="calendar" tone="bg-red-50 text-[#F41703]" hint={stats ? `${delivered} delivered overall` : ''} />
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Total requests" value={stats?.total} icon={ICON.inbox} tone="bg-gray-100 text-gray-700" />
-        <StatCard label="Open" value={stats?.open} icon={ICON.box} tone="bg-amber-50 text-amber-600" hint={stats ? `${stats.byStatus.new} new, awaiting review` : ''} />
-        <StatCard label="In transit" value={stats?.byStatus?.dispatched} icon={ICON.truck} tone="bg-purple-50 text-purple-600" />
-        <StatCard label="This month" value={stats?.thisMonth} icon={ICON.calendar} tone="bg-blue-50 text-blue-600" hint={stats ? `${delivered} delivered overall` : ''} />
-      </div>
-
-      <div className="rounded-xl border border-gray-200 bg-white">
+      <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
         {/* Status tabs */}
         <div className="flex gap-1 overflow-x-auto border-b border-gray-200 px-3">
           {tabs.map((t) => (
@@ -777,7 +743,7 @@ const SampleRequests = () => {
         ) : (
           <div className={`overflow-x-auto ${loading ? 'opacity-60' : ''}`}>
             <table className="min-w-full divide-y divide-gray-200 text-sm">
-              <thead className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+              <thead className="bg-gray-50/80 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                 <tr>
                   <th className="px-4 py-3">Request</th>
                   <th className="px-4 py-3">Customer</th>
@@ -790,7 +756,7 @@ const SampleRequests = () => {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {rows.map((r) => (
-                  <tr key={r._id} onClick={() => setOpenId(r._id)} className="cursor-pointer hover:bg-gray-50">
+                  <tr key={r._id} onClick={() => setOpenId(r._id)} className={`cursor-pointer transition hover:bg-orange-50/40 ${r.status === 'new' ? 'bg-blue-50/30' : ''}`}>
                     <td className="whitespace-nowrap px-4 py-3">
                       <p className="font-mono font-semibold text-gray-900">{r.requestNumber}</p>
                       <p className="text-xs text-gray-500">
@@ -800,7 +766,7 @@ const SampleRequests = () => {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
-                        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-semibold text-gray-700">{initials(r)}</div>
+                        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-rose-500 to-orange-400 text-xs font-semibold text-white">{initials(r)}</div>
                         <div className="min-w-0">
                           <p className="truncate font-medium text-gray-900">{r.firstName} {r.lastName}</p>
                           <p className="max-w-[200px] truncate text-xs text-gray-500">{r.companyName || r.email}</p>

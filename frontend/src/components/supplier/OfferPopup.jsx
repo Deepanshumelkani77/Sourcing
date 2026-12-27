@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { useSupplierAuth } from '../../context/SupplierAuthProvider'
-import { portalOffer, visitorOffer } from '../../utils/supplierOfferSeen'
+import { visitorOffer } from '../../utils/supplierOfferSeen'
 import { useSupplierText } from '../../utils/useSupplierText'
 import OfferDialog from './OfferDialog'
 
@@ -36,12 +36,4 @@ export const VisitorOfferPopup = ({ offer }) => {
       ]}
     />
   )
-}
-
-// Supplier portal: once per sign-in, while this supplier can still use the offer
-export const PortalOfferPopup = ({ offer, onViewPlans }) => {
-  const { t } = useSupplierText()
-  const [open, close] = useOpenOnce(Boolean(offer), portalOffer)
-  if (!open || !offer) return null
-  return <OfferDialog offer={offer} onClose={close} actions={[{ label: t('offer.viewPlans'), onClick: onViewPlans, primary: true }]} />
 }

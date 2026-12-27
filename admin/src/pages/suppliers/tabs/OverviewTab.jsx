@@ -29,7 +29,7 @@ const ContactCard = ({ c }) => (
   <div className="rounded-lg border border-gray-200 p-4">
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0">
-        <p className="truncate font-semibold text-gray-900">{c.name}</p>
+        <p className="truncate font-semibold text-gray-900">{c.name}{c.nameChinese && <span className="ml-1.5 font-normal text-gray-500">{c.nameChinese}</span>}</p>
         {c.designation && <p className="text-xs text-gray-500">{c.designation}</p>}
       </div>
       {c.isPrimary && <Badge className="bg-red-50 text-[#F41703]">Primary</Badge>}
@@ -44,6 +44,14 @@ const ContactCard = ({ c }) => (
         </p>
       )}
       {c.wechatId && <p className="flex items-center gap-2"><Icon name="chat" className="h-3.5 w-3.5 text-gray-400" />WeChat: {c.wechatId}</p>}
+      {c.visitingCard?.url && (
+        <a href={c.visitingCard.url} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center gap-2 rounded-md border border-gray-200 p-1.5 hover:border-[#F41703]">
+          <span className="flex h-10 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded bg-gray-50">
+            {c.visitingCard.format === 'pdf' ? <span className="text-[10px] font-bold text-[#F41703]">PDF</span> : <img src={c.visitingCard.url} alt="Visiting card" className="h-full w-full object-cover" />}
+          </span>
+          <span className="text-xs font-semibold text-gray-700">View visiting card</span>
+        </a>
+      )}
       {formatContactTime(c.preferredContactTime) && (() => {
         const now = contactTimeNow(c.preferredContactTime)
         return (
@@ -89,18 +97,13 @@ const OverviewTab = ({ supplier: s }) => {
               { label: 'Chinese name', value: s.companyNameChinese },
               { label: 'Supplier type', value: supplierTypeLabel(s) },
               { label: 'Website', value: website },
-              { label: 'Registered name (English)', value: b.registeredNameEnglish },
-              { label: 'Registered name (Chinese)', value: b.registeredNameChinese },
               { label: 'Unified Social Credit Code', value: b.unifiedSocialCreditCode },
               { label: 'Registration no.', value: b.registrationNumber },
-              { label: 'Registered capital', value: b.registeredCapital },
-              { label: 'Year established', value: b.yearEstablished },
               { label: 'Facility type', value: facilityTypeLabel(b) },
-              { label: 'Employees', value: b.employeeCount },
               { label: 'Export experience', value: withUnit(b.exportExperienceYears, 'years') },
               { label: 'Export markets', value: b.exportMarkets },
               { label: 'Certifications', value: b.certifications, full: true },
-              { label: 'Business address', value: [s.address, s.city, s.province, s.country].filter(Boolean).join(', '), full: true }
+              { label: 'Company registered address', value: [s.address, s.city, s.province, s.country].filter(Boolean).join(', '), full: true }
             ]}
           />
         </Card>

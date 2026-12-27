@@ -2,14 +2,62 @@ import React, { useEffect, useMemo, useState } from 'react'
 import {
   apiError,
   getCatalogueCategories,
+  getDocumentLink,
+  listDocuments,
   lookupCatalogueProducts,
   rejectSupplierProduct,
   verifySupplierProduct
 } from '../../services/supplierApi'
-import { PRODUCT_VERIFICATION, WEBSITE_URL, fmtDate, fmtMoney, fmtNumber, userName } from '../../utils/supplierConstants'
+import { DOCUMENT_REVIEW, DOCUMENT_TYPES, PRODUCT_VERIFICATION, WEBSITE_URL, fmtDate, fmtMoney, fmtNumber, userName } from '../../utils/supplierConstants'
 import { parseSpecs, toCatalogueDraft } from '../../utils/supplierProductForm'
 import ProductForm from '../ProductForm'
 import { Badge, Button, Checkbox, Field, Icon, Input, Modal, Textarea, cx, toast, useDebounce } from './ui'
+
+// Certificates and test reports the supplier attached to this product
+const ProductCertificateList = ({ supplierId, productId }) => {
+  const [docs, setDocs] = useState(null)
+  useEffect(() => {
+    let live = true
+    listDocuments(supplierId)
+      .then((res) => live && setDocs((res.data || []).filter((d) => String(d.product?._id || d.product || '') === String(productId))))
+      .catch(() => live && setDocs([]))
+    return () => { live = false }
+  }, [supplierId, productId])
+  const open = async (d) => {
+    const win = window.open('', '_blank')
+    if (win) win.opener = null
+    try {
+      const res = await getDocumentLink(supplierId, d._id)
+      if (win) win.location.href = res.data.url
+    } catch (err) {
+      win?.close()
+      toast(apiError(err, 'Could not open the document'), 'error')
+    }
+  }
+  if (!docs) return null
+  return (
+    <div>
+      <p className="text-xs text-gray-400">Certificates & test reports</p>
+      {docs.length === 0 ? (
+        <p className="text-xs text-gray-500">None uploaded</p>
+      ) : (
+        <ul className="mt-1 space-y-1">
+          {docs.map((d) => {
+            const r = DOCUMENT_REVIEW[d.reviewStatus] || DOCUMENT_REVIEW.pending
+            return (
+              <li key={d._id} className="flex flex-wrap items-center gap-2 text-xs text-gray-700">
+                <button type="button" onClick={() => open(d)} className="font-medium text-[#F41703] hover:underline">{d.title}</button>
+                <span className="text-gray-400">{DOCUMENT_TYPES[d.documentType] || d.documentType}{d.expiryDate ? ` · valid until ${fmtDate(d.expiryDate)}` : ''}</span>
+                <Badge className={r.badge}>{r.label}</Badge>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <p className="mt-1 text-[11px] text-gray-400">Approve or reject them in the Documents tab.</p>
+    </div>
+  )
+}
 
 const BIS_LABEL = { applicable: 'BIS applicable', not_applicable: 'BIS not applicable' }
 
@@ -198,8 +246,10 @@ const ProductReviewModal = ({ open, item, supplier, onClose, onDone }) => {
             <Fact label="Customization">{item.customization ? 'Yes' : 'No'}</Fact>
             <Fact label="Origin">{item.countryOfOrigin}</Fact>
             <Fact label="BIS">{BIS_LABEL[item.bis?.status] ? `${BIS_LABEL[item.bis.status]}${item.bis.standard ? ` · ${item.bis.standard}` : ''}` : ''}</Fact>
+            {item.bisServiceRequested && <Fact label="BIS service"><Badge className="bg-amber-50 text-amber-800">Requested by supplier</Badge></Fact>}
             {item.warranty && <Fact label="Warranty">{item.warranty}</Fact>}
           </dl>
+          {supplier?._id && item?._id && <ProductCertificateList supplierId={supplier._id} productId={item._id} />}
           {item.customization && item.customizationDetails && (
             <div><p className="text-xs text-gray-400">Customization</p><p className="text-xs text-gray-700">{item.customizationDetails}</p></div>
           )}

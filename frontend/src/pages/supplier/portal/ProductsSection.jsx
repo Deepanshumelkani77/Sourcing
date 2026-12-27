@@ -4,6 +4,7 @@ import {
   apiError,
   bulkCreateSupplierProducts,
   createSupplierProduct,
+  uploadSupplierDocument,
   deleteSupplierProduct,
   deleteSupplierProductImage,
   getProductCategories,
@@ -14,10 +15,11 @@ import { CATEGORY_SUGGESTIONS, CURRENCIES, INCOTERMS, MOQ_UNITS } from '../../..
 import { BIS_OPTIONS, EMPTY_PRODUCT, sectionOf, toProductBody, toProductForm, validateProduct } from '../../../utils/supplierProductForm'
 import {
   Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Field, ICONS, Icon, Input, LockedFeature, Modal, Select,
-  Spinner, Textarea, Toggle, UsageMeter, cx, toast
+  Spinner, Textarea, TipTitle, Toggle, UsageMeter, cx, toast
 } from './ui'
 import { tx, msg, Rich, plural, isZh } from '../../../utils/portalText'
 import BulkProductUpload from './BulkProductUpload'
+import ProductCertificates from './ProductCertificates'
 import { makeColumns } from '../../../utils/productImport'
 import { ALL_PORTS } from '../../../utils/portsOfLoading'
 
@@ -149,16 +151,53 @@ const SpecEditor = ({ value, onChange, disabled, labelPlaceholder = tx('e.g. Pow
   </div>
 )
 
+// Hover help for the list fields in the product form
+const CERT_TIP = {
+  title: 'Certificates & test reports',
+  text: 'Proof that this product meets quality and safety standards. Buyers in India often ask for these before ordering, and verified certificates help your product get approved faster.',
+  listTitle: 'What you can upload',
+  examples: ['Product certificates such as CE, RoHS, FDA, UL or BIS', 'Lab test reports from SGS, TÜV, Intertek or similar', 'Material or safety reports, such as food-grade or MSDS'],
+  avoid: 'Company-level documents like your business licence or ISO 9001. Upload those in Company & contacts.'
+}
+const FIELD_TIPS = {
+  features: {
+    title: 'Key features',
+    text: 'Short selling points that make this product stand out. Buyers see these first, so lead with your strongest advantages. Add one feature per line and keep each under about 10 words.',
+    examples: ['4 filling heads, up to 40 bottles per minute', '±0.5% filling accuracy', 'SUS304 stainless steel contact parts', 'PLC control with touch screen'],
+    avoid: 'Long paragraphs, prices, or general claims like "best quality".'
+  },
+  specs: {
+    title: 'Technical specifications',
+    text: 'Measurable technical data buyers use to compare products, as name and value pairs. Include the unit with every number, and list the most important figures first.',
+    examples: ['Power: 2.2 kW', 'Voltage: 380 V, 50 Hz, 3-phase', 'Capacity: 40 bottles per minute', 'Machine size: 2000 × 1200 × 1800 mm', 'Net weight: 650 kg'],
+    avoid: 'Marketing phrases, prices, or values without units.'
+  },
+  applications: {
+    title: 'Applications',
+    text: 'Industries, products or jobs this product is used for. This helps buyers in those industries find you in search.',
+    examples: ['Edible oil bottling', 'Pharmaceutical syrup filling', 'Cosmetics and personal care', 'Chemical and lubricant packaging'],
+    avoid: 'Repeating the product name or listing features here.'
+  },
+  packageContents: {
+    title: 'Package contents',
+    text: 'Everything the buyer receives in the shipment, with quantities. This sets clear expectations and avoids disputes after delivery.',
+    examples: ['1 × main machine', '1 × spare parts kit', '1 × English user manual', 'Wooden export case'],
+    avoid: 'Optional extras that cost more, unless clearly marked as optional.'
+  }
+}
+
 const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, taxonomy, supplierCountry, features, limits, featuredFull, onImagesChange, onUpgrade }) => {
   const [v, setV] = useState(EMPTY_PRODUCT)
   const [section, setSection] = useState('basic')
   const [errors, setErrors] = useState({})
+  const [pendingCerts, setPendingCerts] = useState([])
   // Reset only when a different product opens, so adding images doesn't wipe unsaved edits
   useEffect(() => {
     if (open) {
       setV(toProductForm(initial, { countryOfOrigin: supplierCountry || '' }))
       setSection(initialSection || 'basic')
       setErrors({})
+      setPendingCerts([])
     }
   }, [open, initial?._id]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -168,7 +207,6 @@ const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, t
   }
   const setGroup = (g, k, val) => setV((s) => ({ ...s, [g]: { ...s[g], [k]: val } }))
   const setZh = (k, val) => setGroup('translationZh', k, val)
-  const specsLocked = !features.productSpecifications
   const subOptions = (v.category && taxonomy.tree?.[v.category]) || taxonomy.subCategories || []
   const errorSections = new Set(Object.keys(errors).filter((k) => errors[k]).map(sectionOf))
 
@@ -183,11 +221,7 @@ const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, t
     }
     const body = toProductBody(v)
     if (!features.featuredPlacement) delete body.isFeatured
-    if (specsLocked) {
-      delete body.specs
-      delete body.translationZh.specs
-    }
-    onSave(body)
+    onSave(body, initial?._id ? [] : pendingCerts)
   }
 
   return (
@@ -325,21 +359,16 @@ const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, t
 
         {section === 'specs' && (
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label={tx('Key features')} hint={tx('Short selling points, one per line')} className="sm:col-span-2">
+            <Field label={tx('Key features')} hint={tx('Short selling points, one per line')} tip={FIELD_TIPS.features} className="sm:col-span-2">
               <ListEditor value={v.features} onChange={(val) => set('features', val)} placeholder={tx('e.g. 4 filling heads, ±0.5% accuracy')} addLabel={tx('Add feature')} />
             </Field>
-            <div className="sm:col-span-2">
-              <p className="mb-1.5 text-sm font-medium text-gray-700">{tx('Technical specifications')}</p>
-              {specsLocked ? (
-                <LockedFeature compact title={tx('Product specifications')} message={tx('Add a full specification table to your products.')} plan="Basic" onUpgrade={onUpgrade} />
-              ) : (
-                <SpecEditor value={v.specs} onChange={(val) => set('specs', val)} />
-              )}
-            </div>
-            <Field label={tx('Applications')} hint={tx('Industries or uses')}>
+            <Field label={tx('Technical specifications')} tip={FIELD_TIPS.specs} className="sm:col-span-2">
+              <SpecEditor value={v.specs} onChange={(val) => set('specs', val)} />
+            </Field>
+            <Field label={tx('Applications')} hint={tx('Industries or uses')} tip={FIELD_TIPS.applications}>
               <ListEditor value={v.applications} onChange={(val) => set('applications', val)} placeholder={tx('e.g. Edible oil bottling')} addLabel={tx('Add application')} />
             </Field>
-            <Field label={tx('Package contents')} hint={tx('What the buyer receives')}>
+            <Field label={tx('Package contents')} hint={tx('What the buyer receives')} tip={FIELD_TIPS.packageContents}>
               <ListEditor value={v.packageContents} onChange={(val) => set('packageContents', val)} placeholder={tx('e.g. Main machine, spare parts kit')} addLabel={tx('Add item')} />
             </Field>
           </div>
@@ -378,7 +407,7 @@ const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, t
             </div>
             {v.bis.status === 'applicable' && (
               <>
-                <Field label={tx('Indian Standard (IS) number')} required error={errors.bisStandard}>
+                <Field label={tx('Indian Standard (IS) number')} required={!v.bisServiceRequested} hint={v.bisServiceRequested ? tx('Optional. Our team can find it for you.') : undefined} error={errors.bisStandard}>
                   <Input value={v.bis.standard} onChange={(e) => { setGroup('bis', 'standard', e.target.value); setErrors((x) => ({ ...x, bisStandard: undefined })) }} placeholder={tx('e.g. IS 13252 (Part 1):2010')} maxLength={120} />
                 </Field>
                 <Field label={tx('BIS licence number')} hint={tx('If you already hold one')}>
@@ -391,6 +420,34 @@ const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, t
                 <Input value={v.bis.note} onChange={(e) => setGroup('bis', 'note', e.target.value)} maxLength={500} />
               </Field>
             )}
+            {v.bis.status !== 'not_applicable' && (
+              <label className={cx('flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors sm:col-span-2', v.bisServiceRequested ? 'border-[#F41703]/40 bg-[#F41703]/5' : 'border-gray-200 bg-gray-50 hover:border-gray-300')}>
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#F41703]"
+                  checked={v.bisServiceRequested}
+                  onChange={(e) => set('bisServiceRequested', e.target.checked)}
+                />
+                <span>
+                  <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
+                    {tx('I want help with BIS registration for this product')}
+                    {v.bisServiceRequested && <span className="rounded-full bg-[#F41703] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">{tx('Requested')}</span>}
+                  </span>
+                  <span className="mt-1 block text-xs leading-relaxed text-gray-600">
+                    {tx('Our India compliance team checks whether BIS applies, then guides you through testing, documents and the licence application. We will contact you with the requirements, timeline and fees. There is no obligation.')}
+                  </span>
+                </span>
+              </label>
+            )}
+            <div className="border-t border-gray-100 pt-4 sm:col-span-2">
+              <p className="text-sm font-semibold text-gray-900"><TipTitle tip={CERT_TIP}>{tx('Certificates & test reports')}</TipTitle></p>
+              <p className="mb-3 text-xs text-gray-500">{tx('Upload product certificates (CE, RoHS, FDA, UL...) and lab test reports for this product.')}</p>
+              {initial?._id ? (
+                <ProductCertificates productId={initial._id} />
+              ) : (
+                <ProductCertificates queue={pendingCerts} onQueueChange={setPendingCerts} />
+              )}
+            </div>
           </div>
         )}
 
@@ -423,17 +480,14 @@ const ProductForm = ({ open, initial, initialSection, saving, onSave, onClose, t
             <Field label={tx('详细描述 Description')} className="sm:col-span-2">
               <Textarea rows={4} value={v.translationZh.description} onChange={(e) => setZh('description', e.target.value)} maxLength={5000} />
             </Field>
-            <Field label={tx('产品特点 Key features')} className="sm:col-span-2">
+            <Field label={tx('产品特点 Key features')} tip={FIELD_TIPS.features} className="sm:col-span-2">
               <ListEditor value={v.translationZh.features} onChange={(val) => setZh('features', val)} addLabel={tx('添加 Add feature')} />
             </Field>
-            {!specsLocked && (
-              <div className="sm:col-span-2">
-                <p className="mb-1.5 text-sm font-medium text-gray-700">{tx('技术规格 Specifications')}</p>
-                <SpecEditor value={v.translationZh.specs} onChange={(val) => setZh('specs', val)} labelPlaceholder="例如 功率" valuePlaceholder={tx('例如 2 kW')} />
-              </div>
-            )}
-            <Field label={tx('应用 Applications')}><ListEditor value={v.translationZh.applications} onChange={(val) => setZh('applications', val)} addLabel={tx('添加 Add')} /></Field>
-            <Field label={tx('包装内容 Package contents')}><ListEditor value={v.translationZh.packageContents} onChange={(val) => setZh('packageContents', val)} addLabel={tx('添加 Add')} /></Field>
+            <Field label={tx('技术规格 Specifications')} tip={FIELD_TIPS.specs} className="sm:col-span-2">
+              <SpecEditor value={v.translationZh.specs} onChange={(val) => setZh('specs', val)} labelPlaceholder="例如 功率" valuePlaceholder={tx('例如 2 kW')} />
+            </Field>
+            <Field label={tx('应用 Applications')} tip={FIELD_TIPS.applications}><ListEditor value={v.translationZh.applications} onChange={(val) => setZh('applications', val)} addLabel={tx('添加 Add')} /></Field>
+            <Field label={tx('包装内容 Package contents')} tip={FIELD_TIPS.packageContents}><ListEditor value={v.translationZh.packageContents} onChange={(val) => setZh('packageContents', val)} addLabel={tx('添加 Add')} /></Field>
             {v.customization && (
               <Field label={tx('定制说明 Customization details')} className="sm:col-span-2">
                 <Input value={v.translationZh.customizationDetails} onChange={(e) => setZh('customizationDetails', e.target.value)} maxLength={500} />
@@ -503,7 +557,13 @@ const ProductsSection = ({ profile, reload, goTo }) => {
     return items.filter((p) => `${p.productName} ${p.category} ${p.subCategory || ''} ${p.modelNumber || ''} ${p.specifications}`.toLowerCase().includes(q))
   }, [items, query])
 
-  const atLimit = usage ? usage.listed >= usage.limit : false
+  // Suppliers can save any number of products; the plan limits how many are published on the website
+  const maxSaved = usage?.maxProducts || 200
+  const atLimit = usage ? usage.listed >= maxSaved : false
+  const published = usage ? usage.published ?? items.filter((p) => p.listing?.live).length : 0
+  const publishFull = usage ? published >= usage.limit : false
+  const waitingCount = publishFull ? items.filter((p) => p.editable && !p.listing?.live && p.verification?.status !== 'rejected').length : 0
+  const isEnterprise = profile.subscription.plan === 'enterprise'
   const featuredFull = usage ? usage.featured >= usage.featuredLimit : true
   const upgrade = () => goTo('subscription')
 
@@ -512,12 +572,27 @@ const ProductsSection = ({ profile, reload, goTo }) => {
     setEditing((e) => (e && e !== 'new' && e._id === p._id ? p : e))
   }
 
-  const save = async (values) => {
+  // Certificates chosen before the product existed: upload them now
+  const uploadPendingCerts = async (productId, certs) => {
+    let failed = 0
+    for (const c of certs) {
+      try {
+        await uploadSupplierDocument(c.file, { ...c.meta, product: productId })
+      } catch {
+        failed += 1
+      }
+    }
+    if (failed) toast(tx('{{n}} certificate file(s) could not be uploaded. Open the product and upload them again.', { n: failed }), 'error')
+    else if (certs.length) toast(tx('{{n}} certificate file(s) uploaded for review.', { n: certs.length }))
+  }
+
+  const save = async (values, pendingCerts = []) => {
     setSaving(true)
     try {
       if (editing === 'new') {
         const res = await createSupplierProduct(values)
         setItems((list) => [res.data, ...list])
+        if (pendingCerts.length) await uploadPendingCerts(res.data._id, pendingCerts)
         // Straight on to photos, which need a saved product
         if (features.productImages) {
           toast('Product added. Now add some photos.')
@@ -564,31 +639,49 @@ const ProductsSection = ({ profile, reload, goTo }) => {
   }
 
   const addButton = (
-    <Button icon="plus" onClick={() => openForm('new')} disabled={atLimit} title={atLimit ? tx('Plan limit reached') : undefined}>{tx('Add product')}</Button>
+    <Button icon="plus" className="whitespace-nowrap" onClick={() => openForm('new')} disabled={atLimit} title={atLimit ? tx('You can save up to {{n}} products', { n: maxSaved }) : undefined}>{tx('Add product')}</Button>
   )
 
   return (
     <div className="space-y-6">
       {usage && (
         <Card bodyClassName="p-5">
-          <div className="grid gap-5 md:grid-cols-[1fr_auto] md:items-center">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <UsageMeter label={tx('Product listings')} used={usage.listed} limit={usage.limit} />
-              {usage.featuredLimit > 0 && <UsageMeter label={tx('Featured products')} used={usage.featured} limit={usage.featuredLimit} />}
+          <div className="grid gap-5 md:grid-cols-3">
+            <div>
+              <p className="text-sm font-medium text-gray-700">{tx('Products saved')}</p>
+              <p className="mt-1 text-2xl font-bold text-gray-900">{usage.listed}</p>
+              <p className="text-xs text-gray-400">{tx('Add as many as you supply')}</p>
             </div>
-            {atLimit && (
-              <div className="flex items-center gap-3 rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
-                <span>{profile.subscription.plan === 'enterprise' ? tx('Plan limit reached. Contact your account manager to list more.') : tx("You've used all {{n}} listing{{s}} on your plan.", { n: usage.limit, s: plural(usage.limit) })}</span>
-                {profile.subscription.plan !== 'enterprise' && <Button size="sm" icon="star" onClick={upgrade}>{tx('Upgrade')}</Button>}
-              </div>
-            )}
+            <UsageMeter
+              label={tx('Published on website')}
+              used={published}
+              limit={usage.limit}
+              hint={tx('Your {{plan}} publishes up to {{n}} product{{s}}', { plan: tx(profile.subscription.planName || 'plan'), n: usage.limit, s: plural(usage.limit) })}
+            />
+            {usage.featuredLimit > 0 && <UsageMeter label={tx('Featured products')} used={usage.featured} limit={usage.featuredLimit} />}
+          </div>
+          <div className={cx('mt-5 flex flex-col gap-3 rounded-xl px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between', publishFull ? 'bg-indigo-50 text-indigo-900' : 'bg-gray-50 text-gray-600')}>
+            <p className="flex items-start gap-2">
+              <Icon d={ICONS.info} className="mt-0.5 h-4 w-4 flex-shrink-0" />
+              <span>
+                {publishFull
+                  ? <>
+                      {usage.limit === 1 ? tx('Your plan publishes 1 product on the website, and it is in use.') : tx('All {{n}} publishing slots on your plan are in use.', { n: usage.limit })}{' '}
+                      {waitingCount > 0
+                        ? (waitingCount === 1 ? tx('1 more product is saved and will be published when you upgrade.') : tx('{{n}} more products are saved and will be published when you upgrade.', { n: waitingCount }))
+                        : tx('You can keep adding products: they are saved and go live when you upgrade.')}
+                    </>
+                    : tx('You can add as many products as you like. Your plan publishes up to {{n}} of them on the IndoChinaBridge website after our team verifies them.', { n: usage.limit })}
+              </span>
+            </p>
+            {!isEnterprise && <Button size="sm" icon="star" variant={publishFull ? 'primary' : 'secondary'} onClick={upgrade} className="sm:flex-shrink-0">{tx('Publish more products')}</Button>}
           </div>
         </Card>
       )}
 
       <Card
         title={tx('Product catalogue')}
-        subtitle={tx('List the products you can supply. Our team verifies each product before it appears in the IndoChinaBridge website catalogue.')}
+        subtitle={tx('Add every product you can supply. Our team verifies each one, and your plan decides how many are published in the IndoChinaBridge website catalogue.')}
         actions={
           <>
             {features.bulkUpload && <Button variant="secondary" icon="upload" onClick={() => setBulkOpen(true)} disabled={atLimit}>{tx('Bulk upload')}</Button>}
@@ -650,6 +743,11 @@ const ProductsSection = ({ profile, reload, goTo }) => {
                                 <a href={`/product/${p.listing.slug}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-emerald-700 hover:underline">
                                   {tx('Live on website ↗')}
                                 </a>
+                              )}
+                              {publishFull && p.editable && !p.listing?.live && p.verification?.status !== 'rejected' && (
+                                <button type="button" onClick={upgrade} title={tx('Your plan\'s publishing slots are full. Upgrade to publish this product.')}>
+                                  <Badge className="bg-indigo-50 text-indigo-700 ring-indigo-200"><Icon d={ICONS.lock} className="h-3 w-3" strokeWidth={2.2} />{tx('Not published · plan limit')}</Badge>
+                                </button>
                               )}
                               {p.isFeatured && <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Icon d={ICONS.star} className="h-3 w-3" strokeWidth={2.2} />{tx('Featured')}</Badge>}
                               {p.category && <span className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">{[p.category, p.subCategory].filter(Boolean).map((c) => tx(c)).join(' › ')}</span>}
@@ -721,7 +819,7 @@ const ProductsSection = ({ profile, reload, goTo }) => {
         existing={items}
         categories={catalogue.categories}
         maxRows={50}
-        remaining={usage ? Math.max(usage.limit - usage.listed, 0) : 0}
+        remaining={usage ? Math.max(maxSaved - usage.listed, 0) : 0}
         submit={async (rows) => (await bulkCreateSupplierProducts(rows)).data}
         onDone={() => { load(); reload() }}
       />

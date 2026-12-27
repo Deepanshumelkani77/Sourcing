@@ -7,6 +7,7 @@ import {
 } from '../../../services/supplierPortalApi'
 import { supplierTypeLabel } from '../../../utils/supplierOptions'
 import { Button, Card, Field, ICONS, Icon, Input, LockedFeature, SaveBar, TagInput, Textarea, cx, toast, useForm } from './ui'
+import { DocumentUploader } from './ProductCertificates'
 import { tx, list, Rich, placeText } from '../../../utils/portalText'
 
 const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp'
@@ -113,6 +114,29 @@ const StorefrontPreview = ({ supplier, branding, values, verifiedBadge, features
   )
 }
 
+// Hover help: what each paid brand feature gives the supplier
+const MEDIA_TIP = {
+  title: 'Promotional media',
+  text: 'Show buyers more than a product list. Rich media helps buyers understand your factory and products before they ask for a quotation.',
+  listTitle: "What's included",
+  examples: [
+    'A company or product video (YouTube, Vimeo or another public link) on your company profile',
+    'Product brochures and catalogues as downloadable PDFs: up to 5 on Professional, up to 20 on Enterprise'
+  ],
+  plan: 'Included from the Professional plan'
+}
+const STOREFRONT_TIP = {
+  title: 'Storefront customization',
+  text: 'Make your company profile look like your own brand, so you stand out from other suppliers in the same category.',
+  listTitle: "What's included",
+  examples: [
+    'Your brand colour on your company profile',
+    'Up to 6 key highlights, such as "ISO 9001 certified" or "20+ years exporting"',
+    'Everything in Professional, including brochures, video and featured products'
+  ],
+  plan: 'Included in the Enterprise plan'
+}
+
 const BrandSection = ({ profile, onProfileChange, onDirtyChange, goTo }) => {
   const { supplier, subscription } = profile
   const { features, limits } = subscription
@@ -174,15 +198,28 @@ const BrandSection = ({ profile, onProfileChange, onDirtyChange, goTo }) => {
           )}
         </Card>
 
-        <Card title={tx('Promotional media')} subtitle={tx('Brochures and a company or product video.')}>
+        <Card title={tx('Promotional media')} subtitle={tx('Brochures and a company or product video.')} tip={MEDIA_TIP}>
           {features.promotionalMedia ? (
             <div className="space-y-4">
               <Field label={tx('Video link')} hint={tx('YouTube, Vimeo or another public link')}>
                 <Input type="url" value={values.videoUrl} onChange={(e) => set('videoUrl', e.target.value)} placeholder="https://www.youtube.com/watch?v=..." />
               </Field>
-              <div className="flex flex-col gap-3 rounded-xl bg-gray-50 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-gray-600"><Rich text="Upload product brochures as <b>Product catalogue</b> documents (up to {{n}})." vars={{ n: limits.brochures }} /></p>
-                <Button size="sm" variant="secondary" icon="upload" onClick={() => goTo('documents')}>{tx('Upload brochure')}</Button>
+              <div>
+                <p className="mb-1.5 text-sm font-medium text-gray-700">{tx('Brochures & catalogues')}</p>
+                <p className="mb-3 text-xs text-gray-500">{tx('PDF brochures or catalogues buyers can download, up to {{n}} on your plan.', { n: limits.brochures })}</p>
+                <DocumentUploader
+                  types={['catalogue']}
+                  showDetails={false}
+                  text={{
+                    name: 'Brochure name',
+                    namePlaceholder: 'e.g. 2025 product catalogue',
+                    upload: 'Upload brochure',
+                    uploaded: 'Brochure uploaded. Our team will review it.',
+                    removed: 'Brochure removed',
+                    confirmRemove: 'Remove this brochure?',
+                    nameMissing: 'Please enter the brochure name'
+                  }}
+                />
               </div>
             </div>
           ) : (
@@ -190,7 +227,7 @@ const BrandSection = ({ profile, onProfileChange, onDirtyChange, goTo }) => {
           )}
         </Card>
 
-        <Card title={tx('Storefront customization')} subtitle={tx('A premium storefront in your brand colours with key selling points.')}>
+        <Card title={tx('Storefront customization')} subtitle={tx('A premium storefront in your brand colours with key selling points.')} tip={STOREFRONT_TIP}>
           {features.customStorefront ? (
             <div className="space-y-5">
               <Field label={tx('Brand colour')}>

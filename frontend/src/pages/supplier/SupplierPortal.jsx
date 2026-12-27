@@ -5,13 +5,11 @@ import { useSupplierAuth } from '../../context/SupplierAuthProvider'
 import { apiError, getSupplierProfile } from '../../services/supplierPortalApi'
 import { PORTAL_STATUS, supplierTypeLabel } from '../../utils/supplierOptions'
 import { FREE_SUBSCRIPTION, formatMoney } from '../../utils/supplierPlans'
-import { Badge, Button, ErrorBanner, ICONS, Icon, PlanBadge, Spinner, Toaster, cx } from './portal/ui'
+import { Badge, Button, ErrorBanner, ICONS, Icon, PlanBadge, Spinner, Toaster, cx, toast } from './portal/ui'
 import OverviewSection from './portal/OverviewSection'
 import CompanySection from './portal/CompanySection'
-import BusinessSection from './portal/BusinessSection'
 import CapabilitiesSection from './portal/CapabilitiesSection'
 import ProductsSection from './portal/ProductsSection'
-import DocumentsSection from './portal/DocumentsSection'
 import AccountSection from './portal/AccountSection'
 import SubscriptionSection from './portal/SubscriptionSection'
 import BrandSection from './portal/BrandSection'
@@ -21,15 +19,40 @@ import { tx, msg, Rich, plural, placeText } from '../../utils/portalText'
 const SECTIONS = [
   { key: 'overview', label: 'Overview', icon: 'home', Component: OverviewSection },
   { key: 'company', label: 'Company & contacts', icon: 'building', Component: CompanySection },
-  { key: 'business', label: 'Business registration', icon: 'briefcase', Component: BusinessSection },
   { key: 'capabilities', label: 'Capabilities & terms', icon: 'cog', Component: CapabilitiesSection },
   { key: 'products', label: 'Product catalogue', icon: 'box', Component: ProductsSection },
   { key: 'brand', label: 'Brand & storefront', icon: 'sparkle', Component: BrandSection },
-  { key: 'documents', label: 'Documents', icon: 'file', Component: DocumentsSection },
   { key: 'analytics', label: 'Analytics', icon: 'chart', Component: AnalyticsSection },
   { key: 'subscription', label: 'Plan & billing', icon: 'star', Component: SubscriptionSection },
   { key: 'account', label: 'Account settings', icon: 'user', Component: AccountSection }
 ]
+
+// New suppliers unlock the portal one section at a time, in this order.
+// Overview is always shown; Plan & billing can always be opened from upgrade links.
+const SETUP_STEPS = ['company', 'capabilities', 'products', 'brand']
+const SETUP_DONE = SETUP_STEPS.length
+// Sections with their own Back / Save & next bar
+const STEPPED = ['company', 'capabilities']
+const ALWAYS_OPEN = ['overview', 'subscription']
+// v2: the Business registration step was removed, so older saved steps no longer line up
+const setupStorageKey = (id) => `supplier_setup_v2_${id}`
+
+// Which step a supplier has reached. Existing suppliers (submitted, or with the
+// required details already filled before this was added) see the full portal.
+const resolveSetupStep = (data) => {
+  const { supplier, completion, counts = {} } = data
+  if (!supplier || supplier.status !== 'new') return SETUP_DONE
+  let stored = null
+  try { stored = localStorage.getItem(setupStorageKey(supplier._id)) } catch { /* private mode */ }
+  if (stored === null && completion?.readyForReview) return SETUP_DONE
+  let step = Math.min(Math.max(Number(stored) || 0, 0), SETUP_DONE)
+  // Progress made on another device still counts
+  const done = (k) => completion?.sections?.some((s) => s.key === k && s.complete)
+  if (done('company') && done('contact')) step = Math.max(step, 1)
+  if (done('capabilities')) step = Math.max(step, 2)
+  if (counts.products > 0) step = Math.max(step, 3)
+  return step
+}
 
 const UNSAVED_PROMPT = 'You have unsaved changes. Leave this section without saving?'
 
@@ -46,12 +69,14 @@ const SupplierPortal = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [dirty, setDirty] = useState(false)
+  const [setupStep, setSetupStep] = useState(null)
 
   const load = useCallback(async () => {
     setError('')
     try {
       const res = await getSupplierProfile()
       setProfile({ ...res.data, subscription: res.data.subscription || FREE_SUBSCRIPTION })
+      setSetupStep((s) => Math.max(s ?? 0, resolveSetupStep(res.data)))
     } catch (err) {
       if (err?.response?.status === 401 || err?.response?.status === 403) {
         await signOut()
@@ -73,6 +98,22 @@ const SupplierPortal = () => {
     load()
   }, [supplierLoading, supplierAccount?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const inSetup = setupStep !== null && setupStep < SETUP_DONE
+  const isOpen = (key) => !inSetup || ALWAYS_OPEN.includes(key) || (SETUP_STEPS.includes(key) && SETUP_STEPS.indexOf(key) <= setupStep)
+
+  // Remember progress, and keep new suppliers on the step they have reached
+  useEffect(() => {
+    if (setupStep === null || !profile?.supplier?._id) return
+    try { localStorage.setItem(setupStorageKey(profile.supplier._id), String(setupStep)) } catch { /* private mode */ }
+  }, [setupStep, profile?.supplier?._id])
+  useEffect(() => {
+    if (!inSetup) return
+    const onOverviewByDefault = active.key === 'overview' && !params.get('section') && !params.get('opened')
+    if (onOverviewByDefault || !isOpen(active.key)) {
+      setParams({ section: SETUP_STEPS[setupStep] }, { replace: true })
+    }
+  }, [inSetup, setupStep, active.key]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Browser-level guard for unsaved edits
   useEffect(() => {
     if (!dirty) return
@@ -86,12 +127,32 @@ const SupplierPortal = () => {
 
   const goTo = (key) => {
     if (key === active.key) return
+    if (!isOpen(key)) {
+      const label = SECTIONS.find((s) => s.key === SETUP_STEPS[setupStep])?.label
+      toast(tx('Finish {{section}} first, then click Next', { section: tx(label) }), 'error')
+      key = SETUP_STEPS[setupStep]
+      if (key === active.key) return
+    }
     if (dirty && !window.confirm(tx(UNSAVED_PROMPT))) return
     setDirty(false)
     const next = new URLSearchParams()
     if (key !== 'overview') next.set('section', key)
+    else if (inSetup) next.set('opened', '1')
     setParams(next)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  // "Next" in setup: unlock the following section and open it
+  const goNextStep = () => {
+    const i = SETUP_STEPS.indexOf(active.key)
+    const nextStep = Math.max(setupStep, i + 1)
+    setDirty(false)
+    setSetupStep(nextStep)
+    const next = new URLSearchParams()
+    if (nextStep < SETUP_DONE && i + 1 < SETUP_DONE) next.set('section', SETUP_STEPS[i + 1])
+    setParams(next)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (nextStep >= SETUP_DONE) toast('Setup complete. Your full supplier portal is now open.')
   }
 
   // Sections call this after saving so the header, completion and status stay current
@@ -213,7 +274,7 @@ const SupplierPortal = () => {
         {/* Navigation */}
         <nav aria-label={tx('Supplier portal')} className="lg:sticky lg:top-24 lg:self-start">
           <ul className="flex gap-1 overflow-x-auto rounded-2xl border border-gray-200 bg-white p-2 shadow-sm lg:flex-col [scrollbar-width:none]">
-            {SECTIONS.map((s) => {
+            {SECTIONS.filter((s) => isOpen(s.key) && (s.key !== 'subscription' || !inSetup || active.key === 'subscription')).map((s) => {
               const on = s.key === active.key
               const sectionInfo = completion.sections
               const incomplete =
@@ -277,7 +338,41 @@ const SupplierPortal = () => {
             </div>
           )}
 
-          <Section key={active.key} profile={profile} onProfileChange={onProfileChange} onDirtyChange={setDirty} goTo={goTo} reload={load} />
+          <Section
+            key={active.key}
+            profile={profile}
+            onProfileChange={onProfileChange}
+            onDirtyChange={setDirty}
+            goTo={goTo}
+            reload={load}
+            setupNext={inSetup && STEPPED.includes(active.key) ? { label: SECTIONS.find((s) => s.key === SETUP_STEPS[SETUP_STEPS.indexOf(active.key) + 1]).label, go: goNextStep } : null}
+          />
+
+          {/* Company & contacts and Capabilities & terms have their own step buttons, including the setup "Next" */}
+          {inSetup && SETUP_STEPS.includes(active.key) && !STEPPED.includes(active.key) && (() => {
+            const i = SETUP_STEPS.indexOf(active.key)
+            const nextLabel = i + 1 < SETUP_DONE ? SECTIONS.find((s) => s.key === SETUP_STEPS[i + 1]).label : null
+            const need = active.key === 'company' ? ['company', 'contact'] : active.key === 'capabilities' ? ['capabilities'] : []
+            const missing = completion.sections.filter((s) => need.includes(s.key) && !s.complete).flatMap((s) => s.missing)
+            const blocked = dirty || missing.length > 0
+            const optional = need.length === 0
+            return (
+              <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-gray-600">
+                  {dirty
+                    ? tx('Save your changes first, then click Next.')
+                    : missing.length
+                      ? tx('Still needed: {{fields}}', { fields: missing.map((m) => tx(m)).join(', ') })
+                      : optional
+                        ? tx('This step is optional. You can fill it in now or later.')
+                        : tx('All required details are saved.')}
+                </p>
+                <Button onClick={goNextStep} disabled={blocked} className="sm:min-w-[220px]">
+                  {nextLabel ? tx('Next: {{section}}', { section: tx(nextLabel) }) : tx('Finish setup')} →
+                </Button>
+              </div>
+            )
+          })()}
         </main>
       </div>
     </div>

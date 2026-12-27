@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { apiError, updateSupplierProfile } from '../../../services/supplierPortalApi'
 import { CATEGORY_SUGGESTIONS, INCOTERMS, MARKET_SUGGESTIONS, QUOTING_CURRENCY, QUOTING_CURRENCY_OPTIONS } from '../../../utils/supplierOptions'
-import { Card, ChipSelect, Field, Input, SaveBar, Select, TagInput, Textarea, Toggle, toast, useForm } from './ui'
+import { Button, Card, ChipSelect, Field, Input, Select, TagInput, Textarea, Toggle, toast, useForm } from './ui'
 import PortSelect from './PortSelect'
-import PackagingFields from './PackagingFields'
-import { cleanPackaging, fromPackaging, packagingErrors } from '../../../utils/packaging'
+import { fromPackaging } from '../../../utils/packaging'
 import { tx, isZh } from '../../../utils/portalText'
 
 const numOrEmpty = (n) => (n === null || n === undefined ? '' : String(n))
@@ -41,42 +40,120 @@ const fromSupplier = (s) => {
 
 const PAYMENT_SUGGESTIONS = ['30% deposit, 70% before shipment', '30% deposit, 70% against B/L copy', '100% T/T in advance', 'L/C at sight']
 
-const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange }) => {
+// The page is filled in one part at a time; each part saves only its own fields
+const STEPS = [
+  { key: 'make', title: 'What you make', fields: { capabilities: ['categories', 'mainProducts'] } },
+  { key: 'production', title: 'Production capacity', fields: { capabilities: ['oem', 'odm', 'privateLabel', 'customizationNotes', 'targetMarkets'] } },
+  {
+    key: 'commercial',
+    title: 'Commercial terms',
+    fields: { commercial: ['currency', 'priceNotes', 'paymentTerms', 'leadTimeDays', 'incoterms', 'quotationValidityDays', 'portsOfLoading', 'shippingNotes'] }
+  }
+]
+const pickStep = (values, step) =>
+  Object.fromEntries(Object.entries(step.fields).map(([g, keys]) => [g, Object.fromEntries(keys.map((k) => [k, values[g][k]]))]))
+const days = (x) => (x === '' ? '' : Number(x))
+const badDays = (x) => x !== '' && (Number.isNaN(x) || x < 0)
+
+const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange, setupNext }) => {
   const form = useForm(fromSupplier(profile.supplier))
   const { values: v, setIn } = form
   const cap = v.capabilities
   const com = v.commercial
   const [saving, setSaving] = useState(false)
+  const [step, setStep] = useState(0)
+  const topRef = useRef(null)
+  const current = STEPS[step]
+  const stepDirty = (s) => JSON.stringify(pickStep(v, s)) !== JSON.stringify(pickStep(form.saved, s))
 
   useEffect(() => onDirtyChange(form.dirty), [form.dirty, onDirtyChange])
 
-  const save = async () => {
-    const days = (x) => (x === '' ? '' : Number(x))
-    const lead = days(com.leadTimeDays)
-    const validity = days(com.quotationValidityDays)
-    if ((lead !== '' && (Number.isNaN(lead) || lead < 0)) || (validity !== '' && (Number.isNaN(validity) || validity < 0))) {
-      return toast('Please enter valid numbers of days', 'error')
+  const validate = (s) => {
+    if (s.key === 'make') {
+      if (!cap.categories.length) return 'Please add at least one product category'
+      if (!cap.mainProducts.length) return 'Please add at least one main product'
     }
-    const pkgError = packagingErrors(cap.packaging)
-    if (pkgError) return toast(pkgError, 'error')
+    if (s.key === 'commercial') {
+      if (!com.paymentTerms.trim()) return 'Please enter your payment terms'
+      if (badDays(days(com.leadTimeDays)) || badDays(days(com.quotationValidityDays))) return 'Please enter valid numbers of days'
+    }
+    return null
+  }
+
+  const payloadFor = (s) => {
+    const data = pickStep(v, s)
+    if (data.commercial) {
+      data.commercial.leadTimeDays = days(com.leadTimeDays)
+      data.commercial.quotationValidityDays = days(com.quotationValidityDays)
+    }
+    return data
+  }
+
+  // Saves the current step if it changed. Resolves to the latest profile data, or null if it could not be saved.
+  const saveStep = async (s = current) => {
+    if (!stepDirty(s)) return profile
+    const error = validate(s)
+    if (error) {
+      toast(error, 'error')
+      return null
+    }
     setSaving(true)
     try {
-      const res = await updateSupplierProfile({
-        capabilities: { ...cap, packaging: cleanPackaging(cap.packaging) },
-        commercial: { ...com, leadTimeDays: lead, quotationValidityDays: validity }
-      })
+      const res = await updateSupplierProfile(payloadFor(s))
       onProfileChange(res.data)
-      form.commit(fromSupplier(res.data.supplier))
-      toast('Capabilities and terms saved')
+      // Only this step was saved; keep what is typed in the other steps
+      const fresh = pickStep(fromSupplier(res.data.supplier), s)
+      const merge = (base) => Object.fromEntries(Object.entries(base).map(([g, vals]) => [g, { ...vals, ...(fresh[g] || {}) }]))
+      const typed = v
+      form.commit(merge(form.saved))
+      form.setValues(merge(typed))
+      toast(`${s.title} saved`)
+      return res.data
     } catch (err) {
       toast(apiError(err, 'Could not save your changes'), 'error')
+      return null
     } finally {
       setSaving(false)
     }
   }
 
+  const goStep = async (i) => {
+    if (i === step || saving) return
+    // Moving forward needs this step saved and complete; going back only saves what changed
+    if (i > step) {
+      const error = validate(current)
+      if (error) return toast(error, 'error')
+    }
+    const ok = await saveStep()
+    if (!ok) return
+    setStep(i)
+    requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+
+  const finish = async () => {
+    if (setupNext) {
+      const error = validate(current)
+      if (error) return toast(error, 'error')
+    }
+    const data = await saveStep()
+    if (!data) return
+    if (setupNext) {
+      // Check only what this page asks for, so a server with older completion rules cannot block setup
+      const caps = data.supplier?.capabilities || {}
+      if (!caps.categories?.length || !caps.mainProducts?.length) {
+        setStep(0)
+        return toast(!caps.categories?.length ? 'Please add at least one product category' : 'Please add at least one main product', 'error')
+      }
+      setupNext.go()
+    }
+  }
+
+  const isLast = step === STEPS.length - 1
+  const thisDirty = stepDirty(current)
+
   return (
-    <div className="space-y-6">
+    <div ref={topRef} className="scroll-mt-24 space-y-6">
+      {current.key === 'make' && (
       <Card title={tx('What you make')} subtitle={tx('Product categories and main products are used to match you with sourcing requests.')}>
         <div className="space-y-5">
           <Field label={tx('Product categories')} required>
@@ -85,25 +162,13 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange }) => {
           <Field label={tx('Main products')} required hint={tx('Press Enter after each product')}>
             <TagInput value={cap.mainProducts} onChange={(val) => setIn('capabilities', 'mainProducts', val)} placeholder={tx('e.g. Automatic filling machine')} />
           </Field>
-          <Field label={tx('Key specifications & materials')}>
-            <Textarea rows={4} value={cap.specifications} onChange={(e) => setIn('capabilities', 'specifications', e.target.value)} placeholder={tx('Models, sizes, materials, power ratings, standards you build to...')} />
-          </Field>
         </div>
       </Card>
+      )}
 
+      {current.key === 'production' && (
       <Card title={tx('Production capacity')}>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label={tx('Monthly capacity')} required hint={tx('e.g. 50 machines / month or 20,000 pcs / month')}>
-            <Input value={cap.monthlyCapacity} onChange={(e) => setIn('capabilities', 'monthlyCapacity', e.target.value)} />
-          </Field>
-          <Field label={tx('Minimum order quantity (MOQ)')} hint={tx('General MOQ; product-specific MOQs go in the catalogue')}>
-            <Input value={cap.moqNotes} onChange={(e) => setIn('capabilities', 'moqNotes', e.target.value)} placeholder={tx('e.g. 1 set, or 500 pcs per model')} />
-          </Field>
-        </div>
-        <div className="mt-5">
-          <PackagingFields value={cap.packaging} onChange={(val) => setIn('capabilities', 'packaging', val)} />
-        </div>
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Toggle checked={cap.oem} onChange={(val) => setIn('capabilities', 'oem', val)} label="OEM" hint={tx('Build to the buyer\'s design')} />
           <Toggle checked={cap.odm} onChange={(val) => setIn('capabilities', 'odm', val)} label="ODM" hint={tx('Your design, buyer\'s brand')} />
           <Toggle checked={cap.privateLabel} onChange={(val) => setIn('capabilities', 'privateLabel', val)} label={tx('Private label')} hint={tx('Custom logo and packaging')} />
@@ -115,7 +180,9 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange }) => {
           <TagInput value={cap.targetMarkets} onChange={(val) => setIn('capabilities', 'targetMarkets', val)} suggestions={MARKET_SUGGESTIONS} placeholder={tx('Where would you like to sell?')} />
         </Field>
       </Card>
+      )}
 
+      {current.key === 'commercial' && (
       <Card title={tx('Commercial terms')} subtitle={tx('Indicative terms. Every order is confirmed by quotation.')}>
         <div className="grid gap-5 sm:grid-cols-3">
           <Field label={tx('Quoting currency')}>
@@ -147,8 +214,30 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange }) => {
           </Field>
         </div>
       </Card>
+      )}
 
-      <SaveBar dirty={form.dirty} saving={saving} onSave={save} onReset={form.reset} />
+      <div className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex items-center gap-3">
+          {step > 0 && <Button variant="secondary" onClick={() => goStep(step - 1)} disabled={saving}>← {tx('Back')}</Button>}
+          <p className="flex items-center gap-2 text-sm text-gray-500">
+            {thisDirty ? (
+              <><span className="h-2 w-2 rounded-full bg-amber-500" />{tx('Unsaved changes')}</>
+            ) : (
+              <span>{tx('Step {{n}} of {{total}}', { n: step + 1, total: STEPS.length })}</span>
+            )}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {thisDirty && <Button variant="ghost" onClick={form.reset} disabled={saving}>{tx('Discard')}</Button>}
+          {!isLast ? (
+            <Button loading={saving} onClick={() => goStep(step + 1)} className="sm:min-w-[170px]">{tx('Save & next')} →</Button>
+          ) : setupNext ? (
+            <Button loading={saving} onClick={finish} className="sm:min-w-[170px]">{tx('Save & next: {{section}}', { section: tx(setupNext.label) })} →</Button>
+          ) : (
+            <Button icon="check" loading={saving} onClick={finish} disabled={!thisDirty}>{thisDirty ? tx('Save changes') : tx('All changes saved')}</Button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

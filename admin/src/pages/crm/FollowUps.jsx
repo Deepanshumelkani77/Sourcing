@@ -1,515 +1,82 @@
-import React, { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import api from '../../config/axios'
 import { useAuth } from '../../context/AuthProvider'
-import { can } from '../../utils/permissions'
+import { can, FULL_ACCESS_ROLES } from '../../utils/permissions'
+import { useNotice } from '../../components/ops/OpsUI'
+import { FollowUpAgenda, FollowUpHistory, LeadPickerModal, ScheduleFollowUpModal, TIcon } from './leadTools'
 
 const FollowUps = () => {
   const { user } = useAuth()
-  const perm = (m, a = 'view') => can(user, m, a)
-  const [followUps, setFollowUps] = useState([])
-  const [todayFollowUps, setTodayFollowUps] = useState([])
-  const [overdueFollowUps, setOverdueFollowUps] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [showModal, setShowModal] = useState(false)
-  const [editingFollowUp, setEditingFollowUp] = useState(null)
-  const [activeTab, setActiveTab] = useState('all')
-  const [formData, setFormData] = useState({
-    leadId: '',
-    customerId: '',
-    type: 'Call',
-    scheduledDate: '',
-    completedDate: '',
-    status: 'Scheduled',
-    outcome: '',
-    notes: '',
-    nextFollowUpDate: '',
-    assignedTo: null,
-  })
+  const navigate = useNavigate()
+  const perm = (a) => can(user, 'followups', a)
+  const isManager = FULL_ACCESS_ROLES.includes(user?.role)
+  const [show, noticeNode] = useNotice()
+  const notify = useCallback((type, msg) => show(msg, type), [show])
+  const [tab, setTab] = useState('open')
+  const [leads, setLeads] = useState([])
+  const [employees, setEmployees] = useState([])
+  const [picking, setPicking] = useState(false)
+  const [scheduleFor, setScheduleFor] = useState(null)
+  const [agendaKey, setAgendaKey] = useState(0)
+
+  const loadLeads = useCallback(() => {
+    if (!can(user, 'leads', 'view')) return
+    api.get('/api/crm/leads').then((r) => setLeads(r.data?.data || [])).catch(() => {})
+  }, [user])
 
   useEffect(() => {
-    fetchFollowUps()
-  }, [])
+    loadLeads()
+    api.get('/api/crm/employees?forAssignment=true').then((r) => setEmployees(r.data?.data || [])).catch(() => {})
+  }, [loadLeads])
 
-  const fetchFollowUps = async () => {
-    try {
-      const [allRes, todayRes, overdueRes] = await Promise.all([
-        api.get('/api/crm/followups'),
-        api.get('/api/crm/followups/today'),
-        api.get('/api/crm/followups/overdue'),
-      ])
-      setFollowUps(allRes.data?.data || [])
-      setTodayFollowUps(todayRes.data?.data || [])
-      setOverdueFollowUps(overdueRes.data?.data || [])
-      setLoading(false)
-    } catch (err) {
-      console.error('Failed to fetch follow-ups:', err)
-      setLoading(false)
-    }
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    try {
-      // Get current user ID from localStorage
-      const user = JSON.parse(localStorage.getItem('user') || '{}')
-      const userId = user._id || user.id || user.adminId
-
-      console.log('User from localStorage:', user)
-      console.log('User ID:', userId)
-
-      // Clean up the data before sending - only send valid ObjectIds or exclude invalid ones
-      const dataToSend = {
-        type: formData.type,
-        scheduledDate: formData.scheduledDate,
-        completedDate: formData.completedDate || null,
-        status: formData.status,
-        outcome: formData.outcome || null,
-        notes: formData.notes || null,
-        nextFollowUpDate: formData.nextFollowUpDate || null,
-      }
-
-      // Only include assignedTo if we have a valid user ID
-      if (userId && /^[0-9a-fA-F]{24}$/.test(userId)) {
-        dataToSend.assignedTo = userId
-      }
-
-      // Only include leadId if it's a valid ObjectId
-      if (formData.leadId && /^[0-9a-fA-F]{24}$/.test(formData.leadId)) {
-        dataToSend.leadId = formData.leadId
-      }
-
-      // Only include customerId if it's a valid ObjectId
-      if (formData.customerId && /^[0-9a-fA-F]{24}$/.test(formData.customerId)) {
-        dataToSend.customerId = formData.customerId
-      }
-
-      console.log('Data being sent:', dataToSend)
-
-      if (editingFollowUp) {
-        await api.put(`/api/crm/followups/${editingFollowUp._id}`, dataToSend)
-      } else {
-        await api.post('/api/crm/followups', dataToSend)
-      }
-      setShowModal(false)
-      setEditingFollowUp(null)
-      resetForm()
-      fetchFollowUps()
-    } catch (err) {
-      console.error('Failed to save follow-up:', err)
-      console.error('Error response:', err.response?.data)
-      console.error('Form data being sent:', formData)
-      alert(`Failed to save follow-up: ${err.response?.data?.message || err.message}`)
-    }
-  }
-
-  const handleComplete = async (id) => {
-    try {
-      await api.put(`/api/crm/followups/${id}/complete`, {})
-      fetchFollowUps()
-    } catch (err) {
-      console.error('Failed to complete follow-up:', err)
-    }
-  }
-
-  const handleEdit = (followUp) => {
-    setEditingFollowUp(followUp)
-    setFormData({
-      leadId: followUp.leadId || '',
-      customerId: followUp.customerId || '',
-      type: followUp.type || 'Call',
-      scheduledDate: followUp.scheduledDate ? followUp.scheduledDate.split('T')[0] : '',
-      completedDate: followUp.completedDate ? followUp.completedDate.split('T')[0] : '',
-      status: followUp.status || 'Scheduled',
-      outcome: followUp.outcome || '',
-      notes: followUp.notes || '',
-      nextFollowUpDate: followUp.nextFollowUpDate ? followUp.nextFollowUpDate.split('T')[0] : '',
-      assignedTo: followUp.assignedTo || null,
-    })
-    setShowModal(true)
-  }
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this follow-up?')) return
-    try {
-      await api.delete(`/api/crm/followups/${id}`)
-      fetchFollowUps()
-    } catch (err) {
-      console.error('Failed to delete follow-up:', err)
-    }
-  }
-
-  const resetForm = () => {
-    setFormData({
-      leadId: '',
-      customerId: '',
-      type: 'Call',
-      scheduledDate: '',
-      completedDate: '',
-      status: 'Scheduled',
-      outcome: '',
-      notes: '',
-      nextFollowUpDate: '',
-      assignedTo: null,
-    })
-  }
-
-  const getStatusColor = (status) => {
-    const colors = {
-      Scheduled: 'bg-blue-100 text-blue-700',
-      Completed: 'bg-green-100 text-green-700',
-      Missed: 'bg-red-100 text-red-700',
-      Cancelled: 'bg-gray-100 text-gray-700',
-    }
-    return colors[status] || 'bg-gray-100 text-gray-700'
-  }
-
-  const getTypeIcon = (type) => {
-    const icons = {
-      Call: '📞',
-      Email: '📧',
-      WhatsApp: '💬',
-      Meeting: '👥',
-      Visit: '📍',
-      Other: '📝',
-    }
-    return icons[type] || '📝'
-  }
-
-  const getDisplayData = () => {
-    switch (activeTab) {
-      case 'today':
-        return todayFollowUps
-      case 'overdue':
-        return overdueFollowUps
-      default:
-        return followUps
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
-      </div>
-    )
-  }
-
-  const displayData = getDisplayData()
+  const openLead = (id) => (can(user, 'leads', 'view') ? navigate(`/crm/leads?open=${id}`) : null)
+  const notScheduled = useMemo(() => leads.filter((l) => !['Won', 'Lost', 'Junk', 'Duplicate'].includes(l.status) && !l.followUpDate).length, [leads])
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-gray-900">Follow-up Management</h2>
-        {perm('followups','create') && (
-        <button
-          onClick={() => {
-            resetForm()
-            setEditingFollowUp(null)
-            setShowModal(true)
-          }}
-          className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-        >
-          Schedule Follow-up
-        </button>
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-3xl font-extrabold tracking-tight text-gray-900">Follow-ups</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Plan, complete and review every customer touch-point
+            {notScheduled > 0 && (
+              <> · <button type="button" onClick={() => navigate('/crm/leads')} className="font-semibold text-amber-700 hover:underline">{notScheduled} open lead{notScheduled === 1 ? '' : 's'} with no follow-up</button></>
+            )}
+          </p>
+        </div>
+        {perm('create') && can(user, 'leads', 'view') && (
+          <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-2 self-start rounded-xl bg-gradient-to-r from-[#F41703] to-[#F97316] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#F41703]/25 transition hover:shadow-lg">
+            <TIcon name="calendar" /> Schedule follow-up
+          </button>
         )}
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Today's Follow-ups</p>
-              <p className="text-3xl font-bold text-blue-600 mt-2">{todayFollowUps.length}</p>
-            </div>
-            <span className="text-4xl">📅</span>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Overdue</p>
-              <p className="text-3xl font-bold text-red-600 mt-2">{overdueFollowUps.length}</p>
-            </div>
-            <span className="text-4xl">⚠️</span>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Total Follow-ups</p>
-              <p className="text-3xl font-bold text-green-600 mt-2">{followUps.length}</p>
-            </div>
-            <span className="text-4xl">📊</span>
-          </div>
-        </div>
+      <div className="inline-flex rounded-xl border border-gray-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Follow-up views">
+        {[['open', 'Upcoming & overdue', 'clock'], ['history', 'History & results', 'check']].map(([k, label, icon]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${tab === k ? 'bg-gradient-to-r from-[#F41703] to-[#F97316] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}>
+            <TIcon name={icon} /> {label}
+          </button>
+        ))}
       </div>
 
-      {/* Tabs */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200">
-        <div className="border-b border-gray-200">
-          <nav className="flex space-x-8 px-6">
-            <button
-              onClick={() => setActiveTab('all')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                activeTab === 'all'
-                  ? 'border-red-600 text-red-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              All ({followUps.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('today')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                activeTab === 'today'
-                  ? 'border-red-600 text-red-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Today ({todayFollowUps.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('overdue')}
-              className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                activeTab === 'overdue'
-                  ? 'border-red-600 text-red-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Overdue ({overdueFollowUps.length})
-            </button>
-          </nav>
-        </div>
-
-        {/* Follow-ups List */}
-        <div className="divide-y divide-gray-200">
-          {displayData.map((followUp) => (
-            <div key={followUp._id} className="p-6 hover:bg-gray-50">
-              <div className="flex items-start justify-between">
-                <div className="flex items-start gap-4">
-                  <div className="text-3xl">{getTypeIcon(followUp.type)}</div>
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-lg font-semibold text-gray-900">{followUp.type}</h3>
-                      <span className={`px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(followUp.status)}`}>
-                        {followUp.status}
-                      </span>
-                    </div>
-                    <p className="text-sm text-gray-600 mt-1">
-                      {followUp.leadId?.customerName || followUp.customerId?.customerName || 'Unknown'}
-                    </p>
-                    <div className="flex items-center gap-4 mt-2 text-sm text-gray-500">
-                      <span>Scheduled: {new Date(followUp.scheduledDate).toLocaleDateString()}</span>
-                      {followUp.completedDate && (
-                        <span>Completed: {new Date(followUp.completedDate).toLocaleDateString()}</span>
-                      )}
-                    </div>
-                    {followUp.notes && (
-                      <p className="text-sm text-gray-600 mt-2 bg-gray-50 p-2 rounded">
-                        {followUp.notes}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {followUp.status === 'Scheduled' && perm('followups','edit') && (
-                    <button
-                      onClick={() => handleComplete(followUp._id)}
-                      className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
-                    >
-                      Complete
-                    </button>
-                  )}
-                  {perm('followups','edit') && (
-                  <button
-                    onClick={() => handleEdit(followUp)}
-                    className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
-                  >
-                    Edit
-                  </button>
-                  )}
-                  {perm('followups','delete') && (
-                  <button
-                    onClick={() => handleDelete(followUp._id)}
-                    className="px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
-                  >
-                    Delete
-                  </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-          {displayData.length === 0 && (
-            <div className="text-center py-12 text-gray-500">No follow-ups found</div>
-          )}
-        </div>
-      </div>
-
-      {/* Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xl font-semibold text-gray-900">
-                  {editingFollowUp ? 'Edit Follow-up' : 'Schedule Follow-up'}
-                </h3>
-                <button
-                  onClick={() => {
-                    setShowModal(false)
-                    setEditingFollowUp(null)
-                    resetForm()
-                  }}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-                  <select
-                    value={formData.type}
-                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                  >
-                    <option value="Call">Call</option>
-                    <option value="Email">Email</option>
-                    <option value="WhatsApp">WhatsApp</option>
-                    <option value="Meeting">Meeting</option>
-                    <option value="Visit">Visit</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                  <select
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                  >
-                    <option value="Scheduled">Scheduled</option>
-                    <option value="Completed">Completed</option>
-                    <option value="Missed">Missed</option>
-                    <option value="Cancelled">Cancelled</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Lead ID (Optional)</label>
-                  <input
-                    type="text"
-                    value={formData.leadId}
-                    onChange={(e) => setFormData({ ...formData, leadId: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                    placeholder="Leave empty if not linked to a lead"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Customer ID (Optional)</label>
-                  <input
-                    type="text"
-                    value={formData.customerId}
-                    onChange={(e) => setFormData({ ...formData, customerId: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                    placeholder="Leave empty if not linked to a customer"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Scheduled Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={formData.scheduledDate}
-                    onChange={(e) => setFormData({ ...formData, scheduledDate: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Completed Date</label>
-                  <input
-                    type="date"
-                    value={formData.completedDate}
-                    onChange={(e) => setFormData({ ...formData, completedDate: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Outcome</label>
-                <select
-                  value={formData.outcome}
-                  onChange={(e) => setFormData({ ...formData, outcome: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                >
-                  <option value="">Select outcome</option>
-                  <option value="Interested">Interested</option>
-                  <option value="Not Interested">Not Interested</option>
-                  <option value="Follow-up Later">Follow-up Later</option>
-                  <option value="Quote Sent">Quote Sent</option>
-                  <option value="No Response">No Response</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                <textarea
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  rows={3}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Next Follow-up Date</label>
-                <input
-                  type="date"
-                  value={formData.nextFollowUpDate}
-                  onChange={(e) => setFormData({ ...formData, nextFollowUpDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowModal(false)
-                    setEditingFollowUp(null)
-                    resetForm()
-                  }}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                >
-                  {editingFollowUp ? 'Update Follow-up' : 'Schedule Follow-up'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {tab === 'open' ? (
+        <FollowUpAgenda key={agendaKey} user={user} isManager={isManager} leads={leads} employees={employees} canEdit={perm('edit')} onOpenLead={openLead} notify={notify} onChanged={loadLeads} />
+      ) : (
+        <FollowUpHistory user={user} isManager={isManager} leads={leads} employees={employees} onOpenLead={openLead} />
       )}
+
+      {picking && <LeadPickerModal leads={leads} onClose={() => setPicking(false)} onPick={(l) => { setPicking(false); setScheduleFor(l) }} />}
+      {scheduleFor && (
+        <ScheduleFollowUpModal
+          lead={scheduleFor}
+          employees={employees}
+          onClose={() => setScheduleFor(null)}
+          onSaved={(msg) => { notify('success', msg); setAgendaKey((k) => k + 1); setTab('open'); loadLeads() }}
+        />
+      )}
+      {noticeNode}
     </div>
   )
 }

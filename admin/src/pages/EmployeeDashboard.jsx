@@ -4,6 +4,7 @@ import api from '../config/axios'
 import { useAuth } from '../context/AuthProvider'
 import { can } from '../utils/permissions'
 import MySupplierFollowUps from '../components/suppliers/MySupplierFollowUps'
+import MyTasks from '../components/tasks/MyTasks'
 
 const CLOSED = ['Won', 'Lost', 'Junk', 'Duplicate']
 
@@ -57,6 +58,7 @@ const EmployeeDashboard = () => {
   const [leads, setLeads] = useState([])
   const [loading, setLoading] = useState(true)
   const [supplierOpen, setSupplierOpen] = useState(null)
+  const [taskCounts, setTaskCounts] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -86,9 +88,10 @@ const EmployeeDashboard = () => {
       overdue: scheduled.filter((f) => new Date(f.scheduledDate) < now).length,
       week: scheduled.filter((f) => { const d = new Date(f.scheduledDate); return d >= now && d <= weekEnd }).length,
       supplier: supplierOpen,
+      tasks: taskCounts ? taskCounts.open : null,
       leads: leads.filter((l) => !CLOSED.includes(l.status) && !CLOSED.includes(l.qualificationStatus)).length
     }
-  }, [followUps, leads, supplierOpen])
+  }, [followUps, leads, supplierOpen, taskCounts])
 
   const upcoming = useMemo(
     () => [...followUps].filter((f) => f.status === 'Scheduled').sort((a, b) => new Date(a.scheduledDate) - new Date(b.scheduledDate)).slice(0, 8),
@@ -101,6 +104,7 @@ const EmployeeDashboard = () => {
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
   const statCards = [
+    { label: 'Open tasks', value: stats.tasks ?? '–', sub: taskCounts?.overdue ? `${taskCounts.overdue} overdue` : '', color: '#2563EB', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
     { label: 'Follow-ups today', value: stats.today, color: '#F41703', icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
     { label: 'Overdue', value: stats.overdue, color: '#DC2626', icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z' },
     { label: 'Next 7 days', value: stats.week, color: '#D97706', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
@@ -126,7 +130,7 @@ const EmployeeDashboard = () => {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         {statCards.map((c) => (
           <div key={c.label} className="relative flex items-center gap-3 overflow-hidden rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
             <span className="pointer-events-none absolute -right-6 -top-6 h-16 w-16 rounded-full opacity-10" style={{ background: c.color }} />
@@ -136,10 +140,14 @@ const EmployeeDashboard = () => {
             <span className="min-w-0">
               <span className="block text-[11px] font-semibold uppercase tracking-wide text-gray-500">{c.label}</span>
               <span className="text-xl font-extrabold text-gray-900">{loading ? '–' : c.value}</span>
+              {c.sub && <span className="ml-1.5 text-[11px] font-semibold text-red-600">{c.sub}</span>}
             </span>
           </div>
         ))}
       </div>
+
+      {/* Tasks assigned by the main admin */}
+      <MyTasks onCountChange={setTaskCounts} />
 
       {/* Supplier communications this employee handles */}
       <MySupplierFollowUps canOpenSupplier={can(user, 'suppliers', 'view')} onCountChange={setSupplierOpen} />

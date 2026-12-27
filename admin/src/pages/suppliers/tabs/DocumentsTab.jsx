@@ -347,6 +347,7 @@ const DocumentsTab = ({ supplier, perms, readOnly, onChanged }) => {
                           <p className="max-w-[220px] truncate text-xs text-gray-400" title={d.file?.originalName}>
                             {d.file?.originalName} {d.file?.size ? `· ${fmtFileSize(d.file.size)}` : ''}
                           </p>
+                          {d.product?.productName && <p className="text-xs font-medium text-emerald-700">For product: {d.product.productName}</p>}
                           {d.notes && <p className="mt-1 max-w-xs text-xs text-gray-500">{d.notes}</p>}
                         </div>
                       </div>

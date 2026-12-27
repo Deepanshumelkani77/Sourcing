@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { tx, msg } from '../../../utils/portalText'
 
@@ -69,12 +69,42 @@ export const Button = ({ variant = 'primary', size = 'md', icon, loading, classN
   )
 }
 
-export const Card = ({ title, subtitle, actions, children, className, bodyClassName = 'p-5 sm:p-6' }) => (
+// A title with an info icon; hovering the title (or focusing the icon) opens a help card
+export const TipTitle = ({ tip, children, className }) => {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  const tipId = `${useId()}-tip`
+  return (
+    <span
+      ref={ref}
+      className={cx('inline-flex w-fit cursor-help items-center gap-1.5', className)}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onKeyDown={(e) => e.key === 'Escape' && open && (e.stopPropagation(), setOpen(false))}
+    >
+      {children}
+      <button
+        type="button"
+        aria-label={tx('About {{feature}}', { feature: tx(tip.title) })}
+        aria-describedby={open ? tipId : undefined}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={() => setOpen(true)}
+        className={cx('flex h-4 w-4 items-center justify-center rounded-full border text-[10px] font-bold leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]/40', open ? 'border-[#F41703] bg-[#F41703] text-white' : 'border-gray-300 text-gray-400 hover:border-[#F41703] hover:text-[#F41703]')}
+      >
+        i
+      </button>
+      <FieldTip tip={tip} open={open} anchorRef={ref} tipId={tipId} />
+    </span>
+  )
+}
+
+export const Card = ({ title, subtitle, actions, children, className, bodyClassName = 'p-5 sm:p-6', tip }) => (
   <section className={cx('rounded-2xl border border-gray-200 bg-white shadow-sm', className)}>
     {(title || actions) && (
       <header className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
-          {title && <h3 className="text-base font-semibold text-gray-900">{title}</h3>}
+          {title && <h3 className="text-base font-semibold text-gray-900">{tip ? <TipTitle tip={tip}>{title}</TipTitle> : title}</h3>}
           {subtitle && <p className="mt-0.5 text-sm text-gray-500">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -88,15 +118,109 @@ export const Badge = ({ className, children }) => (
   <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset', className)}>{children}</span>
 )
 
-export const Field = ({ label, required, hint, error, children, className, locked }) => {
+// Help card for a field: what to enter, good examples and what to avoid.
+// Opens while the label is hovered, or when its info icon has keyboard focus.
+const TIP_WIDTH = 320
+const FieldTip = ({ tip, open, anchorRef, tipId }) => {
+  const [pos, setPos] = useState(null)
+  const cardRef = useRef(null)
+  useLayoutEffect(() => {
+    if (!open) return setPos(null)
+    const place = () => {
+      const a = anchorRef.current?.getBoundingClientRect()
+      if (!a) return
+      const h = cardRef.current?.offsetHeight || 220
+      const width = Math.min(TIP_WIDTH, window.innerWidth - 24)
+      const left = Math.max(12, Math.min(a.left, window.innerWidth - width - 12))
+      const above = a.top - h - 10 >= 12
+      setPos({ left, width, top: above ? a.top - h - 10 : a.bottom + 10, above })
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [open, anchorRef])
+  if (!open) return null
+  return createPortal(
+    <div
+      ref={cardRef}
+      id={tipId}
+      role="tooltip"
+      style={pos ? { left: pos.left, top: pos.top, width: pos.width } : { left: -9999, top: 0, width: TIP_WIDTH }}
+      className="pointer-events-none fixed z-[1050] rounded-xl border border-gray-200 bg-white p-4 text-left shadow-xl ring-1 ring-black/5 animate-[fieldTipIn_140ms_ease-out]"
+    >
+      <p className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#F41703]/10 text-[11px] font-bold text-[#F41703]">i</span>
+        {tx(tip.title)}
+      </p>
+      <p className="mt-1.5 text-xs leading-relaxed text-gray-600">{tx(tip.text)}</p>
+      {tip.examples?.length > 0 && (
+        <div className="mt-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">{tx(tip.listTitle || 'Good examples')}</p>
+          <ul className="mt-1 space-y-1">
+            {tip.examples.map((ex) => (
+              <li key={ex} className="flex items-start gap-1.5 text-xs text-gray-700">
+                <Icon d={ICONS.check} className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" strokeWidth={2.4} />
+                <span>{tx(ex)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {tip.avoid && (
+        <p className="mt-3 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-800">
+          <span className="font-semibold">{tx('Avoid:')}</span> {tx(tip.avoid)}
+        </p>
+      )}
+      {tip.plan && (
+        <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700">
+          <Icon d={ICONS.star} className="h-3.5 w-3.5" strokeWidth={2.2} />
+          {tx(tip.plan)}
+        </p>
+      )}
+    </div>,
+    document.body
+  )
+}
+
+export const Field = ({ label, required, hint, error, children, className, locked, tip }) => {
   const id = useId()
+  const tipId = `${id}-tip`
+  const [tipOpen, setTipOpen] = useState(false)
+  const labelRef = useRef(null)
   const child = React.isValidElement(children) && !children.props.id ? React.cloneElement(children, { id }) : children
   return (
-    <div className={className}>
+    <div
+      className={className}
+      onKeyDown={tip ? (e) => e.key === 'Escape' && tipOpen && (e.stopPropagation(), setTipOpen(false)) : undefined}
+    >
       {label && (
-        <label htmlFor={id} className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700">
+        <label
+          ref={labelRef}
+          htmlFor={id}
+          // The help opens only over the label text and its info icon, not the inputs or buttons below
+          onMouseEnter={tip ? () => setTipOpen(true) : undefined}
+          onMouseLeave={tip ? () => setTipOpen(false) : undefined}
+          className={cx('mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700', tip && 'w-fit cursor-help')}
+        >
           {label}
           {required && <span className="text-[#F41703]">*</span>}
+          {tip && (
+            <button
+              type="button"
+              aria-label={tx('What to enter in {{field}}', { field: typeof label === 'string' ? label : tx(tip.title) })}
+              aria-describedby={tipOpen ? tipId : undefined}
+              onFocus={() => setTipOpen(true)}
+              onBlur={() => setTipOpen(false)}
+              onClick={(e) => { e.preventDefault(); setTipOpen(true) }}
+              className={cx('flex h-4 w-4 items-center justify-center rounded-full border text-[10px] font-bold leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]/40', tipOpen ? 'border-[#F41703] bg-[#F41703] text-white' : 'border-gray-300 text-gray-400 hover:border-[#F41703] hover:text-[#F41703]')}
+            >
+              i
+            </button>
+          )}
           {locked && (
             <span title={tx('Verified details can only be changed by our team')} className="inline-flex items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">
               <Icon d={ICONS.lock} className="h-3 w-3" strokeWidth={2.2} /> {' '}{tx('Locked')}
@@ -106,6 +230,7 @@ export const Field = ({ label, required, hint, error, children, className, locke
       )}
       {child}
       {error ? <p role="alert" className="mt-1 text-xs font-medium text-red-600">{msg(error)}</p> : hint && <p className="mt-1 text-xs text-gray-400">{hint}</p>}
+      {tip && <FieldTip tip={tip} open={tipOpen} anchorRef={labelRef} tipId={tipId} />}
     </div>
   )
 }
@@ -336,7 +461,7 @@ export const useForm = (initial) => {
     setValues(next)
     setSaved(next)
   }
-  return { values, setValues, set, setIn, dirty, reset, commit }
+  return { values, saved, setValues, set, setIn, dirty, reset, commit }
 }
 
 /* ---------------- subscription plan helpers ---------------- */

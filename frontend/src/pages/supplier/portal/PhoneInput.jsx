@@ -42,10 +42,10 @@ export const isValidPhone = (value) => {
 
 const portalCountryName = (c) => countryText(c.name)
 
-const PhoneInput = ({ value, onChange, placeholder, disabled, ariaLabel }) => {
+const PhoneInput = ({ value, onChange, placeholder, disabled, ariaLabel, defaultCountry = 'cn' }) => {
   const { t } = useTranslation()
   useFlagIcons(true)
-  const parsed = parsePhone(value)
+  const parsed = parsePhone(value, defaultCountry)
   // The chosen country is kept even while the number is still empty
   const [iso, setIso] = useState(parsed.iso)
   const number = parsed.number

@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../../config/axios'
 import PinCodeInput from '../../components/PinCodeInput'
 import { useAuth } from '../../context/AuthProvider'
-import { can } from '../../utils/permissions'
+import { can, FULL_ACCESS_ROLES } from '../../utils/permissions'
+import {
+  TransferLeadsModal, ScheduleFollowUpModal, CompleteFollowUpModal, BulkStatusModal,
+  OwnershipHistory, PipelineBoard, TYPE_META, TIcon, fmtWhen, LeadStatusModal
+} from './leadTools'
 import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet'
@@ -1738,240 +1742,7 @@ const Card = ({ title, children, className = '' }) => (
   </section>
 )
 
-/* Transfer lead ownership to another team member */
-const TransferLeadModal = ({ lead, employees, onClose, onSaved, notify }) => {
-  const currentOwner = lead.assignedTo && typeof lead.assignedTo === 'object' ? `${lead.assignedTo.firstName || ''} ${lead.assignedTo.lastName || ''}`.trim() : 'Unassigned'
-  const [form, setForm] = useState({ transferTo: '', transferDate: new Date().toISOString().split('T')[0], transferReason: '' })
-  const [saving, setSaving] = useState(false)
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
-  const inp = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15'
-
-  const submit = async () => {
-    if (!form.transferTo) {
-      notify?.('error', 'Please select the new owner.')
-      return
-    }
-    setSaving(true)
-    try {
-      const fromId = lead.assignedTo?._id || lead.assignedTo || null
-      await api.put(`/api/crm/leads/${lead._id}`, {
-        assignedTo: form.transferTo,
-        transferFrom: fromId,
-        transferTo: form.transferTo,
-        transferDate: form.transferDate || null,
-        transferReason: form.transferReason
-      })
-      await api.post(`/api/crm/leads/${lead._id}/activities`, {
-        type: 'Note',
-        subject: 'Lead transferred',
-        description: `Ownership transferred${form.transferReason ? ` — ${form.transferReason}` : ''}.`,
-        activityDate: new Date().toISOString()
-      }).catch(() => {})
-      notify?.('success', 'Lead ownership transferred.')
-      onSaved?.()
-      onClose()
-    } catch (e) {
-      notify?.('error', e.response?.data?.message || 'Failed to transfer lead.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-          <div>
-            <h3 className="text-base font-bold text-gray-900">Transfer Lead</h3>
-            <p className="text-xs text-gray-500">{nameOf(lead)} · {lead.leadNumber || ''}</p>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">✕</button>
-        </div>
-        <div className="space-y-4 p-5">
-          <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-600">
-            Current owner: <b className="text-gray-900">{currentOwner}</b>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Transfer to *</label>
-            <select value={form.transferTo} onChange={(e) => set('transferTo', e.target.value)} className={inp}>
-              <option value="">Select new owner...</option>
-              {employees.filter((e) => (e._id || e.id) !== (lead.assignedTo?._id || lead.assignedTo)).map((e) => (
-                <option key={e._id || e.id} value={e._id || e.id}>{e.firstName} {e.lastName}</option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Transfer date</label>
-              <input type="date" value={form.transferDate} onChange={(e) => set('transferDate', e.target.value)} className={inp} />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Reason</label>
-              <input type="text" value={form.transferReason} onChange={(e) => set('transferReason', e.target.value)} className={inp} placeholder="e.g. Territory change" />
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
-            <button onClick={submit} disabled={saving} className="rounded-lg bg-purple-600 px-5 py-2 text-sm font-bold text-white hover:bg-purple-700 disabled:opacity-50">
-              {saving ? 'Transferring...' : 'Transfer'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* Complete a follow-up with outcome and optional next follow-up */
-const CompleteFollowUpModal = ({ followUp, onClose, onSaved, notify }) => {
-  const OUTCOMES = ['Interested', 'Not Interested', 'Follow-up Later', 'Quote Sent', 'No Response']
-  const [form, setForm] = useState({ outcome: '', nextFollowUpDate: '', notes: '' })
-  const [saving, setSaving] = useState(false)
-  const inp = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15'
-
-  const submit = async () => {
-    if (!form.outcome) {
-      notify?.('error', 'Please select an outcome.')
-      return
-    }
-    setSaving(true)
-    try {
-      await api.put(`/api/crm/followups/${followUp._id}/complete`, {
-        outcome: form.outcome,
-        notes: form.notes || undefined,
-        nextFollowUpDate: form.nextFollowUpDate ? new Date(form.nextFollowUpDate).toISOString() : undefined
-      })
-      notify?.('success', 'Follow-up completed.')
-      onSaved?.()
-      onClose()
-    } catch (e) {
-      notify?.('error', e.response?.data?.message || 'Failed to complete follow-up.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-          <div>
-            <h3 className="text-base font-bold text-gray-900">Complete Follow-up</h3>
-            <p className="text-xs text-gray-500">{followUp.type} · {fmtDateTime(followUp.scheduledDate)}</p>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">✕</button>
-        </div>
-        <div className="space-y-4 p-5">
-          <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Outcome *</label>
-            <select value={form.outcome} onChange={(e) => setForm((f) => ({ ...f, outcome: e.target.value }))} className={inp}>
-              <option value="">Select outcome...</option>
-              {OUTCOMES.map((o) => <option key={o} value={o}>{o}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Next follow-up date (optional)</label>
-            <input type="datetime-local" value={form.nextFollowUpDate} onChange={(e) => setForm((f) => ({ ...f, nextFollowUpDate: e.target.value }))} className={inp} />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Notes</label>
-            <textarea rows={2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} className={inp} placeholder="What happened?" />
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
-            <button onClick={submit} disabled={saving} className="rounded-lg bg-green-600 px-5 py-2 text-sm font-bold text-white hover:bg-green-700 disabled:opacity-50">
-              {saving ? 'Saving...' : 'Mark complete'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* Schedule a follow-up for a lead (creates a FollowUp record) */
-const FOLLOWUP_TYPES = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other']
-
-const FollowUpModal = ({ lead, employees, onClose, onSaved, notify }) => {
-  const [form, setForm] = useState({ type: 'Call', scheduledDate: '', notes: '', assignedTo: '' })
-  const [saving, setSaving] = useState(false)
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
-
-  const submit = async () => {
-    if (!form.scheduledDate) {
-      notify?.('error', 'Please choose a date & time for the follow-up.')
-      return
-    }
-    setSaving(true)
-    try {
-      await api.post('/api/crm/followups', {
-        leadId: lead._id,
-        type: form.type,
-        scheduledDate: new Date(form.scheduledDate).toISOString(),
-        notes: form.notes,
-        assignedTo: form.assignedTo || undefined
-      })
-      notify?.('success', 'Follow-up scheduled.')
-      onSaved?.()
-      onClose()
-    } catch (e) {
-      notify?.('error', e.response?.data?.message || 'Failed to schedule follow-up.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const inp = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15'
-
-  return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-          <div>
-            <h3 className="text-base font-bold text-gray-900">Schedule Follow-up</h3>
-            <p className="text-xs text-gray-500">{nameOf(lead)} · {lead.leadNumber || ''}</p>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">✕</button>
-        </div>
-        <div className="space-y-4 p-5">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Type</label>
-              <select value={form.type} onChange={(e) => set('type', e.target.value)} className={inp}>
-                {FOLLOWUP_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Date & time *</label>
-              <input type="datetime-local" value={form.scheduledDate} onChange={(e) => set('scheduledDate', e.target.value)} className={inp} />
-            </div>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Assign to</label>
-            <select value={form.assignedTo} onChange={(e) => set('assignedTo', e.target.value)} className={inp}>
-              <option value="">Me (default)</option>
-              {employees.map((e) => (
-                <option key={e._id} value={e._id}>{e.firstName} {e.lastName}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Notes</label>
-            <textarea rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} className={inp} placeholder="What should happen in this follow-up?" />
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
-            <button onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
-            <button onClick={submit} disabled={saving} className="rounded-lg bg-[#F41703] px-5 py-2 text-sm font-bold text-white hover:bg-[#d31402] disabled:opacity-50">
-              {saving ? 'Scheduling...' : 'Schedule'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employees = [] }) => {
+const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employees = [], allLeads = [] }) => {
   const { user } = useAuth()
   const perm = (m, a = 'view') => can(user, m, a)
   const [tab, setTab] = useState('overview')
@@ -1984,6 +1755,10 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
   const [showTransfer, setShowTransfer] = useState(false)
   const [followUps, setFollowUps] = useState([])
   const [completing, setCompleting] = useState(null)
+  const [rescheduling, setRescheduling] = useState(null)
+  const [showStatus, setShowStatus] = useState(false)
+  const [deletingFu, setDeletingFu] = useState(null)
+  const [historyKey, setHistoryKey] = useState(0)
   const subjectRef = useRef(null)
 
   const loadActivities = useCallback(async () => {
@@ -2016,10 +1791,31 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
   }, [loadActivities])
 
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      if (document.querySelectorAll('[aria-modal="true"]').length > 1) return // a window is open on top
+      onClose()
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  const fuSaved = (msg) => {
+    notify('success', msg)
+    loadFollowUps()
+    loadActivities()
+    onChanged?.()
+  }
+
+  const removeFollowUp = async (fu) => {
+    try {
+      await api.delete(`/api/crm/followups/${fu._id}`)
+      setDeletingFu(null)
+      fuSaved('Follow-up deleted.')
+    } catch (err) {
+      notify('error', `Could not delete the follow-up: ${err.response?.data?.message || err.message}`)
+    }
+  }
 
   const addActivity = async (e) => {
     e.preventDefault()
@@ -2066,6 +1862,9 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
   }
 
   const due = dueInfo(lead)
+  const openFollowUps = followUps.filter((f) => f.status === 'Scheduled').sort((a, b) => new Date(a.scheduledDate) - new Date(b.scheduledDate))
+  const pastFollowUps = followUps.filter((f) => f.status !== 'Scheduled').sort((a, b) => new Date(b.completedDate || b.scheduledDate) - new Date(a.completedDate || a.scheduledDate))
+  const nextFu = openFollowUps[0]
   const band = scoreBand(lead.leadScore ?? 0)
   const mobile = lead.mobileNumber || lead.phone
   const timelineNear = NEAR_TIMELINES.includes(lead.purchaseTimeline)
@@ -2107,6 +1906,9 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Pill cls={STATUS_COLORS[lead.status] || TONE.gray}>{lead.status}</Pill>
+                  {lead.qualificationStatus && lead.qualificationStatus !== lead.status && (
+                    <Pill cls={['Qualified', 'Won'].includes(lead.qualificationStatus) ? TONE.green : ['Lost', 'Disqualified', 'Not Qualified'].includes(lead.qualificationStatus) ? TONE.red : lead.qualificationStatus === 'On Hold' ? TONE.amber : TONE.gray}>{lead.qualificationStatus}</Pill>
+                  )}
                   {lead.leadRating && <Pill cls={RATING_COLORS[lead.leadRating] || TONE.gray}>{lead.leadRating}</Pill>}
                   {lead.leadGrade && <Pill cls={GRADE_COLORS[lead.leadGrade] || TONE.gray}>Grade {lead.leadGrade}</Pill>}
                   {due?.overdue && <Pill cls={TONE.red}>{due.label}</Pill>}
@@ -2141,6 +1943,11 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
             </button>
             )}
             {perm('leads','edit') && (
+            <button onClick={() => setShowStatus(true)} className={`${actionBtn} bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}>
+              <Icon name="check" /> Status
+            </button>
+            )}
+            {perm('leads','edit') && (
             <button onClick={() => setShowTransfer(true)} className={`${actionBtn} bg-purple-50 text-purple-700 hover:bg-purple-100`}>
               <Icon name="userPlus" /> Transfer
             </button>
@@ -2163,7 +1970,8 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
           {[
             ['overview', 'Overview'],
             ['qualification', 'Qualification'],
-            ['followups', `Follow-ups${followUps.length ? ` (${followUps.length})` : ''}`],
+            ['followups', `Follow-ups${openFollowUps.length ? ` (${openFollowUps.length})` : ''}`],
+            ['activity', `Activity${activities.length ? ` (${activities.length})` : ''}`],
           ].map(([id, label]) => (
             <button
               key={id}
@@ -2191,6 +1999,14 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
                         <Pill cls={TONE[due.tone]}>{due.label}</Pill>
                         {lead.followUpDate && <span className="text-sm font-medium text-gray-700">{fmtDate(lead.followUpDate)}</span>}
                       </div>
+                      {nextFu ? (
+                        <button type="button" onClick={() => setTab('followups')} className="flex w-full items-center gap-2 rounded-lg bg-orange-50 px-3 py-2 text-left text-sm text-gray-800 hover:bg-orange-100">
+                          <TIcon name={(TYPE_META[nextFu.type] || TYPE_META.Other).icon} className="h-4 w-4 text-[#F41703]" />
+                          <span className="min-w-0 flex-1 truncate"><b>{nextFu.type}</b> · {fmtWhen(nextFu.scheduledDate)}</span>
+                        </button>
+                      ) : perm('followups','create') && (
+                        <button type="button" onClick={() => setShowFollowUp(true)} className="text-sm font-semibold text-[#F41703] hover:underline">+ Schedule a follow-up</button>
+                      )}
                       <p className="text-sm text-gray-700">
                         <span className="text-gray-400">Action:</span> <b>{lead.nextAction || 'Not set'}</b>
                       </p>
@@ -2330,6 +2146,15 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
                 />
               </Card>
 
+              <Card title="Ownership">
+                <OwnershipHistory lead={lead} refreshKey={historyKey} />
+                {perm('leads','edit') && (
+                  <button type="button" onClick={() => setShowTransfer(true)} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100">
+                    <Icon name="userPlus" className="h-3.5 w-3.5" /> Transfer to someone else
+                  </button>
+                )}
+              </Card>
+
               {lead.notes && (
                 <Card title="Remarks">
                   <p className="whitespace-pre-wrap text-sm text-gray-700">{lead.notes}</p>
@@ -2436,97 +2261,185 @@ const LeadDrawer = ({ lead, onClose, onEdit, onDelete, onChanged, notify, employ
           )}
 
           {tab === 'followups' && (
-            <Card title="Follow-up history">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="text-xs text-gray-500">{followUps.length} follow-up{followUps.length === 1 ? '' : 's'} scheduled for this lead</p>
-                {perm('followups','create') && (
-                <button onClick={() => setShowFollowUp(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#F41703] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#d31402]">
-                  <Icon name="plus" className="h-3.5 w-3.5" /> Schedule follow-up
-                </button>
-                )}
-              </div>
-              {followUps.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-gray-300 py-8 text-center text-sm text-gray-500">No follow-ups yet. Schedule the first one.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {[...followUps].sort((a, b) => new Date(b.scheduledDate) - new Date(a.scheduledDate)).map((fu) => {
-                    const statusCls = { Scheduled: 'bg-blue-50 text-blue-700 ring-blue-600/20', Completed: 'bg-green-50 text-green-700 ring-green-600/20', Missed: 'bg-red-50 text-red-700 ring-red-600/20', Cancelled: 'bg-gray-100 text-gray-500 ring-gray-500/20' }[fu.status] || 'bg-gray-100 text-gray-600 ring-gray-500/20'
-                    const assignee = fu.assignedTo && typeof fu.assignedTo === 'object' ? `${fu.assignedTo.firstName || ''} ${fu.assignedTo.lastName || ''}`.trim() : ''
-                    const overdue = fu.status === 'Scheduled' && new Date(fu.scheduledDate) < new Date()
-                    return (
-                      <li key={fu._id} className="flex items-start gap-3 rounded-xl border border-gray-200 px-4 py-3">
-                        <span className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-orange-50 text-[#F41703]">
-                          <Icon name="clock" className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-bold text-gray-900">{fu.type}</span>
-                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ring-1 ${statusCls}`}>{fu.status}</span>
-                            {overdue && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Overdue</span>}
+            <>
+              <Card title="Upcoming">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <p className="text-xs text-gray-500">{openFollowUps.length ? `${openFollowUps.length} open follow-up${openFollowUps.length === 1 ? '' : 's'}` : 'Nothing scheduled'}</p>
+                  {perm('followups','create') && (
+                    <button onClick={() => setShowFollowUp(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-[#F41703] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#d31402]">
+                      <Icon name="plus" className="h-3.5 w-3.5" /> Schedule follow-up
+                    </button>
+                  )}
+                </div>
+                {openFollowUps.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-gray-300 py-8 text-center text-sm text-gray-500">{isClosed(lead) ? 'This lead is closed.' : 'No open follow-ups. Schedule the next step so this lead does not go cold.'}</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {openFollowUps.map((fu) => {
+                      const meta = TYPE_META[fu.type] || TYPE_META.Other
+                      const assignee = fu.assignedTo && typeof fu.assignedTo === 'object' ? `${fu.assignedTo.firstName || ''} ${fu.assignedTo.lastName || ''}`.trim() : ''
+                      const overdue = new Date(fu.scheduledDate) < new Date()
+                      return (
+                        <li key={fu._id} className="flex items-start gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3" style={overdue ? { boxShadow: 'inset 3px 0 0 #DC2626' } : undefined}>
+                          <span className={`mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${meta.cls}`}>
+                            <TIcon name={meta.icon} className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-bold text-gray-900">{fu.type}</span>
+                              {overdue && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Overdue</span>}
+                            </div>
+                            <p className="mt-0.5 text-xs text-gray-500">
+                              {fmtWhen(fu.scheduledDate)}
+                              {assignee && ` · ${assignee}`}
+                            </p>
+                            {fu.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-gray-600">{fu.notes}</p>}
                           </div>
-                          <p className="mt-0.5 text-xs text-gray-500">
-                            {fmtDateTime(fu.scheduledDate)}
-                            {assignee && ` · ${assignee}`}
-                            {fu.completedDate && ` · done ${fmtDate(fu.completedDate)}`}
-                          </p>
-                          {fu.outcome && <p className="mt-0.5 text-xs font-medium text-gray-600">Outcome: {fu.outcome}</p>}
-                          {fu.notes && <p className="mt-0.5 truncate text-xs text-gray-500">{fu.notes}</p>}
-                        </div>
-                        {fu.status === 'Scheduled' && (
-                          <div className="flex flex-shrink-0 gap-1.5">
+                          <div className="flex flex-shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
                             {perm('followups','edit') && (
-                            <button onClick={() => setCompleting(fu)} className="rounded-lg bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700 hover:bg-green-100">Complete</button>
+                              <button onClick={() => setCompleting(fu)} className="inline-flex items-center gap-1 rounded-lg bg-green-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-green-700"><Icon name="check" className="h-3 w-3" sw={3} />Done</button>
                             )}
-                            {perm('followups','delete') && (
-                            <button
-                              onClick={async () => {
-                                if (!window.confirm('Delete this follow-up?')) return
-                                try {
-                                  await api.delete(`/api/crm/followups/${fu._id}`)
-                                  loadFollowUps(); onChanged?.()
-                                } catch (e) { notify?.('error', 'Failed to delete follow-up') }
-                              }}
-                              className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-100"
-                            >
-                              Delete
-                            </button>
+                            {perm('followups','edit') && (
+                              <button onClick={() => setRescheduling(fu)} className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-gray-700 hover:border-[#F41703] hover:text-[#F41703]">Reschedule</button>
+                            )}
+                            {perm('followups','delete') && (deletingFu === fu._id ? (
+                              <span className="flex items-center gap-1">
+                                <button onClick={() => removeFollowUp(fu)} className="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700">Delete</button>
+                                <button onClick={() => setDeletingFu(null)} className="rounded-lg px-2 py-1 text-xs font-semibold text-gray-500 hover:bg-gray-100">Keep</button>
+                              </span>
+                            ) : (
+                              <button onClick={() => setDeletingFu(fu._id)} aria-label="Delete follow-up" title="Delete" className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"><Icon name="trash" className="h-3.5 w-3.5" /></button>
+                            ))}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </Card>
+              {pastFollowUps.length > 0 && (
+                <Card title={`History (${pastFollowUps.length})`}>
+                  <ul className="space-y-2">
+                    {pastFollowUps.map((fu) => {
+                      const meta = TYPE_META[fu.type] || TYPE_META.Other
+                      const assignee = fu.assignedTo && typeof fu.assignedTo === 'object' ? `${fu.assignedTo.firstName || ''} ${fu.assignedTo.lastName || ''}`.trim() : ''
+                      
+                      return (
+                        <li key={fu._id} className="flex items-start gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3">
+                          <span className={`mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${meta.cls}`}>
+                            <TIcon name={meta.icon} className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-bold text-gray-900">{fu.type}</span>
+                              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ring-1 ${fu.status === 'Completed' ? 'bg-green-50 text-green-700 ring-green-600/20' : 'bg-gray-100 text-gray-500 ring-gray-500/20'}`}>{fu.status}</span>
+                              {fu.outcome && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">{fu.outcome}</span>}
+                            </div>
+                            <p className="mt-0.5 text-xs text-gray-500">
+                              {fu.completedDate ? `Done ${fmtWhen(fu.completedDate)}` : fmtWhen(fu.scheduledDate)}
+                              {assignee && ` · ${assignee}`}
+                            </p>
+                            {fu.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-gray-600">{fu.notes}</p>}
+                          </div>
+                          
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </Card>
+              )}
+            </>
+          )}
+
+          {tab === 'activity' && (
+            <>
+              {perm('leads','edit') && (
+                <Card title="Log an activity">
+                  <form onSubmit={addActivity} className="space-y-3">
+                    <div className="flex flex-wrap gap-2">
+                      {QUICK_LOG.map(([type, label]) => (
+                        <button key={type} type="button" onClick={() => setForm((f) => ({ ...f, type }))} aria-pressed={form.type === type}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${form.type === type ? 'border-[#F41703] bg-[#F41703] text-white' : 'border-gray-200 text-gray-600 hover:border-[#F41703]/50'}`}>
+                          <Icon name={ACTIVITY_ICON[type] || 'note'} className="h-3.5 w-3.5" /> {label}
+                        </button>
+                      ))}
+                      <select value={QUICK_LOG.some(([t]) => t === form.type) ? '' : form.type} onChange={(e) => e.target.value && setForm((f) => ({ ...f, type: e.target.value }))} aria-label="Other activity type" className="rounded-full border border-gray-200 px-3 py-1 text-xs text-gray-600">
+                        <option value="">More…</option>
+                        {ACTIVITY_TYPES.filter((t) => !QUICK_LOG.some(([q]) => q === t)).map((t) => <option key={t} value={t}>{t}</option>)}
+                      </select>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-[1fr_190px]">
+                      <input ref={subjectRef} required value={form.subject} onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))} placeholder="Subject, e.g. Discussed pricing for 2,000 units" aria-label="Subject" className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15" />
+                      <input type="datetime-local" value={form.activityDate} max={toDateTimeInput(new Date())} onChange={(e) => setForm((f) => ({ ...f, activityDate: e.target.value }))} aria-label="When" className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#F41703]" />
+                    </div>
+                    <textarea rows={2} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} placeholder="Details (optional)" aria-label="Details" className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#F41703] focus:ring-2 focus:ring-[#F41703]/15" />
+                    <div className="flex items-center justify-between gap-3">
+                      <input value={form.outcome} onChange={(e) => setForm((f) => ({ ...f, outcome: e.target.value }))} placeholder="Outcome (optional)" aria-label="Outcome" className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#F41703]" />
+                      <button type="submit" disabled={adding || !form.subject.trim()} className="rounded-lg bg-[#F41703] px-4 py-2 text-sm font-bold text-white hover:bg-[#d31402] disabled:opacity-50">{adding ? 'Saving…' : 'Log activity'}</button>
+                    </div>
+                  </form>
+                </Card>
+              )}
+              <Card title="Timeline">
+                {loadingActs ? (
+                  <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-gray-100" />)}</div>
+                ) : activities.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-gray-500">No activity recorded yet.</p>
+                ) : (
+                  <ol className="relative space-y-4 border-l-2 border-gray-100 pl-6">
+                    {activities.map((a) => {
+                      const sys = a.type === 'System'
+                      return (
+                        <li key={a._id} className="group relative">
+                          <span className={`absolute -left-[37px] top-0 flex h-7 w-7 items-center justify-center rounded-full ring-4 ring-gray-50 ${sys ? 'bg-gray-100 text-gray-500' : 'bg-orange-50 text-[#F41703]'}`}>
+                            <Icon name={sys ? 'refresh' : ACTIVITY_ICON[a.type] || 'note'} className="h-3.5 w-3.5" />
+                          </span>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-gray-900">{a.subject || a.type}</p>
+                              <p className="text-xs text-gray-500">
+                                {sys ? 'System' : a.type} · {fmtWhen(a.activityDate || a.createdAt)}
+                                {a.createdBy && typeof a.createdBy === 'object' ? ` · ${[a.createdBy.firstName, a.createdBy.lastName].filter(Boolean).join(' ')}` : ''}
+                              </p>
+                              {a.description && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{a.description}</p>}
+                              {a.outcome && <p className="mt-1 text-xs font-semibold text-gray-600">Outcome: {a.outcome}</p>}
+                            </div>
+                            {!sys && perm('leads','delete') && (
+                              <button type="button" onClick={() => deleteActivity(a._id)} aria-label="Delete activity" title="Delete" className="rounded-lg p-1.5 text-gray-300 opacity-0 transition hover:bg-red-50 hover:text-red-600 focus:opacity-100 group-hover:opacity-100">
+                                <Icon name="trash" className="h-3.5 w-3.5" />
+                              </button>
                             )}
                           </div>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </Card>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
+              </Card>
+            </>
           )}
         </div>
       </aside>
 
       {showFollowUp && (
-        <FollowUpModal
-          lead={lead}
-          employees={employees}
-          notify={notify}
-          onClose={() => setShowFollowUp(false)}
-          onSaved={() => { loadFollowUps(); onChanged?.() }}
-        />
+        <ScheduleFollowUpModal lead={lead} employees={employees} onClose={() => setShowFollowUp(false)} onSaved={fuSaved} />
       )}
-      {showTransfer && (
-        <TransferLeadModal
-          lead={lead}
-          employees={employees}
-          notify={notify}
-          onClose={() => setShowTransfer(false)}
-          onSaved={onChanged}
-        />
+      {rescheduling && (
+        <ScheduleFollowUpModal lead={lead} followUp={rescheduling} employees={employees} onClose={() => setRescheduling(null)} onSaved={fuSaved} />
+      )}
+      {showStatus && (
+        <LeadStatusModal lead={lead} statuses={STATUSES} onClose={() => setShowStatus(false)} onSaved={(msg) => { notify('success', msg); loadActivities(); onChanged?.() }} />
       )}
       {completing && (
-        <CompleteFollowUpModal
-          followUp={completing}
-          notify={notify}
-          onClose={() => setCompleting(null)}
-          onSaved={() => { loadFollowUps(); onChanged?.() }}
+        <CompleteFollowUpModal followUp={completing} lead={lead} onClose={() => setCompleting(null)} onSaved={fuSaved} />
+      )}
+      {showTransfer && (
+        <TransferLeadsModal
+          leads={[lead]}
+          allLeads={allLeads}
+          employees={employees}
+          onClose={() => setShowTransfer(false)}
+          onDone={(msg) => { notify('success', msg); setHistoryKey((k) => k + 1); loadFollowUps(); loadActivities(); onChanged?.() }}
         />
       )}
     </div>
@@ -2818,9 +2731,24 @@ const Leads = () => {
   const [pageSize, setPageSize] = useState(10)
   const [formState, setFormState] = useState(null) // { lead }
   const [showBulk, setShowBulk] = useState(false)
-  const [viewId, setViewId] = useState(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [viewId, setViewId] = useState(() => searchParams.get('open'))
   const [confirm, setConfirm] = useState(null)
   const [toasts, setToasts] = useState([])
+  const [view, setView] = useState(() => {
+    const v = typeof localStorage !== 'undefined' && localStorage.getItem('leads.view')
+    return ['table', 'pipeline'].includes(v) ? v : 'table'
+  })
+  const [selected, setSelected] = useState(() => new Set())
+  const [transferFor, setTransferFor] = useState(null) // array of leads
+  const [followUpFor, setFollowUpFor] = useState(null) // lead
+  const [statusFor, setStatusFor] = useState(null) // lead
+  const [bulkStatus, setBulkStatus] = useState(false)
+  const isManager = FULL_ACCESS_ROLES.includes(user?.role)
+  const changeView = (v) => {
+    setView(v)
+    try { localStorage.setItem('leads.view', v) } catch (e) { /* ignore */ }
+  }
 
   const notify = useCallback((type, message) => {
     const id = Date.now() + Math.random()
@@ -2855,7 +2783,23 @@ const Leads = () => {
     fetchEmployees()
   }, [fetchLeads, fetchEmployees])
 
+  useEffect(() => {
+    if (searchParams.get('open')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('open')
+      setSearchParams(next, { replace: true })
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => setPage(1), [search, statusFilter, ratingFilter, sourceFilter, ownerFilter, quickView, sortKey, pageSize])
+  useEffect(() => {
+    setSelected((s) => {
+      if (!s.size) return s
+      const ids = new Set(leads.map((l) => l._id))
+      const n = new Set([...s].filter((id) => ids.has(id)))
+      return n.size === s.size ? s : n
+    })
+  }, [leads])
 
   /* ---------- derived data ---------- */
   const viewLead = useMemo(() => leads.find((l) => l._id === viewId) || null, [leads, viewId])
@@ -2898,6 +2842,62 @@ const Leads = () => {
     setQuickView('all')
   }
 
+  const selectedLeads = useMemo(() => leads.filter((l) => selected.has(l._id)), [leads, selected])
+  const pageAllSelected = paged.length > 0 && paged.every((l) => selected.has(l._id))
+  const pageSomeSelected = paged.some((l) => selected.has(l._id))
+  const toggleSelect = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const togglePage = () => setSelected((s) => {
+    const n = new Set(s)
+    if (pageAllSelected) paged.forEach((l) => n.delete(l._id))
+    else paged.forEach((l) => n.add(l._id))
+    return n
+  })
+  const selectAllFiltered = () => setSelected(new Set(filtered.map((l) => l._id)))
+  const clearSelection = () => setSelected(new Set())
+
+  const applyBulkStatus = async (status) => {
+    const res = await api.post('/api/crm/leads/bulk-status', { leadIds: [...selected], status })
+    const n = res.data?.data?.updated ?? 0
+    await fetchLeads()
+    clearSelection()
+    notify('success', n ? `${n} lead${n === 1 ? '' : 's'} moved to ${status}.` : `The selected leads were already ${status}.`)
+  }
+
+  const askBulkDelete = () => {
+    const ids = [...selected]
+    setConfirm({
+      title: `Delete ${ids.length} lead${ids.length === 1 ? '' : 's'}?`,
+      message: 'The selected leads, their follow-ups and activity history will be permanently removed. This cannot be undone.',
+      confirmLabel: `Delete ${ids.length} lead${ids.length === 1 ? '' : 's'}`,
+      danger: true,
+      onConfirm: async () => {
+        setConfirm(null)
+        try {
+          const res = await api.post('/api/crm/leads/bulk-delete', { leadIds: ids })
+          if (ids.includes(viewId)) setViewId(null)
+          clearSelection()
+          await fetchLeads()
+          notify('success', `${res.data?.data?.deleted ?? ids.length} lead${ids.length === 1 ? '' : 's'} deleted.`)
+        } catch (err) {
+          notify('error', `Could not delete the leads: ${err.response?.data?.message || err.message}`)
+        }
+      }
+    })
+  }
+
+  const moveLead = async (lead, status) => {
+    const prev = lead.status
+    setLeads((ls) => ls.map((l) => (l._id === lead._id ? { ...l, status } : l)))
+    try {
+      await api.post('/api/crm/leads/bulk-status', { leadIds: [lead._id], status })
+      notify('success', `${nameOf(lead)} moved to ${status}.`)
+      fetchLeads()
+    } catch (err) {
+      setLeads((ls) => ls.map((l) => (l._id === lead._id ? { ...l, status: prev } : l)))
+      notify('error', `Could not move the lead: ${err.response?.data?.message || err.message}`)
+    }
+  }
+
   /* ---------- actions ---------- */
   const handleSaved = async ({ editing, becameQualified, leadId }) => {
     setFormState(null)
@@ -2908,7 +2908,7 @@ const Leads = () => {
   const askDelete = (lead) =>
     setConfirm({
       title: 'Delete this lead?',
-      message: `${nameOf(lead)}${lead.leadNumber ? ` (${lead.leadNumber})` : ''} and its activity history will be permanently removed.`,
+      message: `${nameOf(lead)}${lead.leadNumber ? ` (${lead.leadNumber})` : ''}, its follow-ups and activity history will be permanently removed.`,
       confirmLabel: 'Delete lead',
       danger: true,
       onConfirm: async () => {
@@ -2924,9 +2924,9 @@ const Leads = () => {
       }
     })
 
-  const exportCsv = () => {
+  const exportCsv = (list = filtered) => {
     const head = ['Lead ID', 'Name', 'Company', 'Mobile', 'Email', 'City', 'State', 'Country', 'Source', 'Status', 'Stage', 'Rating', 'Score', 'Grade', 'Owner', 'Next follow-up', 'Next action', 'Requirement', 'Created']
-    const rows = filtered.map((l) => [
+    const rows = list.map((l) => [
       l.leadNumber, nameOf(l), l.companyName, l.mobileNumber || l.phone, l.email, l.city, l.state, l.country, l.source, l.status, l.leadStage, l.leadRating,
       l.leadScore ?? 0, l.leadGrade, ownerName(l), l.followUpDate ? toDateInput(l.followUpDate) : '', l.nextAction, l.productRequirement, l.createdAt ? toDateInput(l.createdAt) : ''
     ])
@@ -2937,7 +2937,7 @@ const Leads = () => {
     a.download = `leads-${todayStr()}.csv`
     a.click()
     URL.revokeObjectURL(url)
-    notify('success', `Exported ${filtered.length} lead${filtered.length === 1 ? '' : 's'}.`)
+    notify('success', `Exported ${list.length} lead${list.length === 1 ? '' : 's'}.`)
   }
 
   const selectCls = 'rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 shadow-sm outline-none transition focus:border-transparent focus:ring-2 focus:ring-[#F41703]'
@@ -2949,14 +2949,17 @@ const Leads = () => {
         <div>
           <h2 className="text-3xl font-extrabold tracking-tight text-gray-900">Lead Management</h2>
           <p className="mt-1 text-sm text-gray-500">
-            {leads.length} total leads · {conversion}% converted
+            {leads.length} total leads
+            {counts.today > 0 && <> · <button type="button" onClick={() => setQuickView('today')} className="font-semibold text-amber-700 hover:underline">{counts.today} due today</button></>}
+            {counts.overdue > 0 && <> · <button type="button" onClick={() => setQuickView('overdue')} className="font-semibold text-red-700 hover:underline">{counts.overdue} overdue</button></>}
+            {' '}· {conversion}% converted
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => { setLoading(true); fetchLeads() }} aria-label="Refresh" title="Refresh" className={`rounded-xl border border-gray-200 bg-white p-2.5 text-gray-600 shadow-sm hover:text-[#F41703] ${ring}`}>
             <Icon name="refresh" className={`h-5 w-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <button onClick={exportCsv} disabled={!filtered.length} className={`inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm hover:border-[#F41703] hover:text-[#F41703] disabled:opacity-50 ${ring}`}>
+          <button onClick={() => exportCsv()} disabled={!filtered.length} className={`inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm hover:border-[#F41703] hover:text-[#F41703] disabled:opacity-50 ${ring}`}>
             <Icon name="download" /> Export CSV
           </button>
           {perm('leads','create') && (
@@ -3001,7 +3004,28 @@ const Leads = () => {
         })}
       </div>
 
-    
+      {/* View switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl border border-gray-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Lead views">
+          {[
+            ['table', 'Table', 'file'],
+            ['pipeline', 'Pipeline', 'briefcase']
+          ].map(([k, label, icon]) => (
+            <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => changeView(k)}
+              className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition sm:px-4 ${ring} ${view === k ? 'bg-gradient-to-r from-[#F41703] to-[#F97316] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}>
+              <Icon name={icon} /> {label}
+            </button>
+          ))}
+        </div>
+        {(
+          <p className="text-sm text-gray-500">
+            <b className="text-gray-800">{filtered.length}</b> of {leads.length} leads{view === 'pipeline' && perm('leads','edit') ? ' · drag a card to change its status' : ''}
+          </p>
+        )}
+      </div>
+
+
+      <>
       {/* Filters */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative flex-1">
@@ -3056,7 +3080,44 @@ const Leads = () => {
         )}
       </div>
 
+      {/* Bulk action bar */}
+      {selected.size > 0 && (
+        <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-[#F41703]/30 bg-white px-4 py-3 shadow-lg shadow-orange-500/10" role="region" aria-label="Bulk actions">
+          <span className="flex h-7 min-w-[28px] items-center justify-center rounded-full bg-[#F41703] px-2 text-xs font-bold text-white">{selected.size}</span>
+          <span className="text-sm font-semibold text-gray-800">selected</span>
+          {selected.size < filtered.length && (
+            <button type="button" onClick={selectAllFiltered} className="text-sm font-semibold text-[#F41703] hover:underline">Select all {filtered.length}</button>
+          )}
+          <span className="mx-1 hidden h-6 w-px bg-gray-200 sm:block" />
+          {perm('leads','edit') && (
+            <button type="button" onClick={() => setTransferFor(selectedLeads)} className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 px-3 py-1.5 text-sm font-semibold text-purple-700 hover:bg-purple-100"><Icon name="userPlus" /> Transfer</button>
+          )}
+          {perm('leads','edit') && (
+            <button type="button" onClick={() => setBulkStatus(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-100"><Icon name="check" /> Change status</button>
+          )}
+          <button type="button" onClick={() => exportCsv(selectedLeads)} className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-200"><Icon name="download" /> Export</button>
+          {perm('leads','delete') && (
+            <button type="button" onClick={askBulkDelete} className="inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-600 hover:bg-red-100"><Icon name="trash" /> Delete</button>
+          )}
+          <button type="button" onClick={clearSelection} className="ml-auto rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-500 hover:bg-gray-100">Clear</button>
+        </div>
+      )}
+
+      {view === 'pipeline' && (
+        loadError ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">{loadError}</div>
+        ) : loading && leads.length === 0 ? (
+          <div className="flex gap-3 overflow-hidden">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-72 w-64 flex-shrink-0 animate-pulse rounded-2xl bg-gray-100" />)}</div>
+        ) : (
+          <PipelineBoard leads={filtered} canEdit={perm('leads','edit')} onOpen={(l) => setViewId(l._id)} onMove={moveLead}
+            onFollowUp={perm('followups','create') ? setFollowUpFor : undefined}
+            onStatus={perm('leads','edit') ? setStatusFor : undefined}
+            onTransfer={perm('leads','edit') ? (l) => setTransferFor([l]) : undefined} />
+        )
+      )}
+
       {/* Table */}
+      {view === 'table' && (
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
         {loadError ? (
           <div className="flex flex-col items-center px-6 py-16 text-center">
@@ -3072,11 +3133,14 @@ const Leads = () => {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1100px]">
+              <table className="w-full min-w-[980px]">
                 <thead className="bg-gray-50/80">
                   <tr>
-                    {['Lead', 'Contact', 'Requirement', 'Location', 'Source', 'Score', 'Status', 'Owner', 'Next follow-up', ''].map((h) => (
-                      <th key={h || 'actions'} scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    <th scope="col" className="w-10 py-3 pl-4">
+                      <input type="checkbox" aria-label="Select all leads on this page" checked={pageAllSelected} ref={(el) => { if (el) el.indeterminate = !pageAllSelected && pageSomeSelected }} onChange={togglePage} className="h-4 w-4 cursor-pointer rounded accent-[#F41703]" />
+                    </th>
+                    {['Lead', 'Contact', 'Requirement', 'Location / source', 'Status', 'Owner', 'Next follow-up', ''].map((h) => (
+                      <th key={h || 'actions'} scope="col" className="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
                         {h}
                       </th>
                     ))}
@@ -3087,8 +3151,8 @@ const Leads = () => {
                     leads.length === 0 &&
                     [...Array(6)].map((_, r) => (
                       <tr key={r} className="animate-pulse">
-                        {[...Array(10)].map((__, c) => (
-                          <td key={c} className="px-4 py-4">
+                        {[...Array(9)].map((__, c) => (
+                          <td key={c} className="px-3 py-4">
                             <div className="h-4 rounded bg-gray-200" style={{ width: `${55 + ((r + c) % 3) * 15}%` }} />
                           </td>
                         ))}
@@ -3099,54 +3163,63 @@ const Leads = () => {
                     const due = dueInfo(lead)
                     const mobile = lead.mobileNumber || lead.phone
                     return (
-                      <tr key={lead._id} tabIndex={0} onClick={() => setViewId(lead._id)} onKeyDown={(e) => e.key === 'Enter' && setViewId(lead._id)} className="group cursor-pointer transition-colors hover:bg-[#FFF7F4] focus:bg-[#FFF7F4] focus:outline-none">
-                        <td className="whitespace-nowrap px-4 py-3" style={due?.overdue ? { boxShadow: 'inset 3px 0 0 #F41703' } : undefined}>
+                      <tr key={lead._id} tabIndex={0} onClick={() => setViewId(lead._id)} onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && setViewId(lead._id)} className={`group cursor-pointer transition-colors hover:bg-[#FFF7F4] focus:bg-[#FFF7F4] focus:outline-none ${selected.has(lead._id) ? 'bg-[#FFF5F2]' : ''}`}>
+                        <td className="w-10 py-3 pl-4" onClick={(e) => e.stopPropagation()} style={due?.overdue ? { boxShadow: 'inset 3px 0 0 #F41703' } : undefined}>
+                          <input type="checkbox" aria-label={`Select ${nameOf(lead)}`} checked={selected.has(lead._id)} onChange={() => toggleSelect(lead._id)} className="h-4 w-4 cursor-pointer rounded accent-[#F41703]" />
+                        </td>
+                        <td className="max-w-[210px] px-3 py-3">
                           <div className="flex items-center gap-3">
-                            <Avatar name={nameOf(lead)} />
-                            <div>
-                              <p className="text-sm font-bold text-gray-900">{nameOf(lead)}</p>
-                              <p className="text-xs text-gray-500">
+                            <span title={`Lead score ${lead.leadScore ?? 0}${lead.leadGrade ? ` · Grade ${lead.leadGrade}` : ''}`} className="flex-shrink-0">
+                              <ScoreRing score={lead.leadScore ?? 0} size={38} />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-gray-900">{nameOf(lead)}</p>
+                              <p className="truncate text-xs text-gray-500">
                                 <span className="font-semibold text-gray-600">{lead.leadNumber || '—'}</span>
                                 {lead.companyName ? ` · ${lead.companyName}` : ''}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td className="whitespace-nowrap px-3 py-3">
                           <p className="text-sm text-gray-800">{mobile || '—'}</p>
                           <p className="text-xs text-gray-500">{lead.email || '—'}</p>
                         </td>
-                        <td className="max-w-[220px] px-4 py-3">
+                        <td className="max-w-[160px] px-3 py-3">
                           <p className="truncate text-sm text-gray-800" title={lead.productRequirement}>
                             {lead.productRequirement || lead.productInterest || '—'}
                           </p>
                           {lead.quantity && <p className="text-xs text-gray-500">{lead.quantity} {lead.quantityUnit || ''}</p>}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{[lead.city, lead.country].filter(Boolean).join(', ') || '—'}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{lead.source || '—'}</td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <ScoreRing score={lead.leadScore ?? 0} />
-                            {lead.leadGrade && <Pill cls={GRADE_COLORS[lead.leadGrade] || TONE.gray}>{lead.leadGrade}</Pill>}
-                          </div>
+                        <td className="whitespace-nowrap px-3 py-3">
+                          <p className="text-sm text-gray-700">{[lead.city, lead.country].filter(Boolean).join(', ') || '—'}</p>
+                          <p className="text-xs text-gray-500">{lead.source || '—'}</p>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td className="whitespace-nowrap px-3 py-3">
                           <div className="flex flex-col items-start gap-1">
                             <Pill cls={STATUS_COLORS[lead.status] || TONE.gray}>{lead.status}</Pill>
-                            {lead.leadRating && <Pill cls={RATING_COLORS[lead.leadRating] || TONE.gray}>{lead.leadRating}</Pill>}
+                            {(lead.leadRating || lead.leadGrade) && (
+                              <span className="flex gap-1">
+                                {lead.leadRating && <Pill cls={RATING_COLORS[lead.leadRating] || TONE.gray}>{lead.leadRating}</Pill>}
+                                {lead.leadGrade && <Pill cls={GRADE_COLORS[lead.leadGrade] || TONE.gray}>{lead.leadGrade}</Pill>}
+                              </span>
+                            )}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">
+                        <td className="max-w-[150px] px-3 py-3 text-sm text-gray-700">
                           {lead.assignedTo ? (
                             <span className="flex items-center gap-2">
                               <Avatar name={ownerName(lead)} size="h-7 w-7 text-[10px]" />
-                              {ownerName(lead)}
+                              <span className="min-w-0">
+                                <span className="block truncate">{ownerName(lead)}</span>
+                                {lead.transferDate && <span className="block truncate text-[11px] text-purple-600" title={lead.transferReason || ''}>Transferred {fmtDate(lead.transferDate)}</span>}
+                              </span>
                             </span>
                           ) : (
                             <span className="text-gray-400">Unassigned</span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td className="whitespace-nowrap px-3 py-3">
                           {due ? (
                             <>
                               <Pill cls={TONE[due.tone]}>{due.label}</Pill>
@@ -3158,19 +3231,26 @@ const Leads = () => {
                             <span className="text-sm text-gray-400">Closed</span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center gap-1">
-                            <button onClick={() => setViewId(lead._id)} title="View" aria-label="View lead" className={`rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 ${ring}`}>
-                              <Icon name="eye" />
-                            </button>
-                            {perm('leads','edit') && (
-                            <button onClick={() => setFormState({ lead })} title="Edit" aria-label="Edit lead" className={`rounded-lg p-2 text-blue-600 hover:bg-blue-50 ${ring}`}>
-                              <Icon name="pencil" />
+                        <td className="whitespace-nowrap py-3 pl-1 pr-3" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center gap-0.5">
+                            {perm('followups','create') && !isClosed(lead) && (
+                            <button onClick={() => setFollowUpFor(lead)} title="Schedule follow-up" aria-label="Schedule follow-up" className={`rounded-lg p-1 text-[#F41703] hover:bg-orange-50 ${ring}`}>
+                              <Icon name="clock" />
                             </button>
                             )}
-                            {perm('leads','delete') && (
-                            <button onClick={() => askDelete(lead)} title="Delete" aria-label="Delete lead" className={`rounded-lg p-2 text-red-500 hover:bg-red-50 ${ring}`}>
-                              <Icon name="trash" />
+                            {perm('leads','edit') && (
+                            <button onClick={() => setStatusFor(lead)} title="Change status" aria-label="Change status" className={`rounded-lg p-1 text-emerald-600 hover:bg-emerald-50 ${ring}`}>
+                              <Icon name="check" />
+                            </button>
+                            )}
+                            {perm('leads','edit') && (
+                            <button onClick={() => setTransferFor([lead])} title="Transfer" aria-label="Transfer lead" className={`rounded-lg p-1 text-purple-600 hover:bg-purple-50 ${ring}`}>
+                              <Icon name="userPlus" />
+                            </button>
+                            )}
+                            {perm('leads','edit') && (
+                            <button onClick={() => setFormState({ lead })} title="Edit" aria-label="Edit lead" className={`rounded-lg p-1 text-blue-600 hover:bg-blue-50 ${ring}`}>
+                              <Icon name="pencil" />
                             </button>
                             )}
                           </div>
@@ -3239,6 +3319,8 @@ const Leads = () => {
           </>
         )}
       </div>
+      )}
+      </>
 
       {showBulk && (
         <BulkUploadModal
@@ -3274,9 +3356,39 @@ const Leads = () => {
           onClose={() => setViewId(null)}
           onEdit={(l) => setFormState({ lead: l })}
           onDelete={askDelete}
-          onChanged={fetchLeads}
+          onChanged={() => { fetchLeads() }}
           employees={employees}
+          allLeads={leads}
         />
+      )}
+
+      {transferFor && (
+        <TransferLeadsModal
+          leads={transferFor}
+          allLeads={leads}
+          employees={employees}
+          onClose={() => setTransferFor(null)}
+          onDone={(msg) => { notify('success', msg); clearSelection(); fetchLeads() }}
+        />
+      )}
+      {followUpFor && (
+        <ScheduleFollowUpModal
+          lead={followUpFor}
+          employees={employees}
+          onClose={() => setFollowUpFor(null)}
+          onSaved={(msg) => { notify('success', msg); fetchLeads() }}
+        />
+      )}
+      {statusFor && (
+        <LeadStatusModal
+          lead={leads.find((l) => l._id === statusFor._id) || statusFor}
+          statuses={STATUSES}
+          onClose={() => setStatusFor(null)}
+          onSaved={(msg) => { notify('success', msg); fetchLeads() }}
+        />
+      )}
+      {bulkStatus && (
+        <BulkStatusModal count={selected.size} statuses={STATUSES} statusColors={STATUS_COLORS} onClose={() => setBulkStatus(false)} onApply={applyBulkStatus} />
       )}
 
       <ConfirmDialog dialog={confirm} onCancel={() => setConfirm(null)} />

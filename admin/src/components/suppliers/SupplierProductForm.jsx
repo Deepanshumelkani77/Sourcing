@@ -4,7 +4,43 @@ import { CURRENCIES, INCOTERMS } from '../../utils/supplierConstants'
 import {
   BIS_OPTIONS, EMPTY_PRODUCT, MOQ_UNITS, REQUIRED, sectionOf, toProductBody, toProductForm, validateProduct
 } from '../../utils/supplierProductForm'
-import { Button, Checkbox, Field, Icon, Input, Modal, Select, Textarea, cx, toast } from './ui'
+import { Button, Checkbox, Field, Icon, Input, Modal, Select, Textarea, TipTitle, cx, toast } from './ui'
+import SupplierDocUploader from './SupplierDocUploader'
+
+// Hover help, the same wording suppliers see on the portal
+const CERT_TIP = {
+  title: 'Certificates & test reports',
+  text: 'Proof that this product meets quality and safety standards. Buyers in India often ask for these before ordering.',
+  listTitle: 'What you can upload',
+  examples: ['Product certificates such as CE, RoHS, FDA, UL or BIS', 'Lab test reports from SGS, TÜV, Intertek or similar', 'Material or safety reports, such as food-grade or MSDS'],
+  avoid: 'Company-level documents like the business licence or ISO 9001. Upload those in Company information.'
+}
+const FIELD_TIPS = {
+  features: {
+    title: 'Key features',
+    text: 'Short selling points that make this product stand out. Buyers see these first, so lead with the strongest advantages. One feature per line, each under about 10 words.',
+    examples: ['4 filling heads, up to 40 bottles per minute', '±0.5% filling accuracy', 'SUS304 stainless steel contact parts', 'PLC control with touch screen'],
+    avoid: 'Long paragraphs, prices, or general claims like "best quality".'
+  },
+  specs: {
+    title: 'Technical specifications',
+    text: 'Measurable technical data buyers use to compare products, as name and value pairs. Include the unit with every number, and list the most important figures first.',
+    examples: ['Power: 2.2 kW', 'Voltage: 380 V, 50 Hz, 3-phase', 'Capacity: 40 bottles per minute', 'Machine size: 2000 × 1200 × 1800 mm', 'Net weight: 650 kg'],
+    avoid: 'Marketing phrases, prices, or values without units.'
+  },
+  applications: {
+    title: 'Applications',
+    text: 'Industries, products or jobs this product is used for. This helps buyers in those industries find it in search.',
+    examples: ['Edible oil bottling', 'Pharmaceutical syrup filling', 'Cosmetics and personal care', 'Chemical and lubricant packaging'],
+    avoid: 'Repeating the product name or listing features here.'
+  },
+  packageContents: {
+    title: 'Package contents',
+    text: 'Everything the buyer receives in the shipment, with quantities. This sets clear expectations and avoids disputes after delivery.',
+    examples: ['1 × main machine', '1 × spare parts kit', '1 × English user manual', 'Wooden export case'],
+    avoid: 'Optional extras that cost more, unless clearly marked as optional.'
+  }
+}
 
 const SECTIONS = [
   { key: 'basic', label: 'Product details' },
@@ -109,10 +145,14 @@ const ImagesEditor = ({ value, onChange }) => {
 /**
  * Add / edit a supplier product with every catalogue field plus supply terms.
  * props: open, initial (record or null), supplierName, taxonomy {categories, subCategories, tree},
- *        saving, onSave(body), onClose, renderLink(value, onChange) (catalogue picker)
+ *        saving, onSave(body, certificates), onClose, renderLink(value, onChange) (catalogue picker)
+ *        supplierId: saved supplier, so a saved product's certificates upload straight away.
+ *        Otherwise chosen certificate files are passed to onSave to upload after saving.
  */
-const SupplierProductForm = ({ open, initial, supplierName, taxonomy, saving, onSave, onClose, renderLink }) => {
+const SupplierProductForm = ({ open, initial, supplierName, taxonomy, saving, onSave, onClose, renderLink, supplierId }) => {
   const [f, setF] = useState(EMPTY_PRODUCT)
+  const [certs, setCerts] = useState([])
+  const savedProductId = supplierId && initial?._id && !String(initial._id).startsWith('draft-') ? initial._id : null
   const [section, setSection] = useState('basic')
   const [errors, setErrors] = useState({})
 
@@ -121,6 +161,7 @@ const SupplierProductForm = ({ open, initial, supplierName, taxonomy, saving, on
     setF(initial ? toProductForm(initial) : EMPTY_PRODUCT)
     setSection('basic')
     setErrors({})
+    setCerts(initial?.certificates || [])
   }, [open, initial?._id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Linking to a website catalogue product fills empty listing fields from it
@@ -152,7 +193,7 @@ const SupplierProductForm = ({ open, initial, supplierName, taxonomy, saving, on
       setSection(sectionOf(first))
       return toast(`Please complete the required fields (${Object.keys(errs).length})`, 'error')
     }
-    onSave(toProductBody(f))
+    onSave(toProductBody(f), savedProductId ? [] : certs)
   }
 
   const req = (k) => !!REQUIRED[k]
@@ -291,16 +332,16 @@ const SupplierProductForm = ({ open, initial, supplierName, taxonomy, saving, on
 
         {section === 'specs' && (
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Key features" className="sm:col-span-2">
+            <Field label="Key features" className="sm:col-span-2" tip={FIELD_TIPS.features}>
               <ListEditor value={f.features} onChange={(v) => set('features', v)} placeholder="e.g. 4K ultra-HD video at 30 fps" addLabel="Add feature" />
             </Field>
-            <Field label="Technical specifications" className="sm:col-span-2">
+            <Field label="Technical specifications" className="sm:col-span-2" tip={FIELD_TIPS.specs}>
               <SpecEditor value={f.specs} onChange={(v) => set('specs', v)} />
             </Field>
-            <Field label="Applications">
+            <Field label="Applications" tip={FIELD_TIPS.applications}>
               <ListEditor value={f.applications} onChange={(v) => set('applications', v)} placeholder="e.g. Conference rooms" addLabel="Add application" />
             </Field>
-            <Field label="Package contents">
+            <Field label="Package contents" tip={FIELD_TIPS.packageContents}>
               <ListEditor value={f.packageContents} onChange={(v) => set('packageContents', v)} placeholder="e.g. Camera unit" addLabel="Add item" />
             </Field>
           </div>
@@ -340,7 +381,7 @@ const SupplierProductForm = ({ open, initial, supplierName, taxonomy, saving, on
             </div>
             {f.bis.status === 'applicable' && (
               <>
-                <Field label="Indian Standard (IS) number" required error={errors.bisStandard}>
+                <Field label="Indian Standard (IS) number" required={!f.bisServiceRequested} error={errors.bisStandard}>
                   <Input value={f.bis.standard} onChange={(e) => { setGroup('bis', 'standard', e.target.value); setErrors((x) => ({ ...x, bisStandard: undefined })) }} placeholder="e.g. IS 13252 (Part 1):2010" maxLength={120} />
                 </Field>
                 <Field label="BIS licence number">
@@ -353,6 +394,26 @@ const SupplierProductForm = ({ open, initial, supplierName, taxonomy, saving, on
                 <Input value={f.bis.note} onChange={(e) => setGroup('bis', 'note', e.target.value)} maxLength={500} />
               </Field>
             )}
+            {f.bis.status !== 'not_applicable' && (
+              <div className="sm:col-span-2">
+                <Checkbox label="Supplier wants our BIS registration service" checked={f.bisServiceRequested} onChange={(v) => set('bisServiceRequested', v)} />
+              </div>
+            )}
+            <div className="border-t border-gray-100 pt-4 sm:col-span-2">
+              <p className="text-sm font-semibold text-gray-900"><TipTitle tip={CERT_TIP}>Certificates & test reports</TipTitle></p>
+              <p className="mb-3 text-xs text-gray-500">Product certificates (CE, RoHS, FDA, UL...) and lab test reports for this product.</p>
+              {savedProductId ? (
+                <SupplierDocUploader key={savedProductId} supplierId={supplierId} productId={savedProductId} types={['product_certificate', 'test_report']} />
+              ) : (
+                <SupplierDocUploader
+                  key={initial?._id || 'new'}
+                  types={['product_certificate', 'test_report']}
+                  queue={certs}
+                  onQueueChange={setCerts}
+                  text={{ saveLabel: initial ? 'Save product' : 'Add product' }}
+                />
+              )}
+            </div>
           </div>
         )}
 

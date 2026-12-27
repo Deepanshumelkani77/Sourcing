@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { listRecords, createRecord, updateRecord, deleteRecord, lookupCatalogueProducts, getCatalogueCategories, bulkCreateProducts, apiError } from '../../../services/supplierApi'
 import BulkProductUpload from '../../../components/suppliers/BulkProductUpload'
+import { uploadQueuedDocuments } from '../../../components/suppliers/SupplierDocUploader'
 import { adminProductColumns } from '../../../utils/productImportColumns'
 import { PRODUCT_VERIFICATION, WEBSITE_URL, fmtMoney, fmtNumber } from '../../../utils/supplierConstants'
 import ProductReviewModal from '../../../components/suppliers/ProductReviewModal'
@@ -127,11 +128,16 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
   const openNew = () => setEditing({})
   const openEdit = (p) => setEditing(p)
 
-  const save = async (body) => {
+  const save = async (body, certificates = []) => {
     setSaving(true)
     try {
       const res = editing?._id ? await updateRecord(id, 'products', editing._id, body) : await createRecord(id, 'products', body)
       toast(res.message || 'Saved')
+      if (certificates.length) {
+        const failed = await uploadQueuedDocuments(id, certificates, res.data?._id)
+        if (failed) toast(`${failed} certificate file${failed > 1 ? 's' : ''} could not be uploaded. Open the product and upload ${failed > 1 ? 'them' : 'it'} again.`, 'error')
+        else toast(`${certificates.length} certificate file${certificates.length > 1 ? 's' : ''} uploaded`)
+      }
       setEditing(null)
       await load()
       onChanged?.()
@@ -236,6 +242,7 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
                         </a>
                       )}
                       {(p.shortDescription || p.specifications) && <p className="mt-1 max-w-xs text-xs text-gray-500 line-clamp-2">{p.shortDescription || p.specifications}</p>}
+                      {p.bisServiceRequested && <Badge className="mt-1 bg-amber-50 text-amber-800">BIS service requested</Badge>}
                       </div>
                       </div>
                     </td>
@@ -279,6 +286,7 @@ const ProductsTab = ({ supplier, perms, readOnly, onChanged }) => {
         onSave={save}
         onClose={() => !saving && setEditing(null)}
         renderLink={(value, onChange) => <CataloguePicker value={value} onChange={onChange} />}
+        supplierId={id}
       />
 
       <ProductReviewModal
