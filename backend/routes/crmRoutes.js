@@ -14,6 +14,9 @@ const {
   getLeadActivities,
   createLeadActivity,
   deleteLeadActivity,
+  transferLeads,
+  bulkUpdateLeadStatus,
+  bulkDeleteLeads,
 } = require("../controllers/crmLeadController");
 
 const {
@@ -66,6 +69,9 @@ router
   .get(protectAdmin, requirePermission("leads","view"), getLeads);
 
 router.route("/leads/bulk").post(protectAdmin, requirePermission("leads","create"), bulkCreateLeads);
+router.route("/leads/transfer").post(protectAdmin, requirePermission("leads","edit"), transferLeads);
+router.route("/leads/bulk-status").post(protectAdmin, requirePermission("leads","edit"), bulkUpdateLeadStatus);
+router.route("/leads/bulk-delete").post(protectAdmin, requirePermission("leads","delete"), bulkDeleteLeads);
 router.route("/leads/stats").get(protectAdmin, requirePermission("leads","view"), getLeadStats);
 router.route("/leads/:id").get(protectAdmin, requirePermission("leads","view"), getLead);
 router.route("/leads/:id").put(protectAdmin, requirePermission("leads","edit"), updateLead);

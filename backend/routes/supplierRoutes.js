@@ -17,6 +17,13 @@ const router = express.Router();
 //   approve – verification checks, verify / reject suppliers, review documents, evaluations
 //   export  – download supplier data as CSV
 const can = (action) => requirePermission("suppliers", action);
+const { hasPermission } = require("../middleware/permissionMiddleware");
+const { cardUpload } = require("../utils/contactCard");
+// Adding or editing a supplier both need to attach visiting cards
+const canCreateOrEdit = (req, res, next) =>
+  hasPermission(req.user || req.admin, "suppliers:create") || hasPermission(req.user || req.admin, "suppliers:edit")
+    ? next()
+    : res.status(403).json({ success: false, message: "You don't have permission to edit suppliers" });
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -64,6 +71,7 @@ router.get("/product-reviews", can("view"), reviews.listReviewQueue);
 router.get("/lookup/catalogue-categories", can("view"), reviews.catalogueCategories);
 
 /* ----- Supplier records ----- */
+router.post("/contact-card", canCreateOrEdit, cardUpload, core.uploadContactCard);
 router.get("/", can("view"), core.listSuppliers);
 router.post("/", can("create"), core.createSupplier);
 router.get("/:id", can("view"), core.getSupplier);

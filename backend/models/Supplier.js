@@ -17,6 +17,7 @@ const str = { type: String, trim: true, default: "" };
 const contactSchema = new Schema(
   {
     name: { type: String, trim: true, required: [true, "Contact name is required"] },
+    nameChinese: str,
     designation: str,
     phone: str,
     whatsapp: str,
@@ -24,6 +25,11 @@ const contactSchema = new Schema(
     wechatId: str,
     isPrimary: { type: Boolean, default: false },
     notes: str,
+    // Photo or PDF of the contact's business card
+    visitingCard: {
+      type: new Schema({ url: str, publicId: str, format: str, name: str }, { _id: false }),
+      default: null,
+    },
     // Best time to reach this contact, in their own time zone ("HH:MM", IANA zone)
     preferredContactTime: {
       from: { type: String, trim: true, match: [/^$|^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM for the contact time"], default: "" },

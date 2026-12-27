@@ -43,6 +43,8 @@ const supplierProductSchema = new Schema(
       licenseNumber: { type: String, trim: true, default: "", maxlength: 80 },
       note: { type: String, trim: true, default: "", maxlength: 500 },
     },
+    // Supplier asked for our BIS registration service for this product (internal, never shown on the website)
+    bisServiceRequested: { type: Boolean, default: false },
     // Optional Chinese version of the listing (becomes the catalogue ProductTranslation "zh")
     translationZh: {
       productName: str,

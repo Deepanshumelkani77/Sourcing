@@ -170,8 +170,10 @@ const updateReviewStatus = async (req, res) => {
     const review = await Review.findByIdAndUpdate(
       id,
       updateData,
-      { new: true }
-    );
+      { new: true, runValidators: true }
+    )
+      .populate('userId', 'firstName lastName email')
+      .populate('orderId', 'orderNumber');
 
     if (!review) {
       return res.status(404).json({

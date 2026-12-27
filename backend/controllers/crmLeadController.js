@@ -2,7 +2,157 @@ const Lead = require("../models/Lead");
 const LeadActivity = require("../models/LeadActivity");
 const { upsertUserFromLead } = require("./crmCustomerController");
 const Admin = require("../models/Admin");
+const FollowUp = require("../models/FollowUp");
 const { calculateLeadScore } = require("../utils/leadScore");
+
+const VALID_STATUSES = [
+  "New", "Contacted", "Follow-Up", "Interested", "Site Visit", "Quotation Sent",
+  "Negotiation", "Qualified", "Won", "Lost", "Junk", "Duplicate",
+];
+
+const personName = (p) =>
+  p ? [p.firstName, p.lastName].filter(Boolean).join(" ") || p.email || "Unassigned" : "Unassigned";
+
+// Turn a lead marked Won into a customer (once)
+async function autoConvertIfWon(lead, userId) {
+  const becameWon = lead.qualificationStatus === "Won" || lead.status === "Won";
+  if (!becameWon || lead.convertedToCustomer) return;
+  try {
+    const user = await upsertUserFromLead(lead, userId);
+    lead.convertedToCustomer = true;
+    lead.customerId = user._id;
+    lead.conversionStatus = lead.conversionStatus === "Lost" ? lead.conversionStatus : "Converted to Customer";
+    lead.conversionDate = lead.conversionDate || new Date();
+    lead.convertedBy = userId;
+    lead.leadStage = "Converted";
+    await lead.save();
+  } catch (convErr) {
+    console.error("Auto-convert lead to customer failed:", convErr);
+  }
+}
+
+const cleanIds = (ids) =>
+  [...new Set((Array.isArray(ids) ? ids : []).map(String))].filter((id) => /^[a-f0-9]{24}$/i.test(id));
+
+// @desc    Transfer one or more leads to another team member
+// @route   POST /api/crm/leads/transfer
+// @access  Private/Admin (leads:edit)
+exports.transferLeads = async (req, res) => {
+  try {
+    const leadIds = cleanIds(req.body.leadIds);
+    const { toId, reason = "", moveFollowUps = true } = req.body;
+    if (!leadIds.length) return res.status(400).json({ success: false, message: "Select at least one lead to transfer" });
+    if (leadIds.length > 500) return res.status(400).json({ success: false, message: "You can transfer up to 500 leads at a time" });
+    if (!String(reason).trim()) return res.status(400).json({ success: false, message: "Please give a reason for the transfer" });
+
+    const target = await Admin.findOne({
+      _id: toId,
+      role: { $in: ["employee", "admin", "main_admin"] },
+      isActive: true,
+    }).select("firstName lastName email");
+    if (!target) return res.status(400).json({ success: false, message: "Choose an active team member to transfer to" });
+
+    const leads = await Lead.find({ _id: { $in: leadIds } }).populate("assignedTo", "firstName lastName email");
+    const results = { transferred: 0, skipped: 0, movedFollowUps: 0 };
+    const now = new Date();
+
+    for (const lead of leads) {
+      const fromPerson = lead.assignedTo;
+      const fromId = fromPerson?._id || null;
+      if (fromId && String(fromId) === String(target._id)) { results.skipped += 1; continue; }
+
+      let moved = 0;
+      if (moveFollowUps) {
+        const r = await FollowUp.updateMany(
+          { leadId: lead._id, status: "Scheduled" },
+          { $set: { assignedTo: target._id } }
+        );
+        moved = r.modifiedCount || 0;
+      }
+
+      lead.leadTransfer = true;
+      lead.transferFrom = fromId;
+      lead.transferTo = target._id;
+      lead.transferDate = now;
+      lead.transferReason = String(reason).trim();
+      lead.assignedTo = target._id;
+      if (!lead.nextActionOwner || (fromId && String(lead.nextActionOwner) === String(fromId))) {
+        lead.nextActionOwner = target._id;
+      }
+      lead.transferHistory = lead.transferHistory || [];
+      lead.transferHistory.push({ from: fromId, to: target._id, by: req.user._id, reason: lead.transferReason, movedFollowUps: moved, date: now });
+      await lead.save();
+
+      await LeadActivity.create({
+        leadId: lead._id,
+        type: "System",
+        subject: `Lead transferred to ${personName(target)}`,
+        description: `From ${personName(fromPerson)} to ${personName(target)}. Reason: ${lead.transferReason}${moved ? `. ${moved} open follow-up${moved > 1 ? "s" : ""} moved too.` : ""}`,
+        activityDate: now,
+        createdBy: req.user._id,
+      });
+
+      results.transferred += 1;
+      results.movedFollowUps += moved;
+    }
+
+    res.status(200).json({ success: true, data: { ...results, notFound: leadIds.length - leads.length, to: target } });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Change the status of several leads
+// @route   POST /api/crm/leads/bulk-status
+// @access  Private/Admin (leads:edit)
+exports.bulkUpdateLeadStatus = async (req, res) => {
+  try {
+    const leadIds = cleanIds(req.body.leadIds);
+    const { status } = req.body;
+    if (!leadIds.length) return res.status(400).json({ success: false, message: "Select at least one lead" });
+    if (!VALID_STATUSES.includes(status)) return res.status(400).json({ success: false, message: "Invalid status" });
+
+    const leads = await Lead.find({ _id: { $in: leadIds } });
+    let updated = 0;
+    for (const lead of leads) {
+      if (lead.status === status) continue;
+      const prev = lead.status;
+      lead.status = status;
+      Object.assign(lead, calculateLeadScore(lead.toObject()));
+      await lead.save();
+      await autoConvertIfWon(lead, req.user._id);
+      await LeadActivity.create({
+        leadId: lead._id,
+        type: "System",
+        subject: `Status changed to ${status}`,
+        description: `From ${prev || "—"} to ${status} (bulk update)`,
+        createdBy: req.user._id,
+      });
+      updated += 1;
+    }
+    res.status(200).json({ success: true, data: { updated, unchanged: leads.length - updated } });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Delete several leads (with their follow-ups and timeline)
+// @route   POST /api/crm/leads/bulk-delete
+// @access  Private/Admin (leads:delete)
+exports.bulkDeleteLeads = async (req, res) => {
+  try {
+    const leadIds = cleanIds(req.body.leadIds);
+    if (!leadIds.length) return res.status(400).json({ success: false, message: "Select at least one lead" });
+    const r = await Lead.deleteMany({ _id: { $in: leadIds } });
+    await Promise.all([
+      FollowUp.deleteMany({ leadId: { $in: leadIds } }),
+      LeadActivity.deleteMany({ leadId: { $in: leadIds } }),
+    ]);
+    res.status(200).json({ success: true, data: { deleted: r.deletedCount || 0 } });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
 
 // @desc    Get employees for lead assignment
 // @route   GET /api/crm/employees
@@ -128,7 +278,10 @@ exports.getLead = async (req, res) => {
     const lead = await Lead.findById(req.params.id)
       .populate("assignedTo", "firstName lastName email department")
       .populate("nextActionOwner", "firstName lastName email")
-      .populate("customerId", "customerName companyName");
+      .populate("customerId", "customerName companyName")
+      .populate("transferHistory.from", "firstName lastName email")
+      .populate("transferHistory.to", "firstName lastName email")
+      .populate("transferHistory.by", "firstName lastName email");
 
     if (!lead) {
       return res.status(404).json({
@@ -169,21 +322,7 @@ exports.updateLead = async (req, res) => {
     lead = await lead.save();
 
     // Auto-create/update customer user when lead is marked Won
-    const becameWon = lead.qualificationStatus === "Won" || lead.status === "Won";
-    if (becameWon && !lead.convertedToCustomer) {
-      try {
-        const user = await upsertUserFromLead(lead, req.user?._id);
-        lead.convertedToCustomer = true;
-        lead.customerId = user._id;
-        lead.conversionStatus = lead.conversionStatus === "Lost" ? lead.conversionStatus : "Converted to Customer";
-        lead.conversionDate = lead.conversionDate || new Date();
-        lead.convertedBy = req.user?._id;
-        lead.leadStage = "Converted";
-        await lead.save();
-      } catch (convErr) {
-        console.error("Auto-convert lead to customer failed:", convErr);
-      }
-    }
+    await autoConvertIfWon(lead, req.user?._id);
 
     res.status(200).json({
       success: true,
@@ -212,6 +351,11 @@ exports.deleteLead = async (req, res) => {
     }
 
     await lead.deleteOne();
+    // Remove the lead's follow-ups and timeline so nothing is left orphaned
+    await Promise.all([
+      FollowUp.deleteMany({ leadId: lead._id }),
+      LeadActivity.deleteMany({ leadId: lead._id }),
+    ]);
 
     res.status(200).json({
       success: true,

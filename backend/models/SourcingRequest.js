@@ -2,6 +2,12 @@ const mongoose = require("mongoose");
 
 const sourcingRequestSchema = new mongoose.Schema(
   {
+    // The signed-in customer who sent it (older requests only have the email)
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     selectedServices: {
       type: [String],
       required: true,

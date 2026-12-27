@@ -45,9 +45,16 @@ const contactSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pending", "contacted", "resolved"],
+      enum: ["pending", "contacted", "resolved", "spam"],
       default: "pending",
     },
+
+    // Admin handling
+    phone: { type: String, trim: true, default: "" },
+    adminNotes: { type: String, trim: true, default: "", maxlength: 4000 },
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    lead: { type: mongoose.Schema.Types.ObjectId, ref: "Lead", default: null },
+    handledAt: { type: Date, default: null },
   },
   {
     timestamps: true,

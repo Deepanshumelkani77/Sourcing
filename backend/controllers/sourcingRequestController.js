@@ -23,6 +23,7 @@ exports.createSourcingRequest = async (req, res) => {
 
     // Create sourcing request
     const sourcingRequest = await SourcingRequest.create({
+      userId: req.user?._id || null,
       selectedServices,
       productCategory,
       productSpecifications,
@@ -88,8 +89,8 @@ exports.getSourcingRequests = async (req, res) => {
     if (assignedTo) query.assignedTo = assignedTo;
 
     const requests = await SourcingRequest.find(query)
-      .populate("leadId", "customerName status")
-      .populate("assignedTo", "name email")
+      .populate("leadId", "customerName status leadNumber")
+      .populate("assignedTo", "firstName lastName email")
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -112,7 +113,7 @@ exports.getSourcingRequest = async (req, res) => {
   try {
     const request = await SourcingRequest.findById(req.params.id)
       .populate("leadId")
-      .populate("assignedTo", "name email");
+      .populate("assignedTo", "firstName lastName email");
 
     if (!request) {
       return res.status(404).json({
@@ -147,10 +148,17 @@ exports.updateSourcingRequest = async (req, res) => {
       });
     }
 
-    request = await SourcingRequest.findByIdAndUpdate(req.params.id, req.body, {
+    // Only the fields the team works with can be changed here
+    const changes = {};
+    ["status", "notes", "assignedTo"].forEach((k) => {
+      if (req.body[k] !== undefined) changes[k] = k === "assignedTo" ? req.body[k] || null : req.body[k];
+    });
+    request = await SourcingRequest.findByIdAndUpdate(req.params.id, changes, {
       new: true,
       runValidators: true,
-    });
+    })
+      .populate("leadId", "customerName status leadNumber")
+      .populate("assignedTo", "firstName lastName email");
 
     res.status(200).json({
       success: true,
@@ -234,3 +242,28 @@ exports.getSourcingRequestStats = async (req, res) => {
     });
   }
 };
+
+
+// @desc    Create (or link) a CRM lead for a service request that has none
+// @route   POST /api/sourcing-requests/:id/convert-to-lead
+exports.convertSourcingRequestToLead = require("../utils/inquiryLead").makeConvertHandler({
+  Model: SourcingRequest,
+  label: "Service request",
+  leadField: "leadId",
+  build: (d) => ({
+    customerName: d.name,
+    email: d.email,
+    phone: d.phone,
+    whatsapp: d.phone,
+    companyName: d.companyName || "",
+    productInterest: d.productCategory,
+    quantity: d.quantity,
+    destinationCountry: d.destinationCountry,
+    productRequirement: `${d.productCategory}${d.quantity ? ` - ${d.quantity}` : ""}`,
+    servicesInterested: d.selectedServices || [],
+    subSource: "Service Request",
+    assignedTo: d.assignedTo || undefined,
+    notes: [`Services requested: ${(d.selectedServices || []).join(", ")}`, d.targetPrice && `Target price: ${d.targetPrice}`, d.productSpecifications && `Specifications: ${d.productSpecifications}`].filter(Boolean).join("\n"),
+  }),
+  afterLink: (d) => { if (d.status === "New") d.status = "Contacted"; },
+});

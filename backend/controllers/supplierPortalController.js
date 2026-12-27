@@ -22,6 +22,7 @@ const { HttpError, handle, escapeRegex, pick, diffChanges, toPlain, logAudit } =
 const { computeProfileCompletion } = require("../utils/supplierProfileCompletion");
 const { sanitizeSupplierInput } = require("./supplierController");
 const { uploadPrivate } = require("./supplierRecordsController");
+const { removeUnusedCards, uploadCardHandler } = require("../utils/contactCard");
 const {
   sendSupplierOTPEmail,
   sendSupplierPasswordResetEmail,
@@ -47,6 +48,7 @@ const VERIFIED_OTP_TTL_MS = 30 * 60 * 1000; // time allowed between verifying th
 const OTP_RESEND_COOLDOWN_MS = 45 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const MAX_PRODUCTS = 200;
+const { countPublished } = require("../utils/supplierPublishing");
 const MAX_DOCUMENTS = 40;
 
 const frontendUrl = () => (process.env.FRONTEND_URL || "https://www.indochinabridge.com").replace(/\/+$/, "");
@@ -584,6 +586,7 @@ exports.updateProfile = handle(async (req, res) => {
 
   supplier.set(data);
   await supplier.save();
+  if (Array.isArray(data.contacts)) removeUnusedCards(current.contacts, supplier.contacts);
   const completion = await refreshCompletion(supplier);
 
   const changes = diffChanges(current, toPlain(supplier), Object.keys(data));
@@ -600,6 +603,8 @@ exports.updateProfile = handle(async (req, res) => {
 
   res.json({ success: true, message: "Profile saved", data: { supplier: supplierView(supplier), completion } });
 });
+
+exports.uploadContactCard = uploadCardHandler((req) => req.supplier.supplierCode);
 
 exports.submitForReview = handle(async (req, res) => {
   const supplier = req.supplier;
@@ -701,13 +706,18 @@ const syncCategory = async (supplier, category) => {
 // Products the supplier listed themselves; the team's own records don't use up plan slots
 const ownProductCount = (supplierId) => SupplierProduct.countDocuments({ supplier: supplierId, source: "supplier_portal" });
 
+// listed: products saved in the portal (any number, up to MAX_PRODUCTS)
+// published / limit: products live on the website and how many the plan allows
 const productUsage = async (supplier, sub = resolveSubscription(supplier)) => {
-  const [listed, featured] = await Promise.all([
+  const [listed, published, featured] = await Promise.all([
     ownProductCount(supplier._id),
+    countPublished(supplier._id),
     SupplierProduct.countDocuments({ supplier: supplier._id, source: "supplier_portal", isFeatured: true }),
   ]);
   return {
     listed,
+    published,
+    maxProducts: MAX_PRODUCTS,
     limit: Math.min(sub.limits.products, MAX_PRODUCTS),
     featured: sub.features.featuredPlacement ? featured : 0,
     featuredLimit: sub.limits.featuredProducts,
@@ -718,16 +728,7 @@ const productUsage = async (supplier, sub = resolveSubscription(supplier)) => {
 // Plan checks shared by create and update
 const checkProductEntitlements = async (req, data, existing) => {
   const sub = resolveSubscription(req.supplier);
-  // Specifications (structured, plain text or translated) are a paid-plan feature
-  const specsText = (d) => JSON.stringify([d?.specs || [], String(d?.specifications || "").trim(), d?.translationZh?.specs || []]);
-  const touchesSpecs = ["specs", "specifications", "translationZh"].some((k) => k in data);
-  if (touchesSpecs) {
-    const after = { ...toPlain(existing || {}), ...data };
-    const hasSpecs = (after.specs || []).length || String(after.specifications || "").trim() || (after.translationZh?.specs || []).length;
-    if (hasSpecs && specsText(after) !== specsText(existing ? toPlain(existing) : {})) {
-      requireFeature(req.supplier, "productSpecifications");
-    }
-  }
+  // Specifications are open to every plan
   if (data.isFeatured && !existing?.isFeatured) {
     requireFeature(req.supplier, "featuredPlacement");
     const featured = await SupplierProduct.countDocuments({ supplier: req.supplier._id, source: "supplier_portal", isFeatured: true });
@@ -760,15 +761,10 @@ exports.listProducts = handle(async (req, res) => {
 
 exports.createProduct = handle(async (req, res) => {
   const sub = resolveSubscription(req.supplier);
-  const limit = Math.min(sub.limits.products, MAX_PRODUCTS);
+  // Suppliers can save any number of products; the plan limits how many are published
   const count = await ownProductCount(req.supplier._id);
-  if (count >= limit) {
-    throw new HttpError(
-      403,
-      sub.plan === "enterprise"
-        ? `You have reached the ${limit}-product limit of your plan. Contact your account manager to list more.`
-        : `Your ${sub.planName} includes ${limit} product listing${limit === 1 ? "" : "s"}. Upgrade your plan to list more products.`
-    );
+  if (count >= MAX_PRODUCTS) {
+    throw new HttpError(403, `You can save up to ${MAX_PRODUCTS} products. Remove products you no longer supply to add new ones.`);
   }
 
   const data = productInput(req.body);
@@ -792,7 +788,12 @@ exports.createProduct = handle(async (req, res) => {
     summary: `Supplier added product on the website: ${doc.productName}`,
     actorName: actorName(req.supplierAccount),
   });
-  res.status(201).json({ success: true, message: "Product added. Our team will review it before it appears on the website.", data: productView(doc, sub) });
+  const published = await countPublished(req.supplier._id);
+  const limit = Math.min(sub.limits.products, MAX_PRODUCTS);
+  const message = published >= limit
+    ? `Product saved. Your ${sub.planName} publishes ${limit} product${limit === 1 ? "" : "s"} on the website. Upgrade to publish this one too.`
+    : "Product added. Our team will review it before it appears on the website.";
+  res.status(201).json({ success: true, message, data: productView(doc, sub) });
 });
 
 exports.updateProduct = handle(async (req, res) => {
@@ -839,6 +840,8 @@ exports.deleteProduct = handle(async (req, res) => {
   const doc = await loadOwnProduct(req);
   await doc.deleteOne();
   for (const img of doc.images || []) await destroyImageUnlessPublished(img);
+  // Keep its certificates under Documents, no longer linked to the removed product
+  await SupplierDocument.updateMany({ supplier: req.supplier._id, product: doc._id }, { $set: { product: null } });
   await refreshCompletion(req.supplier);
   await logAudit(req, {
     supplier: req.supplier._id,
@@ -855,7 +858,7 @@ exports.deleteProduct = handle(async (req, res) => {
 /* Documents                                                           */
 /* ------------------------------------------------------------------ */
 
-const DOC_FIELDS = ["documentType", "documentTypeOther", "title", "documentNumber", "issuingAuthority", "issueDate", "expiryDate", "notes"];
+const DOC_FIELDS = ["documentType", "documentTypeOther", "title", "documentNumber", "issuingAuthority", "issueDate", "expiryDate", "notes", "product"];
 
 const documentView = (d) => {
   const o = toPlain(d);
@@ -863,6 +866,7 @@ const documentView = (d) => {
     _id: o._id,
     documentType: o.documentType,
     documentTypeOther: o.documentTypeOther || "",
+    product: o.product ? String(o.product) : null,
     title: o.title,
     documentNumber: o.documentNumber,
     issuingAuthority: o.issuingAuthority,
@@ -887,7 +891,10 @@ const loadDocument = async (req) => {
 };
 
 exports.listDocuments = handle(async (req, res) => {
-  const docs = await SupplierDocument.find({ supplier: req.supplier._id }).sort({ createdAt: -1 });
+  const filter = { supplier: req.supplier._id };
+  // ?product=<id> lists the certificates of one product
+  if (req.query.product && mongoose.isValidObjectId(req.query.product)) filter.product = req.query.product;
+  const docs = await SupplierDocument.find(filter).sort({ createdAt: -1 });
   res.json({ success: true, data: docs.map(documentView) });
 });
 
@@ -910,6 +917,14 @@ exports.uploadDocument = handle(async (req, res) => {
   }
   if (data.documentType === "other" && !String(data.documentTypeOther || "").trim()) throw new HttpError(400, "Please describe the document type");
   if (!data.title) data.title = path.parse(req.file.originalname).name;
+  // A certificate can only be attached to one of the supplier's own products
+  if (data.product) {
+    if (!mongoose.isValidObjectId(data.product) || !(await SupplierProduct.exists({ _id: data.product, supplier: req.supplier._id }))) {
+      throw new HttpError(400, "Product not found");
+    }
+  } else {
+    data.product = null;
+  }
 
   let uploaded;
   try {

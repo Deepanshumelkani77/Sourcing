@@ -1,3 +1,5 @@
+const { makeConvertHandler } = require('../utils/inquiryLead');
+const mongoose = require('mongoose');
 const Quotation = require('../models/Quotation');
 const Product = require('../models/Product');
 
@@ -87,7 +89,9 @@ const getQuotations = async (req, res) => {
 
     const quotations = await Quotation.find(query)
       .populate('userId', 'firstName lastName email')
-      .populate('productId', 'productName slug')
+      .populate('productId', 'productName slug images')
+      .populate('assignedTo', 'firstName lastName email')
+      .populate('lead', 'leadNumber customerName status')
       .sort({ createdAt: -1 });
 
     return res.status(200).json({
@@ -132,53 +136,71 @@ const getQuotationById = async (req, res) => {
   }
 };
 
-// Update quotation status (admin only)
+// Update a product request: status, notes, quote, owner (admin only)
+const QUOTATION_STATUSES = ['pending', 'in_progress', 'quoted', 'completed', 'rejected'];
 const updateQuotationStatus = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { status, adminNotes, quotedPrice } = req.body;
-
-    if (!status || !['pending', 'completed'].includes(status)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid status'
-      });
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, message: 'Product request not found' });
+    const quotation = await Quotation.findById(req.params.id);
+    if (!quotation) return res.status(404).json({ success: false, message: 'Product request not found' });
+    const { status, adminNotes, quotedPrice, quotedCurrency, assignedTo } = req.body;
+    if (status !== undefined) {
+      if (!QUOTATION_STATUSES.includes(status)) return res.status(400).json({ success: false, message: 'Invalid status' });
+      quotation.status = status;
     }
-
-    const updateData = { status };
-    if (adminNotes !== undefined) updateData.adminNotes = adminNotes;
-    if (quotedPrice !== undefined) updateData.quotedPrice = quotedPrice;
-
-    const quotation = await Quotation.findByIdAndUpdate(
-      id,
-      updateData,
-      { new: true }
-    );
-
-    if (!quotation) {
-      return res.status(404).json({
-        success: false,
-        message: 'Quotation not found'
-      });
+    if (adminNotes !== undefined) quotation.adminNotes = String(adminNotes);
+    if (quotedPrice !== undefined) {
+      const n = quotedPrice === '' || quotedPrice === null ? null : Number(quotedPrice);
+      if (n !== null && (!Number.isFinite(n) || n < 0)) return res.status(400).json({ success: false, message: 'Quoted price must be a positive number' });
+      quotation.quotedPrice = n;
     }
-
-    return res.status(200).json({
-      success: true,
-      message: 'Quotation updated successfully',
-      quotation
-    });
+    if (quotedCurrency !== undefined) quotation.quotedCurrency = quotedCurrency;
+    if (assignedTo !== undefined) {
+      if (assignedTo && !mongoose.isValidObjectId(assignedTo)) return res.status(400).json({ success: false, message: 'Invalid team member' });
+      quotation.assignedTo = assignedTo || null;
+    }
+    if (quotation.status === 'quoted' && quotation.quotedPrice == null) return res.status(400).json({ success: false, message: 'Enter the quoted price before marking it as quoted' });
+    await quotation.save({ validateModifiedOnly: true });
+    await quotation.populate([{ path: 'assignedTo', select: 'firstName lastName email' }, { path: 'lead', select: 'leadNumber customerName status' }]);
+    return res.status(200).json({ success: true, quotation });
   } catch (error) {
-    console.error('updateQuotationStatus:', error);
-    return res.status(500).json({
-      success: false,
-      message: 'Unable to update quotation'
-    });
+    return res.status(400).json({ success: false, message: error.message });
   }
 };
 
-module.exports = {
-  submitQuotation,
+const deleteQuotation = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, message: 'Product request not found' });
+    const r = await Quotation.findByIdAndDelete(req.params.id);
+    if (!r) return res.status(404).json({ success: false, message: 'Product request not found' });
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+const convertQuotationToLead = makeConvertHandler({
+  Model: Quotation,
+  label: 'Product request',
+  build: (d) => ({
+    firstName: d.firstName,
+    lastName: d.lastName,
+    customerName: [d.firstName, d.middleName, d.lastName].filter(Boolean).join(' '),
+    email: d.email,
+    phone: d.phone,
+    companyName: d.companyName || '',
+    productInterest: d.productName,
+    productId: d.productId || undefined,
+    quantity: d.quantity ? String(d.quantity) : '',
+    productRequirement: [`Product request: ${d.productName}${d.quantity ? ` × ${d.quantity}` : ''}`, d.message && `Customer note: ${d.message}`].filter(Boolean).join('\n'),
+    subSource: 'Product Request',
+    assignedTo: d.assignedTo || undefined,
+    notes: d.adminNotes || '',
+  }),
+  afterLink: (d) => { if (d.status === 'pending') d.status = 'in_progress'; },
+});
+
+module.exports = {submitQuotation,
   getQuotations,
   getQuotationById,
-  updateQuotationStatus
-};
+  updateQuotationStatus, deleteQuotation, convertQuotationToLead };

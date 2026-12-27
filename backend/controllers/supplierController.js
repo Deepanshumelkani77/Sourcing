@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { cleanCard, removeUnusedCards, uploadCardHandler } = require("../utils/contactCard");
 const Admin = require("../models/Admin");
 const Supplier = require("../models/Supplier");
 const SupplierProduct = require("../models/SupplierProduct");
@@ -74,7 +75,11 @@ const sanitizeSupplierInput = (body = {}) => {
   const data = pick(body, EDITABLE_FIELDS);
   if ("assignedTo" in data && !data.assignedTo) data.assignedTo = null;
   if ("tags" in data) data.tags = cleanList(data.tags);
-  if (Array.isArray(data.contacts)) data.contacts = data.contacts.filter((c) => c && String(c.name || "").trim());
+  if (Array.isArray(data.contacts)) {
+    data.contacts = data.contacts
+      .filter((c) => c && String(c.name || "").trim())
+      .map((c) => ({ ...c, visitingCard: cleanCard(c.visitingCard) }));
+  }
   if (Array.isArray(data.addresses)) {
     data.addresses = data.addresses
       .filter((a) => a && (String(a.address || "").trim() || String(a.city || "").trim()))
@@ -354,6 +359,8 @@ exports.createSupplier = handle(async (req, res) => {
   res.status(201).json({ success: true, data: supplier, message: "Supplier created" });
 });
 
+exports.uploadContactCard = uploadCardHandler((req) => `admin-${req.user?._id || "x"}`);
+
 exports.updateSupplier = handle(async (req, res) => {
   const supplier = await findSupplierOr404(req.params.id);
   if (supplier.isArchived) throw new HttpError(400, "Archived suppliers are read-only. Restore the supplier to edit it.");
@@ -369,6 +376,7 @@ exports.updateSupplier = handle(async (req, res) => {
   supplier.set(data);
   supplier.updatedBy = req.user._id;
   await supplier.save();
+  if (Array.isArray(data.contacts)) removeUnusedCards(before.contacts, supplier.contacts);
 
   const changes = diffChanges(before, toPlain(supplier), Object.keys(data));
   if (changes.length) {

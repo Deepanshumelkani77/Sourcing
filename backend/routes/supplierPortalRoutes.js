@@ -5,6 +5,7 @@ const plans = require("../controllers/supplierPortalPlanController");
 const paymentWebhook = require("../controllers/supplierPaymentWebhookController");
 const { ALLOWED_DOCUMENT_TYPES } = require("../controllers/supplierRecordsController");
 const { protectSupplier, rateLimit } = require("../middleware/supplierAuthMiddleware");
+const { cardUpload } = require("../utils/contactCard");
 
 const router = express.Router();
 
@@ -73,6 +74,7 @@ router.put("/account/password", portal.changePassword);
 
 router.get("/profile", portal.getProfile);
 router.put("/profile", portal.updateProfile);
+router.post("/contacts/card", cardUpload, portal.uploadContactCard);
 router.post("/profile/submit", portal.submitForReview);
 
 router.get("/products", portal.listProducts);

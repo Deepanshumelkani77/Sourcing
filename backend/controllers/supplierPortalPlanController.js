@@ -378,9 +378,9 @@ exports.bulkCreateProducts = handle(async (req, res) => {
   if (!rows.length) throw new HttpError(400, "No products found in the file");
   if (rows.length > BULK_MAX_ROWS) throw new HttpError(400, `Upload up to ${BULK_MAX_ROWS} products at a time`);
 
-  const limit = Math.min(sub.limits.products, MAX_PRODUCTS);
-  const available = limit - (await ownProductCount(req.supplier._id));
-  if (available <= 0) throw new HttpError(403, `You have reached the ${limit}-product limit of your plan`);
+  // Any number of products can be saved (up to MAX_PRODUCTS); the plan limits publishing
+  const available = MAX_PRODUCTS - (await ownProductCount(req.supplier._id));
+  if (available <= 0) throw new HttpError(403, `You can save up to ${MAX_PRODUCTS} products. Remove products you no longer supply to add new ones.`);
 
   const existing = await SupplierProduct.find({ supplier: req.supplier._id }).select("productName modelNumber").lean();
   const checked = prepareBulkRows(rows.map((r) => (r && r.body ? { ...r, body: { ...r.body, isFeatured: false } } : { ...r, isFeatured: false })), { allowed: SUPPLIER_EDITABLE_FIELDS, existing });
@@ -410,7 +410,7 @@ exports.bulkCreateProducts = handle(async (req, res) => {
   res.status(created.length ? 201 : 400).json({
     success: created.length > 0,
     message: created.length
-      ? `${created.length} product${created.length > 1 ? "s" : ""} added${skipped ? `, ${skipped} skipped (plan limit reached)` : ""}${errors.length ? `, ${errors.length} row${errors.length > 1 ? "s" : ""} had errors` : ""}`
+      ? `${created.length} product${created.length > 1 ? "s" : ""} added${skipped ? `, ${skipped} skipped (the ${MAX_PRODUCTS}-product limit was reached)` : ""}${errors.length ? `, ${errors.length} row${errors.length > 1 ? "s" : ""} had errors` : ""}`
       : errors.length
         ? "None of the rows could be imported. Check the errors and try again."
         : "No products were added",

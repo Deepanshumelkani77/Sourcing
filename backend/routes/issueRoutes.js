@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { createIssue, getIssues, getIssueById, updateIssueStatus } = require('../controllers/issueController');
+const { createIssue, getIssues, getIssueById, updateIssueStatus, deleteIssue } = require('../controllers/issueController');
 const { protectUser, protectAdmin } = require('../middleware/authMiddleware');
 const { requirePermission } = require('../middleware/permissionMiddleware');
 const multer = require('multer');
@@ -29,5 +29,6 @@ router.post('/', protectUser, upload.array('files', 3), createIssue);
 router.get('/', protectAdmin, requirePermission('complaints','view'), getIssues);
 router.get('/:id', protectAdmin, requirePermission('complaints','view'), getIssueById);
 router.put('/:id/status', protectAdmin, requirePermission('complaints','edit'), updateIssueStatus);
+router.delete('/:id', protectAdmin, requirePermission('complaints','delete'), deleteIssue);
 
 module.exports = router;

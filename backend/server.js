@@ -21,6 +21,7 @@ const crmRoutes = require("./routes/crmRoutes");
 const chatRoutes = require("./routes/chat");
 const sourcingRequestRoutes = require("./routes/sourcingRequestRoutes");
 const employeeRoutes = require("./routes/employeeRoutes");
+const employeeTaskRoutes = require("./routes/employeeTaskRoutes");
 const serviceRoutes = require("./routes/serviceRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
 const blogRoutes = require("./routes/blogRoutes");
@@ -199,6 +200,9 @@ app.use(
   "/api/admin/employees",
   employeeRoutes
 );
+
+// Tasks assigned to employees (shown on their dashboard)
+app.use("/api/admin/tasks", employeeTaskRoutes);
 
 app.use(
   "/api/services",

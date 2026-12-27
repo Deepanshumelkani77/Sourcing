@@ -53,7 +53,25 @@ const issueSchema = new mongoose.Schema(
     adminNotes: {
       type: String,
       default: ''
-    }
+    },
+    priority: {
+      type: String,
+      enum: ['low', 'normal', 'high', 'urgent'],
+      default: 'normal'
+    },
+    assignedTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Admin',
+      default: null
+    },
+    resolvedAt: { type: Date, default: null },
+    history: [{
+      _id: false,
+      status: String,
+      note: String,
+      byName: String,
+      at: { type: Date, default: Date.now }
+    }]
   },
   { timestamps: true }
 );

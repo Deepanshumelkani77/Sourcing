@@ -19,7 +19,7 @@ const SECTIONS = [
       ["Business type", s.supplierType],
       ["Country", s.country],
       ["City", s.city],
-      ["Company address", s.address],
+      ["Company registered address", s.address],
     ],
   },
   {
@@ -37,28 +37,26 @@ const SECTIONS = [
   },
   {
     key: "business",
-    label: "Business registration",
+    label: "Registration & export details",
     required: false,
     checks: (s) => {
       const b = s.business || {};
       return [
         ["Registration number or USCC", b.unifiedSocialCreditCode || b.registrationNumber],
-        ["Year established", b.yearEstablished],
-        ["Number of employees", b.employeeCount],
         ["Facility type", b.facilityType],
+        ["Years of export experience", b.exportExperienceYears],
       ];
     },
   },
   {
     key: "capabilities",
-    label: "Products & capabilities",
+    label: "What you make",
     required: true,
     checks: (s) => {
       const c = s.capabilities || {};
       return [
         ["Product categories", c.categories],
         ["Main products", c.mainProducts],
-        ["Monthly capacity", c.monthlyCapacity],
       ];
     },
   },

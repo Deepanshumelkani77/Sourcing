@@ -13,6 +13,7 @@ const {
   facebookCallback,
 } = require("../controllers/userAuthController");
 const { protectUser } = require("../middleware/authMiddleware");
+const { getMyActivity, updateMyProfile, changeMyPassword } = require("../controllers/accountController");
 
 const router = express.Router();
 
@@ -22,6 +23,9 @@ router.post("/signup", signup);
 router.post("/login", login);
 router.post("/logout", logout);
 router.get("/me", protectUser, getMe);
+router.get("/activity", protectUser, getMyActivity);
+router.put("/profile", protectUser, updateMyProfile);
+router.put("/password", protectUser, changeMyPassword);
 router.post("/forgot-password", forgotPassword);
 router.post("/reset-password/:token", resetPassword);
 

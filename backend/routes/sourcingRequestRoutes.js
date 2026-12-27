@@ -6,6 +6,7 @@ const {
   getSourcingRequest,
   updateSourcingRequest,
   deleteSourcingRequest,
+  convertSourcingRequestToLead,
   getSourcingRequestStats,
 } = require("../controllers/sourcingRequestController");
 
@@ -21,5 +22,6 @@ router.get("/stats", protect, requirePermission("service_requests","view"), getS
 router.get("/:id", protect, requirePermission("service_requests","view"), getSourcingRequest);
 router.put("/:id", protect, requirePermission("service_requests","edit"), updateSourcingRequest);
 router.delete("/:id", protect, requirePermission("service_requests","delete"), deleteSourcingRequest);
+router.post("/:id/convert-to-lead", protect, requirePermission("service_requests","edit"), requirePermission("leads","create"), convertSourcingRequestToLead);
 
 module.exports = router;

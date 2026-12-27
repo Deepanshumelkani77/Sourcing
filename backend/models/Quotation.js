@@ -85,7 +85,7 @@ const quotationSchema = new mongoose.Schema(
     // Status tracking
     status: {
       type: String,
-      enum: ["pending", "completed"],
+      enum: ["pending", "in_progress", "quoted", "completed", "rejected"],
       default: "pending",
     },
 
@@ -101,6 +101,9 @@ const quotationSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
+    quotedCurrency: { type: String, enum: ["INR", "USD", "CNY"], default: "INR" },
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+    lead: { type: mongoose.Schema.Types.ObjectId, ref: "Lead", default: null },
   },
   {
     timestamps: true,

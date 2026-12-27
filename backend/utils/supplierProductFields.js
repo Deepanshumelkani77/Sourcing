@@ -45,14 +45,14 @@ const TEXT_LIMITS = {
   notes: 2000,
 };
 const NUMBER_FIELDS = { moq: "MOQ", leadTimeDays: "Lead time", indicativePrice: "Indicative price", sampleCost: "Sample cost" };
-const BOOLEAN_FIELDS = ["customization", "isFeatured", "isPreferred", "sampleAvailable"];
+const BOOLEAN_FIELDS = ["customization", "isFeatured", "isPreferred", "sampleAvailable", "bisServiceRequested"];
 const LIST_FIELDS = ["features", "applications", "packageContents"];
 
 // Every field a supplier can fill in on the portal
 const SUPPLIER_EDITABLE_FIELDS = [
   ...Object.keys(TEXT_LIMITS),
   ...Object.keys(NUMBER_FIELDS),
-  "customization", "isFeatured", "sampleAvailable", "incoterm",
+  "customization", "isFeatured", "sampleAvailable", "bisServiceRequested", "incoterm",
   ...LIST_FIELDS, "specs", "bis", "translationZh",
 ];
 
@@ -146,6 +146,8 @@ const sanitizeSupplierProduct = (body = {}, allowed = SUPPLIER_EDITABLE_FIELDS) 
   if (has("images")) data.images = cleanImages(body.images);
   if ("customizationDetails" in data && data.customization === false) data.customizationDetails = "";
   if ("sampleCost" in data && data.sampleAvailable === false) data.sampleCost = null;
+  // No BIS service for products that do not need BIS
+  if (data.bis?.status === "not_applicable") data.bisServiceRequested = false;
   return data;
 };
 

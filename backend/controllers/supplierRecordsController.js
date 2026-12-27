@@ -511,6 +511,7 @@ exports.uploadPrivate = uploadPrivate;
 const docPopulate = [
   { path: "uploadedBy", select: USER_FIELDS },
   { path: "reviewedBy", select: USER_FIELDS },
+  { path: "product", select: "productName" },
 ];
 
 exports.listDocuments = handle(async (req, res) => {
@@ -525,6 +526,12 @@ exports.uploadDocument = handle(async (req, res) => {
 
   const data = blankToNull(pick(req.body, DOC_FIELDS), ["issueDate", "expiryDate"]);
   if (!data.title) data.title = path.parse(req.file.originalname).name;
+  // Optional link to one of this supplier's products (product certificates, test reports)
+  data.product = null;
+  if (req.body.product && mongoose.isValidObjectId(req.body.product)) {
+    const owned = await SupplierProduct.exists({ _id: req.body.product, supplier: supplier._id });
+    if (owned) data.product = owned._id;
+  }
 
   let uploaded;
   try {

@@ -10,6 +10,8 @@ const str = { type: String, trim: true, default: "" };
 const supplierDocumentSchema = new Schema(
   {
     supplier: { type: Schema.Types.ObjectId, ref: "Supplier", required: true, index: true },
+    // Set for product certificates and test reports uploaded from the product form
+    product: { type: Schema.Types.ObjectId, ref: "SupplierProduct", default: null, index: true },
     documentType: { type: String, enum: DOCUMENT_TYPES, default: "other" },
     // What the document is, when the type is "other"
     documentTypeOther: { type: String, trim: true, maxlength: 100, default: "" },

@@ -1,6 +1,17 @@
 const FollowUp = require("../models/FollowUp");
 const Lead = require("../models/Lead");
 const User = require("../models/User");
+const LeadActivity = require("../models/LeadActivity");
+
+// Keep lead.followUpDate pointing at the lead's next open follow-up
+async function syncLeadFollowUpDate(leadId) {
+  if (!leadId) return;
+  const next = await FollowUp.findOne({ leadId, status: "Scheduled" }).sort({ scheduledDate: 1 }).select("scheduledDate");
+  await Lead.findByIdAndUpdate(leadId, { followUpDate: next ? next.scheduledDate : null });
+}
+
+const CONTACT_METHOD = { Call: "Call", Email: "Email", WhatsApp: "WhatsApp", Meeting: "Meeting", Visit: "Site Visit" };
+const LOG_TYPE = { Call: "Call Log", Email: "Email Log", WhatsApp: "WhatsApp Log", Meeting: "Meeting Log", Visit: "Site-Visit Log" };
 
 // @desc    Create a new follow-up
 // @route   POST /api/crm/followups
@@ -16,11 +27,7 @@ exports.createFollowUp = async (req, res) => {
     const followUp = await FollowUp.create(followUpData);
 
     // Update lead or customer with follow-up info
-    if (followUp.leadId) {
-      await Lead.findByIdAndUpdate(followUp.leadId, {
-        followUpDate: followUp.scheduledDate,
-      });
-    }
+    if (followUp.leadId) await syncLeadFollowUpDate(followUp.leadId);
 
     if (followUp.customerId) {
       await User.findByIdAndUpdate(followUp.customerId, {
@@ -62,7 +69,7 @@ exports.getFollowUps = async (req, res) => {
     }
 
     const followUps = await FollowUp.find(query)
-      .populate("leadId", "customerName companyName")
+      .populate("leadId", "customerName firstName lastName companyName leadNumber mobileNumber phone whatsapp status assignedTo")
       .populate("customerId", "customerName companyName")
       .populate("assignedTo", "firstName lastName email")
       .sort({ scheduledDate: 1 });
@@ -93,7 +100,7 @@ exports.getTodayFollowUps = async (req, res) => {
       scheduledDate: { $gte: startOfDay, $lte: endOfDay },
       status: "Scheduled",
     })
-      .populate("leadId", "customerName companyName")
+      .populate("leadId", "customerName firstName lastName companyName leadNumber mobileNumber phone whatsapp status assignedTo")
       .populate("customerId", "customerName companyName")
       .populate("assignedTo", "name email")
       .sort({ scheduledDate: 1 });
@@ -123,7 +130,7 @@ exports.getOverdueFollowUps = async (req, res) => {
       scheduledDate: { $lt: today },
       status: "Scheduled",
     })
-      .populate("leadId", "customerName companyName")
+      .populate("leadId", "customerName firstName lastName companyName leadNumber mobileNumber phone whatsapp status assignedTo")
       .populate("customerId", "customerName companyName")
       .populate("assignedTo", "name email")
       .sort({ scheduledDate: 1 });
@@ -147,7 +154,7 @@ exports.getOverdueFollowUps = async (req, res) => {
 exports.getFollowUp = async (req, res) => {
   try {
     const followUp = await FollowUp.findById(req.params.id)
-      .populate("leadId", "customerName companyName")
+      .populate("leadId", "customerName firstName lastName companyName leadNumber mobileNumber phone whatsapp status assignedTo")
       .populate("customerId", "customerName companyName")
       .populate("assignedTo", "name email");
 
@@ -184,10 +191,12 @@ exports.updateFollowUp = async (req, res) => {
       });
     }
 
-    followUp = await FollowUp.findByIdAndUpdate(req.params.id, req.body, {
+    const { createdBy, leadId, customerId, ...changes } = req.body;
+    followUp = await FollowUp.findByIdAndUpdate(req.params.id, changes, {
       new: true,
       runValidators: true,
     });
+    await syncLeadFollowUpDate(followUp.leadId);
 
     res.status(200).json({
       success: true,
@@ -215,29 +224,62 @@ exports.completeFollowUp = async (req, res) => {
       });
     }
 
+    if (followUp.status === "Completed") {
+      return res.status(400).json({ success: false, message: "This follow-up is already completed" });
+    }
+
+    const completedAt = new Date();
     followUp.status = "Completed";
-    followUp.completedDate = new Date();
-    followUp.outcome = req.body.outcome;
+    followUp.completedDate = completedAt;
+    if (req.body.outcome) followUp.outcome = req.body.outcome;
     followUp.notes = req.body.notes || followUp.notes;
 
     // Schedule next follow-up if provided
+    let nextFollowUp = null;
     if (req.body.nextFollowUpDate) {
-      const nextFollowUp = await FollowUp.create({
+      const nextDate = new Date(req.body.nextFollowUpDate);
+      if (Number.isNaN(nextDate.getTime())) {
+        return res.status(400).json({ success: false, message: "Invalid next follow-up date" });
+      }
+      nextFollowUp = await FollowUp.create({
         leadId: followUp.leadId,
         customerId: followUp.customerId,
-        type: followUp.type,
-        scheduledDate: req.body.nextFollowUpDate,
+        type: req.body.nextType || followUp.type,
+        scheduledDate: nextDate,
+        notes: req.body.nextNotes || "",
         assignedTo: followUp.assignedTo,
         createdBy: req.user._id,
       });
-      followUp.nextFollowUpDate = nextFollowUp._id;
+      followUp.nextFollowUpDate = nextDate;
     }
 
     await followUp.save();
 
+    // Record the contact on the lead
+    if (followUp.leadId) {
+      const lead = await Lead.findById(followUp.leadId);
+      if (lead) {
+        lead.numberOfFollowUps = (lead.numberOfFollowUps || 0) + 1;
+        lead.lastContactDate = completedAt;
+        if (CONTACT_METHOD[followUp.type]) lead.lastContactMethod = CONTACT_METHOD[followUp.type];
+        await lead.save();
+        await LeadActivity.create({
+          leadId: lead._id,
+          type: LOG_TYPE[followUp.type] || "Activity Outcome",
+          subject: `${followUp.type} follow-up completed`,
+          description: followUp.notes || "",
+          outcome: followUp.outcome || "",
+          activityDate: completedAt,
+          createdBy: req.user._id,
+        });
+      }
+      await syncLeadFollowUpDate(followUp.leadId);
+    }
+
     res.status(200).json({
       success: true,
       data: followUp,
+      next: nextFollowUp,
     });
   } catch (error) {
     res.status(400).json({
@@ -262,6 +304,7 @@ exports.deleteFollowUp = async (req, res) => {
     }
 
     await followUp.deleteOne();
+    await syncLeadFollowUpDate(followUp.leadId);
 
     res.status(200).json({
       success: true,

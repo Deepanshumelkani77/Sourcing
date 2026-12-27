@@ -32,7 +32,7 @@ const PLANS = {
     audience: "For suppliers who want a basic presence",
     benefits: [
       "Create a company profile",
-      "1 product listing",
+      "Add unlimited products, 1 published on the website",
       "Basic company information",
       "Standard product display",
       "Limited supplier dashboard access",
@@ -42,7 +42,7 @@ const PLANS = {
     features: {
       companyLogo: false,
       productImages: false,
-      productSpecifications: false,
+      productSpecifications: true,
       verificationBadge: false,
       analytics: "none",
       brandPresentation: false,
@@ -66,7 +66,7 @@ const PLANS = {
     price: 425,
     audience: "For small and growing suppliers",
     benefits: [
-      "Up to 5 product listings",
+      "Up to 5 products published on the website",
       "Company profile with logo and contact details",
       "Product images and key specifications",
       "Standard catalogue presentation",
@@ -103,7 +103,7 @@ const PLANS = {
     audience: "Recommended for established suppliers",
     recommended: true,
     benefits: [
-      "Up to 15 product listings",
+      "Up to 15 products published on the website",
       "Enhanced company profile and brand presentation",
       "Featured product placement opportunities",
       "Priority placement in relevant categories/search results",
@@ -140,7 +140,7 @@ const PLANS = {
     price: 1700,
     audience: "For large manufacturers and established businesses",
     benefits: [
-      "Up to 50 product listings",
+      "Up to 50 products published on the website",
       "Premium customized company storefront",
       "Higher-priority placement in relevant platform sections",
       "Enhanced brand and product promotion opportunities",

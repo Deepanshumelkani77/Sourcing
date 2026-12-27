@@ -13,6 +13,8 @@ const { HttpError, handle, escapeRegex, logAudit } = require("../utils/supplierH
 const { hasPermission } = require("../middleware/permissionMiddleware");
 const { parseSpecifications, cleanList, cleanSpecs, cleanBis, catalogueTaxonomy, saveZhTranslation } = require("../utils/supplierProductFields");
 const ProductTranslation = require("../models/ProductTranslation");
+const { countPublished } = require("../utils/supplierPublishing");
+const { resolveSubscription } = require("../utils/supplierPlans");
 
 const USER_FIELDS = "firstName lastName email";
 const LISTING_FIELDS = "productName slug category subCategory status images";
@@ -113,6 +115,17 @@ exports.verifyProduct = handle(async (req, res) => {
     if (!productName) throw new HttpError(400, "Product name is required");
     if (!category) throw new HttpError(400, "Please choose a catalogue category");
     const status = ["active", "draft", "inactive"].includes(l.status) ? l.status : "active";
+    // The supplier's plan limits how many of their products are live on the website
+    if (status === "active") {
+      const sub = resolveSubscription(supplier);
+      const published = await countPublished(supplier._id);
+      if (published >= sub.limits.products) {
+        throw new HttpError(
+          400,
+          `${supplier.companyName}'s ${sub.planName} allows ${sub.limits.products} published product${sub.limits.products === 1 ? "" : "s"} and ${published} ${published === 1 ? "is" : "are"} already live. Ask the supplier to upgrade, unpublish another product, or save this listing as a draft.`
+        );
+      }
+    }
 
     const slugWanted = text(l.slug, 120);
     let slug;

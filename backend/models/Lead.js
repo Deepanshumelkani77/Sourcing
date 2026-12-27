@@ -426,6 +426,16 @@ const leadSchema = new mongoose.Schema(
     transferTo: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
     transferDate: { type: Date },
     transferReason: { type: String, trim: true, default: "" },
+    transferHistory: [
+      {
+        from: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+        to: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+        by: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", default: null },
+        reason: { type: String, trim: true, default: "" },
+        movedFollowUps: { type: Number, default: 0 },
+        date: { type: Date, default: Date.now },
+      },
+    ],
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "Admin" },
     assignedTeam: {
       type: String,

@@ -1,4 +1,6 @@
+const mongoose = require('mongoose');
 const Issue = require('../models/Issue');
+require('../models/Product'); // registered for populating itemIds
 const Order = require('../models/Order');
 const User = require('../models/User');
 const fs = require('fs');
@@ -123,8 +125,10 @@ const createIssue = async (req, res) => {
 const getIssues = async (req, res) => {
   try {
     const issues = await Issue.find()
-      .populate('orderId', 'orderNumber')
-      .populate('userId', 'firstName lastName email')
+      .populate('orderId', 'orderNumber status totalAmount')
+      .populate('userId', 'firstName lastName email phone companyName')
+      .populate('assignedTo', 'firstName lastName email')
+      .populate('itemIds', 'productName')
       .sort({ createdAt: -1 });
 
     res.json({
@@ -166,34 +170,57 @@ const getIssueById = async (req, res) => {
   }
 };
 
+const ISSUE_STATUSES = ['Pending', 'In Review', 'Resolved', 'Closed'];
+const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
+const adminName = (u) => (u ? [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email || 'Admin' : 'Admin');
+
+// Partial update: status, internal notes, priority and owner. Each status change is kept in the history.
 const updateIssueStatus = async (req, res) => {
   try {
-    const { status, adminNotes } = req.body;
-
-    const issue = await Issue.findByIdAndUpdate(
-      req.params.id,
-      { status, adminNotes },
-      { new: true }
-    );
-
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, message: 'Issue not found' });
+    const { status, adminNotes, priority, assignedTo, note } = req.body;
+    const issue = await Issue.findById(req.params.id);
     if (!issue) {
-      return res.status(404).json({
-        success: false,
-        message: 'Issue not found'
-      });
+      return res.status(404).json({ success: false, message: 'Issue not found' });
     }
+    if (status !== undefined && !ISSUE_STATUSES.includes(status)) return res.status(400).json({ success: false, message: 'Invalid status' });
+    if (priority !== undefined && !PRIORITIES.includes(priority)) return res.status(400).json({ success: false, message: 'Invalid priority' });
+    if (assignedTo && !mongoose.isValidObjectId(assignedTo)) return res.status(400).json({ success: false, message: 'Invalid assignee' });
 
-    res.json({
-      success: true,
-      message: 'Issue updated successfully',
-      issue
-    });
+    if (status !== undefined && status !== issue.status) {
+      if (!issue.history?.length) issue.history = [{ status: issue.status, note: 'Complaint received', byName: 'Customer', at: issue.createdAt }];
+      issue.history.push({ status, note: note ? String(note).slice(0, 1000) : '', byName: adminName(req.user || req.admin), at: new Date() });
+      issue.status = status;
+      issue.resolvedAt = ['Resolved', 'Closed'].includes(status) ? (issue.resolvedAt || new Date()) : null;
+    }
+    if (adminNotes !== undefined) issue.adminNotes = String(adminNotes || '').slice(0, 4000);
+    if (priority !== undefined) issue.priority = priority;
+    if (assignedTo !== undefined) issue.assignedTo = assignedTo || null;
+    await issue.save({ validateModifiedOnly: true });
+    await issue.populate([
+      { path: 'orderId', select: 'orderNumber status totalAmount' },
+      { path: 'userId', select: 'firstName lastName email phone companyName' },
+      { path: 'assignedTo', select: 'firstName lastName email' },
+      { path: 'itemIds', select: 'productName' }
+    ]);
+    res.json({ success: true, message: 'Issue updated successfully', issue });
   } catch (error) {
     console.error('Error updating issue:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to update issue'
-    });
+    res.status(500).json({ success: false, message: 'Failed to update issue' });
+  }
+};
+
+const deleteIssue = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, message: 'Issue not found' });
+    const issue = await Issue.findByIdAndDelete(req.params.id);
+    if (!issue) return res.status(404).json({ success: false, message: 'Issue not found' });
+    const others = await Issue.countDocuments({ orderId: issue.orderId });
+    if (!others) await Order.updateOne({ _id: issue.orderId }, { $set: { issueReported: false } });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting issue:', error);
+    res.status(500).json({ success: false, message: 'Failed to delete issue' });
   }
 };
 
@@ -201,5 +228,6 @@ module.exports = {
   createIssue,
   getIssues,
   getIssueById,
-  updateIssueStatus
+  updateIssueStatus,
+  deleteIssue
 };
