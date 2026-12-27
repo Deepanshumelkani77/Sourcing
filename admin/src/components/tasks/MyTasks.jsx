@@ -26,7 +26,9 @@ const MyTasks = ({ onCountChange }) => {
       setTasks(res.data || [])
       if (tab === 'open') onCountChange?.({ open: (res.data || []).length, overdue: (res.data || []).filter(isOverdue).length })
     } catch (err) {
-      setError(apiMessage(err, 'Could not load your tasks'))
+      setError(err?.response?.status === 404
+        ? 'Tasks are not available yet. They will show here once the server is updated.'
+        : apiMessage(err, 'Could not load your tasks'))
     } finally {
       setLoading(false)
     }

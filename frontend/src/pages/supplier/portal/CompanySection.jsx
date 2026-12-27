@@ -258,8 +258,8 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
           <Field label={tx('Website')}>
             <Input value={v.website} onChange={(e) => set('website', e.target.value)} placeholder="www.example.com" inputMode="url" />
           </Field>
-          <Field label={tx('Markets you export to')} className="sm:col-span-2 lg:col-span-3">
-            <TagInput value={v.exportMarkets} onChange={(val) => set('exportMarkets', val)} suggestions={MARKET_SUGGESTIONS} placeholder={tx('Add a country or region')} />
+          <Field label={tx('Markets you export to')} className="sm:col-span-2 lg:col-span-3" hint={tx('Pick from the popular list, or type any country or region and click Add. You can add as many as you need.')}>
+            <TagInput value={v.exportMarkets} onChange={(val) => set('exportMarkets', val)} suggestions={MARKET_SUGGESTIONS} placeholder={tx('Type a country or region, e.g. India')} />
           </Field>
           <Field label={tx('Company certifications')} className="sm:col-span-2 lg:col-span-3" hint={tx('List them here, then upload the certificate files below.')}>
             <TagInput value={v.certifications} onChange={(val) => set('certifications', val)} suggestions={CERTIFICATION_SUGGESTIONS} placeholder={tx('e.g. ISO 9001')} />

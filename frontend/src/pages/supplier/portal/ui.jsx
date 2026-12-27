@@ -296,12 +296,22 @@ export const TagInput = ({ value = [], onChange, placeholder = tx('Type and pres
             if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1))
           }}
           onBlur={() => text && add(text)}
-          placeholder={value.length ? '' : placeholder}
+          placeholder={value.length ? tx('Add another…') : placeholder}
           className="min-w-[140px] flex-1 border-none bg-transparent px-1 py-1 text-sm outline-none placeholder:text-gray-400"
         />
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => add(text)}
+          disabled={!text.trim() || value.length >= max}
+          className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md bg-[#F41703] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#d41402] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+        >
+          <span aria-hidden="true" className="text-sm leading-none">+</span> {tx('Add')}
+        </button>
       </div>
       {remaining.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="mr-0.5 text-xs font-medium text-gray-400">{tx('Popular:')}</span>
           {remaining.slice(0, 12).map((s) => (
             <button key={s} type="button" onClick={() => add(s)} className="rounded-full border border-dashed border-gray-300 px-2.5 py-0.5 text-xs text-gray-500 hover:border-[#F41703] hover:text-[#F41703]">
               + {tx(s)}
