@@ -13,7 +13,7 @@ const cardMulter = multer({
   limits: { fileSize: MAX_CARD_BYTES, files: 1 },
   fileFilter: (req, file, cb) => {
     if (CARD_TYPES[file.mimetype]) return cb(null, true);
-    const err = new Error("Visiting card must be a JPG, PNG, WEBP image or a PDF");
+    const err = new Error("The file must be a JPG, PNG, WEBP image or a PDF");
     err.status = 400;
     cb(err);
   },
@@ -23,7 +23,7 @@ const cardMulter = multer({
 const cardUpload = (req, res, next) =>
   cardMulter.single("file")(req, res, (err) => {
     if (!err) return next();
-    const message = err.code === "LIMIT_FILE_SIZE" ? "Visiting card is too large (maximum 5 MB)" : err.message;
+    const message = err.code === "LIMIT_FILE_SIZE" ? "The file is too large (maximum 5 MB)" : err.message;
     return res.status(400).json({ success: false, message });
   });
 
@@ -54,7 +54,7 @@ const uploadCardFile = (file, ownerKey) =>
 
 // Request handler factory: upload and return the card details (not saved yet)
 const uploadCardHandler = (ownerKeyOf) => async (req, res) => {
-  if (!req.file) return res.status(400).json({ success: false, message: "Please choose the visiting card to upload" });
+  if (!req.file) return res.status(400).json({ success: false, message: "Please choose a file to upload" });
   try {
     const card = await uploadCardFile(req.file, ownerKeyOf(req));
     res.status(201).json({ success: true, data: card });
@@ -78,7 +78,9 @@ const cleanCard = (card) => {
   };
 };
 
-const cardIds = (contacts = []) => new Set(contacts.map((c) => c?.visitingCard?.publicId).filter(Boolean));
+// Visiting cards and authorization letters share the same storage
+const cardIds = (contacts = []) =>
+  new Set(contacts.flatMap((c) => [c?.visitingCard?.publicId, c?.authorizationLetter?.publicId]).filter(Boolean));
 
 // After a save, delete card files no longer used by any contact
 const removeUnusedCards = (beforeContacts, afterContacts) => {

@@ -52,6 +52,14 @@ const ContactCard = ({ c }) => (
           <span className="text-xs font-semibold text-gray-700">View visiting card</span>
         </a>
       )}
+      {c.authorizationLetter?.url && (
+        <a href={c.authorizationLetter.url} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center gap-2 rounded-md border border-gray-200 p-1.5 hover:border-[#F41703]">
+          <span className="flex h-10 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded bg-gray-50">
+            {c.authorizationLetter.format === 'pdf' ? <span className="text-[10px] font-bold text-[#F41703]">PDF</span> : <img src={c.authorizationLetter.url} alt="Authorization letter" className="h-full w-full object-cover" />}
+          </span>
+          <span className="text-xs font-semibold text-gray-700">View authorization letter</span>
+        </a>
+      )}
       {formatContactTime(c.preferredContactTime) && (() => {
         const now = contactTimeNow(c.preferredContactTime)
         return (

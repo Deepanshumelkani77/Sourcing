@@ -28,9 +28,10 @@ import { cleanPackaging, emptyPackaging, fromPackaging } from '../../utils/packa
 import AddressMapPicker from '../../components/suppliers/AddressMapPicker'
 import PhoneInput, { isValidPhone } from '../../components/suppliers/PhoneInput'
 import ContactTimeField from '../../components/suppliers/ContactTimeField'
-import VisitingCardField from '../../components/suppliers/VisitingCardField'
+import VisitingCardField, { LETTER_TEXT } from '../../components/suppliers/VisitingCardField'
 import BusinessLicenceField from '../../components/suppliers/BusinessLicenceField'
-import SupplierDocUploader, { uploadQueuedDocuments } from '../../components/suppliers/SupplierDocUploader'
+import { uploadQueuedDocuments } from '../../components/suppliers/SupplierDocUploader'
+import CompanyCertifications from '../../components/suppliers/CompanyCertifications'
 import ProductsTab, { CataloguePicker } from './tabs/ProductsTab'
 import {
   Alert, Badge, Button, Card, EmptyState, Field, Icon, Input, PageHeader, PageLoader, Select, TagInput, Textarea, cx, toast, useSupplierPerms
@@ -38,23 +39,15 @@ import {
 
 // Same steps and wording as the supplier portal on the website, plus admin-only controls
 const SECTIONS = [
-  { key: 'company', label: 'Company & contacts', icon: 'building', hint: 'Company, people and locations' },
-  { key: 'capabilities', label: 'Capabilities & terms', icon: 'quote', hint: 'What they make and how they sell' },
+  { key: 'company', label: 'Company information', icon: 'building', hint: 'Legal details and registered address' },
+  { key: 'certificates', label: 'Company certificates', icon: 'shield', hint: 'ISO, audits and licences' },
+  { key: 'contacts', label: 'Contact / authorized person', icon: 'users', hint: 'Who our team talks to' },
+  { key: 'locations', label: 'Other locations', icon: 'location', hint: 'Factory, warehouse, showroom' },
+  { key: 'capabilities', label: 'Capabilities', icon: 'quote', hint: 'What they make and offer' },
+  { key: 'terms', label: 'Agreement terms', icon: 'doc', hint: 'Payment, lead time, shipping' },
   { key: 'products', label: 'Product catalogue', icon: 'box', hint: 'Products they can supply' },
   { key: 'internal', label: 'Internal controls', icon: 'info', hint: 'Owner, lead source and notes' }
 ]
-
-// Company & contacts and Capabilities & terms show one card at a time, like the supplier portal
-const STEPS = {
-  company: [{ key: 'info', label: 'Company information' }, { key: 'contacts', label: 'Contact person' }, { key: 'locations', label: 'Factory & other locations' }],
-  capabilities: [{ key: 'make', label: 'What they make' }, { key: 'capacity', label: 'Production capacity' }, { key: 'terms', label: 'Commercial terms' }]
-}
-const stepOfError = (key) => {
-  if (key.startsWith('contact.')) return 1
-  if (key.startsWith('address.')) return 2
-  if (['leadTime', 'validity'].includes(key)) return 2
-  return 0
-}
 
 const COUNTRY_SUGGESTIONS = ['China', 'Hong Kong', 'Taiwan', 'India', 'Vietnam', 'Thailand', 'Malaysia', 'Indonesia', 'South Korea', 'Japan', 'Turkey', 'United Arab Emirates', 'Germany', 'Italy', 'United States']
 const CATEGORY_SUGGESTIONS = [
@@ -66,10 +59,9 @@ const CATEGORY_SUGGESTIONS = [
 const PAYMENT_SUGGESTIONS = ['30% deposit, 70% before shipment', '30% deposit, 70% against B/L copy', '100% T/T in advance', 'L/C at sight']
 // Same quick picks as the supplier portal
 const MARKET_SUGGESTIONS = ['India', 'Middle East', 'Africa', 'Southeast Asia', 'Europe', 'North America', 'South America', 'Australia', 'Russia & CIS']
-const CERT_SUGGESTIONS = ['ISO 9001', 'ISO 14001', 'ISO 45001', 'CE', 'RoHS', 'FDA', 'UL', 'BIS', 'SGS', 'BSCI', 'GMP', 'CCC']
 
 const emptyContactTime = () => ({ from: '', to: '', timeZone: 'Asia/Shanghai' })
-const emptyContact = () => ({ name: '', nameChinese: '', visitingCard: null, designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false, notes: '', preferredContactTime: emptyContactTime() })
+const emptyContact = () => ({ name: '', nameChinese: '', visitingCard: null, authorizationLetter: null, designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false, notes: '', preferredContactTime: emptyContactTime() })
 const emptyAddress = () => ({ type: 'factory', typeOther: '', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', latitude: null, longitude: null, isPrimary: false })
 
 // Fields filled from the map: only the ones the lookup found, so nothing typed is blanked
@@ -161,6 +153,8 @@ const USCC_RX = /^[0-9A-HJ-NPQRTUWXY]{2}\d{6}[0-9A-HJ-NPQRTUWXY]{10}$/
 const validate = (f) => {
   const errors = {}
   if (!f.companyName.trim()) errors.companyName = 'Company name is required'
+  if (!f.companyNameChinese.trim()) errors.companyNameChinese = 'Company name in Chinese is required'
+  if (!f.business.registrationNumber.trim()) errors.registrationNumber = 'Company registration number is required'
   if (f.website && !/^(https?:\/\/)?[\w.-]+\.[a-z]{2,}/i.test(f.website.trim())) errors.website = 'Enter a valid website address'
   f.contacts.forEach((c, i) => {
     const hasAny = Object.entries(c).some(([k, v]) => !['isPrimary', '_id', 'preferredContactTime'].includes(k) && String(v || '').trim()) ||
@@ -178,7 +172,8 @@ const validate = (f) => {
   })
   if (f.business.facilityType === 'other' && !String(f.business.facilityTypeOther || '').trim()) errors.facilityOther = 'Describe the facility type'
   const uscc = f.business.unifiedSocialCreditCode.trim().toUpperCase()
-  if (uscc && !USCC_RX.test(uscc)) errors.uscc = 'A Unified Social Credit Code has 18 characters (digits and capital letters, no I, O, Z, S or V)'
+  if (!uscc) errors.uscc = 'Unified Social Credit Code is required'
+  else if (!USCC_RX.test(uscc)) errors.uscc = 'A Unified Social Credit Code has 18 characters (digits and capital letters, no I, O, Z, S or V)'
   const exp = f.business.exportExperienceYears
   if (exp !== '' && (Number(exp) < 0 || Number(exp) > 100)) errors.exportYears = 'Enter between 0 and 100 years'
   const badDays = (d) => d !== '' && Number(d) < 0
@@ -188,7 +183,9 @@ const validate = (f) => {
 }
 
 const sectionOfError = (key) => {
-  if (['leadTime', 'validity', 'packaging'].includes(key)) return 'capabilities'
+  if (key.startsWith('contact.')) return 'contacts'
+  if (key.startsWith('address.')) return 'locations'
+  if (['leadTime', 'validity'].includes(key)) return 'terms'
   return 'company'
 }
 
@@ -232,14 +229,8 @@ const SupplierForm = () => {
   const [initial, setInitial] = useState(EMPTY)
   const [supplierMeta, setSupplierMeta] = useState(null)
   const [section, setSection] = useState('company')
-  // Card shown inside a stepped section; any other section change starts at its first card
-  const [stepState, setStepState] = useState({ section: 'company', index: 0 })
-  const step = stepState.section === section ? stepState.index : 0
-  const steps = STEPS[section] || null
-  const stepKey = steps ? steps[step].key : null
-  const goStep = (index, sec = section) => {
+  const goTo = (sec) => {
     setSection(sec)
-    setStepState({ section: sec, index })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   // New supplier: licence and certificate files are kept here and uploaded right after the supplier is created
@@ -365,7 +356,7 @@ const SupplierForm = () => {
     setShowErrors(true)
     const keys = Object.keys(errs)
     if (keys.length) {
-      goStep(stepOfError(keys[0]), sectionOfError(keys[0]))
+      goTo(sectionOfError(keys[0]))
       toast('Please fix the highlighted fields', 'error')
       return
     }
@@ -427,8 +418,12 @@ const SupplierForm = () => {
 
   // A light "filled in" check per step, shown as a tick in the step list
   const filled = {
-    company: !!(form.companyName.trim() && form.city.trim() && form.contacts.some((c) => c.name.trim())),
+    company: !!(form.companyName.trim() && form.companyNameChinese.trim() && biz.unifiedSocialCreditCode.trim() && biz.registrationNumber.trim() && form.city.trim()),
+    certificates: biz.certifications.length > 0,
+    contacts: form.contacts.some((c) => c.name.trim() && c.email.trim() && c.phone),
+    locations: form.addresses.some((a) => a.address.trim() || a.city.trim()),
     capabilities: !!(cap.categories.length && cap.mainProducts.length),
+    terms: !!(com.paymentTerms.trim() && com.leadTimeDays !== ''),
     products: isEdit ? false : products.length > 0,
     internal: !!(form.assignedTo && form.leadSource)
   }
@@ -444,7 +439,7 @@ const SupplierForm = () => {
           ...(isEdit ? [{ label: supplierMeta?.companyName || 'Supplier', to: `/suppliers/${id}` }, { label: 'Edit' }] : [{ label: 'New supplier' }])
         ]}
         title={isEdit ? `Edit ${supplierMeta?.companyName || 'supplier'}` : 'Add new supplier'}
-        subtitle={isEdit ? `${supplierMeta?.supplierCode} · Status and verification are managed from the supplier profile` : 'The same details a supplier fills in on the website portal. Only the company name is required – you can complete the rest later.'}
+        subtitle={isEdit ? `${supplierMeta?.supplierCode} · Status and verification are managed from the supplier profile` : 'The same details a supplier fills in on the website portal. Company names, Unified Social Credit Code and registration number are required – you can complete the rest later.'}
       />
 
       {duplicates.length > 0 && (
@@ -472,7 +467,7 @@ const SupplierForm = () => {
                 <li key={s.key} className="flex-shrink-0">
                   <button
                     type="button"
-                    onClick={() => goStep(0, s.key)}
+                    onClick={() => goTo(s.key)}
                     aria-current={active ? 'step' : undefined}
                     className={cx(
                       'flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-left transition',
@@ -498,10 +493,8 @@ const SupplierForm = () => {
         </nav>
 
         <div className="min-w-0 space-y-6">
-          {/* ---------------- 1. Company & contacts ---------------- */}
+          {/* ---------------- Company information ---------------- */}
           {section === 'company' && (
-            <>
-              {stepKey === 'info' && (
               <Card title="Company information" subtitle="Legal company name and main business location. The supplier ID is created automatically on save.">
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   <Field label="Company name (English)" required error={errors.companyName}>
@@ -514,7 +507,7 @@ const SupplierForm = () => {
                       autoFocus={!isEdit}
                     />
                   </Field>
-                  <Field label="Company name (Chinese)" hint="As shown on the business licence, if applicable">
+                  <Field label="Company name (Chinese)" required error={errors.companyNameChinese} hint="As shown on the business licence">
                     <Input value={form.companyNameChinese} onChange={(e) => set('companyNameChinese', e.target.value)} placeholder="例如：宁波明亮照明有限公司" />
                   </Field>
                   <Field label="Business type">
@@ -525,7 +518,7 @@ const SupplierForm = () => {
                       <Input value={form.supplierTypeOther} onChange={(e) => set('supplierTypeOther', e.target.value)} maxLength={100} placeholder="What kind of business is this?" />
                     </Field>
                   )}
-                  <Field label="Unified Social Credit Code" error={errors.uscc} hint="18-character code on Chinese business licences (统一社会信用代码)">
+                  <Field label="Unified Social Credit Code" required error={errors.uscc} hint="18-character code on Chinese business licences (统一社会信用代码)">
                     <Input
                       value={biz.unifiedSocialCreditCode}
                       onChange={(e) => setGroup('business', 'unifiedSocialCreditCode', e.target.value.toUpperCase().replace(/\s/g, ''))}
@@ -534,7 +527,7 @@ const SupplierForm = () => {
                       className="font-mono uppercase"
                     />
                   </Field>
-                  <Field label="Company registration number" hint="Business licence or company registration number">
+                  <Field label="Company registration number" required error={errors.registrationNumber} hint="Business licence or company registration number">
                     <Input value={biz.registrationNumber} onChange={(e) => setGroup('business', 'registrationNumber', e.target.value)} maxLength={60} />
                   </Field>
                   <Field label="Business licence">
@@ -560,24 +553,9 @@ const SupplierForm = () => {
                   <Field label="Website" error={errors.website}>
                     <Input value={form.website} onChange={(e) => set('website', e.target.value)} placeholder="www.example.com" inputMode="url" />
                   </Field>
-                  <Field label="Markets they export to" className="sm:col-span-2 lg:col-span-3">
+                  <Field label="Markets they export to" className="sm:col-span-2 lg:col-span-3" hint="Pick from the popular list, or type any country or region and click Add.">
                     <TagInput value={biz.exportMarkets} onChange={(v) => setGroup('business', 'exportMarkets', v)} suggestions={MARKET_SUGGESTIONS} chips placeholder="Add a country or region" />
                   </Field>
-                  <Field label="Company certifications" className="sm:col-span-2 lg:col-span-3" hint="List them here, then upload the certificate files below.">
-                    <TagInput value={biz.certifications} onChange={(v) => setGroup('business', 'certifications', v)} suggestions={CERT_SUGGESTIONS} chips placeholder="e.g. ISO 9001" />
-                  </Field>
-                  <div className="sm:col-span-2 lg:col-span-3">
-                    <p className="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-500">Company certificates & licences</p>
-                    <p className="mb-3 text-xs text-gray-500">ISO certificates, factory audit reports and export licences. Product certificates go in each product.</p>
-                    <SupplierDocUploader
-                      key={`cert-${id || 'new'}`}
-                      supplierId={id}
-                      types={['iso_certificate', 'factory_audit', 'export_licence']}
-                      canDelete={perms.remove}
-                      text={{ namePlaceholder: 'e.g. ISO 9001:2015 certificate', saveLabel: 'Create supplier' }}
-                      {...(isEdit ? {} : { queue: certQueue, onQueueChange: setCertQueue })}
-                    />
-                  </div>
                   <Field label="Country">
                     <Input value={form.country} list="sf-countries" onChange={(e) => setForm((f) => ({ ...f, country: e.target.value, province: f.country === e.target.value ? f.province : '' }))} />
                   </Field>
@@ -597,11 +575,26 @@ const SupplierForm = () => {
                 </div>
                 <datalist id="sf-countries">{COUNTRY_SUGGESTIONS.map((c) => <option key={c} value={c} />)}</datalist>
               </Card>
-              )}
+          )}
 
-              {stepKey === 'contacts' && (
+          {/* ---------------- Company certificates ---------------- */}
+          {section === 'certificates' && (
+            <Card title="Company certificates" subtitle="Certifications the company holds. Choose one, add its details and attach the certificate file. Product certificates go in each product.">
+              <CompanyCertifications
+                key={`certs-${id || 'new'}`}
+                value={biz.certifications}
+                onChange={(v) => setGroup('business', 'certifications', v)}
+                supplierId={id}
+                canDelete={perms.remove}
+                {...(isEdit ? {} : { queue: certQueue, onQueueChange: setCertQueue })}
+              />
+            </Card>
+          )}
+
+          {/* ---------------- Contact / authorized person ---------------- */}
+          {section === 'contacts' && (
               <Card
-                title="Contact person"
+                title="Contact / authorized person"
                 subtitle="Who our sourcing team talks to. The primary contact is shown in the directory and receives all requests."
                 actions={<Button size="sm" variant="secondary" icon="plus" onClick={() => addListItem('contacts', emptyContact())}>Add contact</Button>}
               >
@@ -651,8 +644,11 @@ const SupplierForm = () => {
                             Same as phone number
                           </label>
                         </Field>
-                        <Field label="Visiting card" className="sm:col-span-2">
+                        <Field label="Visiting card">
                           <VisitingCardField value={c.visitingCard} onChange={(card) => setListItem('contacts', i, { visitingCard: card })} />
+                        </Field>
+                        <Field label="Authorization letter">
+                          <VisitingCardField value={c.authorizationLetter} text={LETTER_TEXT} onChange={(file) => setListItem('contacts', i, { authorizationLetter: file })} />
                         </Field>
                         <Field label="Preferred time to contact" error={errors[`contact.${i}.time`]} className="sm:col-span-2 lg:col-span-3">
                           <ContactTimeField value={c.preferredContactTime} onChange={(t) => setListItem('contacts', i, { preferredContactTime: t })} />
@@ -662,9 +658,10 @@ const SupplierForm = () => {
                   ))}
                 </div>
               </Card>
-              )}
+          )}
 
-              {stepKey === 'locations' && (
+          {/* ---------------- Other locations ---------------- */}
+          {section === 'locations' && (
               <Card
                 title="Factory & other locations"
                 subtitle="Factory, warehouse or showroom if they differ from the company address."
@@ -706,15 +703,11 @@ const SupplierForm = () => {
                   </div>
                 )}
               </Card>
-              )}
-            </>
           )}
 
-          {/* ---------------- 3. Capabilities & terms ---------------- */}
+          {/* ---------------- Capabilities ---------------- */}
           {section === 'capabilities' && (
-            <>
-              {stepKey === 'make' && (
-              <Card title="What they make" subtitle="Product categories and main products are used to match the supplier with sourcing requests.">
+              <Card title="Capabilities" subtitle="What they make and what they can customise. Used to match the supplier with sourcing requests.">
                 <div className="space-y-5">
                   <Field label="Product categories">
                     <TagInput value={cap.categories} onChange={(v) => setGroup('capabilities', 'categories', v)} suggestions={CATEGORY_SUGGESTIONS} chips placeholder="e.g. Packaging Machinery" />
@@ -723,11 +716,8 @@ const SupplierForm = () => {
                     <TagInput value={cap.mainProducts} onChange={(v) => setGroup('capabilities', 'mainProducts', v)} placeholder="e.g. Automatic filling machine" />
                   </Field>
                 </div>
-              </Card>
-              )}
-
-              {stepKey === 'capacity' && (
-              <Card title="Production capacity">
+                <div className="mt-5 border-t border-gray-100 pt-5">
+                <p className="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">Services they offer</p>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Toggle checked={cap.oem} onChange={(v) => setGroup('capabilities', 'oem', v)} label="OEM" hint="Build to the buyer's design" />
                   <Toggle checked={cap.odm} onChange={(v) => setGroup('capabilities', 'odm', v)} label="ODM" hint="Their design, buyer's brand" />
@@ -739,10 +729,12 @@ const SupplierForm = () => {
                 <Field label="Target markets" className="mt-5">
                   <TagInput value={cap.targetMarkets} onChange={(v) => setGroup('capabilities', 'targetMarkets', v)} suggestions={MARKET_SUGGESTIONS} placeholder="Where would they like to sell?" />
                 </Field>
+                </div>
               </Card>
-              )}
+          )}
 
-              {stepKey === 'terms' && (
+          {/* ---------------- Agreement terms ---------------- */}
+          {section === 'terms' && (
               <Card title="Commercial terms" subtitle="Indicative terms. Product-specific offers are recorded as quotations.">
                 <div className="grid gap-5 sm:grid-cols-3">
                   <Field label="Quoting currency">
@@ -789,11 +781,9 @@ const SupplierForm = () => {
                   </Field>
                 </div>
               </Card>
-              )}
-            </>
           )}
 
-          {/* ---------------- 4. Product catalogue ---------------- */}
+          {/* ---------------- Product catalogue ---------------- */}
           {section === 'products' && isEdit && supplierMeta && (
             <>
               <Alert level="info">Products are saved as soon as you add or change them here – they don't wait for "Save changes".</Alert>
@@ -884,7 +874,7 @@ const SupplierForm = () => {
             />
           )}
 
-          {/* ---------------- 5. Internal controls ---------------- */}
+          {/* ---------------- Internal controls ---------------- */}
           {section === 'internal' && (
             <Card title="Internal controls" subtitle="Visible only inside the admin panel">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -914,28 +904,14 @@ const SupplierForm = () => {
             </Card>
           )}
 
-          {/* Back / next: through the cards of a stepped section, then on to the next section */}
+          {/* Back / next through the sections, same order as the supplier portal */}
           <div className="flex items-center justify-between gap-3">
-            <Button
-              variant="ghost"
-              icon="back"
-              disabled={sectionIndex === 0 && step === 0}
-              onClick={() => {
-                if (steps && step > 0) return goStep(step - 1)
-                const prev = SECTIONS[sectionIndex - 1].key
-                goStep(STEPS[prev] ? STEPS[prev].length - 1 : 0, prev)
-              }}
-            >
+            <Button variant="ghost" icon="back" disabled={sectionIndex === 0} onClick={() => goTo(SECTIONS[sectionIndex - 1].key)}>
               Back
             </Button>
-            {steps && <span className="text-xs font-medium text-gray-500">Step {step + 1} of {steps.length} · {steps[step].label}</span>}
-            {steps && step < steps.length - 1 ? (
-              <Button variant="secondary" onClick={() => goStep(step + 1)}>
-                Next: {steps[step + 1].label}
-                <Icon name="chevronRight" />
-              </Button>
-            ) : sectionIndex < SECTIONS.length - 1 ? (
-              <Button variant="secondary" onClick={() => goStep(0, SECTIONS[sectionIndex + 1].key)}>
+            <span className="text-xs font-medium text-gray-500">Step {sectionIndex + 1} of {SECTIONS.length} · {SECTIONS[sectionIndex].label}</span>
+            {sectionIndex < SECTIONS.length - 1 ? (
+              <Button variant="secondary" onClick={() => goTo(SECTIONS[sectionIndex + 1].key)}>
                 Next: {SECTIONS[sectionIndex + 1].label}
                 <Icon name="chevronRight" />
               </Button>
@@ -966,7 +942,7 @@ const SupplierForm = () => {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-6 py-3 backdrop-blur lg:left-[260px]">
         <div className="flex items-center justify-between gap-3">
           <p className="hidden text-sm text-gray-500 sm:block">
-            {dirty ? 'You have unsaved changes' : isEdit ? 'No changes yet' : 'Fill in what you know – everything except the name is optional'}
+            {dirty ? 'You have unsaved changes' : isEdit ? 'No changes yet' : 'Fill in what you know – only the starred company details are required'}
             {!isEdit && products.length > 0 && ` · ${products.length} product${products.length > 1 ? 's' : ''} will be added`}
           </p>
           <div className="ml-auto flex gap-2">

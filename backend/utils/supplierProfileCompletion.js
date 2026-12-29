@@ -16,6 +16,9 @@ const SECTIONS = [
     required: true,
     checks: (s) => [
       ["Company name", s.companyName],
+      ["Company name (Chinese)", s.companyNameChinese],
+      ["Unified Social Credit Code", s.business?.unifiedSocialCreditCode],
+      ["Company registration number", s.business?.registrationNumber],
       ["Business type", s.supplierType],
       ["Country", s.country],
       ["City", s.city],
@@ -24,7 +27,7 @@ const SECTIONS = [
   },
   {
     key: "contact",
-    label: "Contact person",
+    label: "Contact / authorized person",
     required: true,
     checks: (s) => {
       const c = (s.contacts || []).find((x) => x.isPrimary) || (s.contacts || [])[0] || {};
@@ -42,7 +45,6 @@ const SECTIONS = [
     checks: (s) => {
       const b = s.business || {};
       return [
-        ["Registration number or USCC", b.unifiedSocialCreditCode || b.registrationNumber],
         ["Facility type", b.facilityType],
         ["Years of export experience", b.exportExperienceYears],
       ];
@@ -50,7 +52,7 @@ const SECTIONS = [
   },
   {
     key: "capabilities",
-    label: "What you make",
+    label: "Capabilities",
     required: true,
     checks: (s) => {
       const c = s.capabilities || {};
@@ -62,7 +64,7 @@ const SECTIONS = [
   },
   {
     key: "commercial",
-    label: "Commercial terms",
+    label: "Agreement terms",
     required: false,
     checks: (s) => {
       const c = s.commercial || {};

@@ -1,20 +1,20 @@
 import React, { useEffect } from 'react'
 import { apiError, updateSupplierProfile } from '../../../services/supplierPortalApi'
-import { addressTypeLabel, ADDRESS_TYPES, CERTIFICATION_SUGGESTIONS, CHINA_PROVINCES, FACILITY_TYPES, MARKET_SUGGESTIONS, SUPPLIER_TYPES, toOptions } from '../../../utils/supplierOptions'
+import { addressTypeLabel, ADDRESS_TYPES, CHINA_PROVINCES, FACILITY_TYPES, MARKET_SUGGESTIONS, SUPPLIER_TYPES, toOptions } from '../../../utils/supplierOptions'
 import { COUNTRIES } from '../../../components/auth/authShared'
 import { Button, Card, Field, ICONS, Icon, Input, Select, TagInput, cx, toast, useForm } from './ui'
 import { tx, countryText } from '../../../utils/portalText'
 import AddressMapPicker from './AddressMapPicker'
 import PhoneInput, { isValidPhone } from './PhoneInput'
-import VisitingCardField from './VisitingCardField'
+import VisitingCardField, { LETTER_TEXT } from './VisitingCardField'
 import BusinessLicenceField from './BusinessLicenceField'
-import { DocumentUploader } from './ProductCertificates'
+import CompanyCertifications from './CompanyCertifications'
 
 const COUNTRY_NAMES = ['China', ...COUNTRIES.map((c) => c.name).filter((n) => n !== 'China')]
 const countryOptions = () => COUNTRY_NAMES.map((name) => ({ value: name, label: countryText(name) }))
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-const blankContact = () => ({ name: '', nameChinese: '', visitingCard: null, designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false })
+const blankContact = () => ({ name: '', nameChinese: '', visitingCard: null, authorizationLetter: null, designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false })
 const blankAddress = () => ({ type: 'factory', typeOther: '', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', latitude: null, longitude: null, isPrimary: false })
 
 // Fields filled from the map: only the ones the lookup found, so nothing typed is blanked
@@ -53,13 +53,18 @@ const fromSupplier = (s) => ({
 })
 
 // The page is filled in one part at a time
+// Sidebar names of the page that follows each one
+const NEXT_PAGE = { company: 'Company certificates', certificates: 'Contact / authorized person', contacts: 'Other locations' }
+
 const STEPS = [
   { key: 'company', title: 'Company information' },
-  { key: 'contacts', title: 'Contact person' },
+  { key: 'certificates', title: 'Company certificates' },
+  { key: 'contacts', title: 'Contact / authorized person' },
   { key: 'locations', title: 'Factory & other locations' }
 ]
-const STEP_KEYS = { contacts: ['contacts'], locations: ['addresses'] }
-const keysOf = (step, values) => STEP_KEYS[step] || Object.keys(values).filter((k) => k !== 'contacts' && k !== 'addresses')
+const STEP_KEYS = { certificates: ['certifications'], contacts: ['contacts'], locations: ['addresses'] }
+const OTHER_STEP_KEYS = Object.values(STEP_KEYS).flat()
+const keysOf = (step, values) => STEP_KEYS[step] || Object.keys(values).filter((k) => !OTHER_STEP_KEYS.includes(k))
 const pickKeys = (obj, keys) => JSON.stringify(keys.map((k) => obj[k]))
 
 const ProvinceField = ({ country, value, onChange, disabled }) =>
@@ -69,13 +74,13 @@ const ProvinceField = ({ country, value, onChange, disabled }) =>
     <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={tx('State / province')} disabled={disabled} />
   )
 
-const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, reload }) => {
+// part: which of the three sidebar sections is open (company, contacts or locations)
+const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, goTo, reload, part = 'company' }) => {
   const { supplier, locked } = profile
   const form = useForm(fromSupplier(supplier))
   const { values: v, set } = form
   const [saving, setSaving] = React.useState(false)
-  const [step, setStep] = React.useState(0)
-  const topRef = React.useRef(null)
+  const step = Math.max(0, STEPS.findIndex((s) => s.key === part))
   const current = STEPS[step]
   const stepDirty = (key) => pickKeys(v, keysOf(key, v)) !== pickKeys(form.saved, keysOf(key, v))
   const isLocked = (field) => !!locked?.fields?.includes(field)
@@ -105,8 +110,11 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
   const validate = (key) => {
     if (key === 'company') {
       if (!v.companyName.trim()) return 'Company name is required'
+      if (!isLocked('companyNameChinese') && !v.companyNameChinese.trim()) return 'Please enter your company name in Chinese'
       if (v.supplierType === 'other' && !isLocked('supplierType') && !v.supplierTypeOther.trim()) return 'Please describe your business type'
+      if (!bizLocked('unifiedSocialCreditCode') && !v.unifiedSocialCreditCode) return 'Please enter your Unified Social Credit Code'
       if (v.unifiedSocialCreditCode && !bizLocked('unifiedSocialCreditCode') && v.unifiedSocialCreditCode.length !== 18) return 'Unified Social Credit Code must be 18 characters'
+      if (!bizLocked('registrationNumber') && !v.registrationNumber.trim()) return 'Please enter your company registration number'
       if (v.facilityType === 'other' && !v.facilityTypeOther.trim()) return 'Please describe your facility type'
       const exp = v.exportExperienceYears === '' ? '' : Number(v.exportExperienceYears)
       if (exp !== '' && (Number.isNaN(exp) || exp < 0 || exp > 100)) return 'Please enter valid years of export experience'
@@ -131,6 +139,7 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
   }
 
   const payloadFor = (key) => {
+    if (key === 'certificates') return bizLocked('certifications') ? {} : { business: { certifications: v.certifications } }
     if (key === 'contacts') {
       const contacts = v.contacts.filter((c) => c.name.trim())
       if (contacts.length && !contacts.some((c) => c.isPrimary)) contacts[0] = { ...contacts[0], isPrimary: true }
@@ -148,7 +157,7 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
     const business = {
       registrationNumber: registrationNumber.trim(), unifiedSocialCreditCode,
       facilityType, facilityTypeOther: facilityType === 'other' ? facilityTypeOther.trim() : '', exportExperienceYears: exp,
-      exportMarkets, certifications
+      exportMarkets
     }
     Object.keys(business).forEach((k) => bizLocked(k) && delete business[k])
     payload.business = business
@@ -184,41 +193,41 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
     }
   }
 
-  const goStep = async (i) => {
-    if (i === step || saving) return
-    // Moving forward needs this step saved and complete; going back only saves what changed
-    if (i > step) {
-      const error = validate(current.key)
-      if (error) return toast(error, 'error')
-    }
+  // Back saves what changed, then opens the previous section
+  const goBack = async () => {
+    if (saving || step === 0) return
     const ok = await saveStep()
-    if (!ok) return
-    setStep(i)
-    requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    if (ok) goTo(STEPS[step - 1].key, { force: true })
   }
 
-  const finish = async () => {
+  // Save & next: this part must be complete. During setup this also unlocks the next sidebar item.
+  const goNext = async () => {
+    if (saving) return
+    const error = validate(current.key)
+    if (error) return toast(error, 'error')
     const data = await saveStep()
     if (!data) return
     if (setupNext) {
-      const missing = (data.completion?.sections || []).filter((s) => ['company', 'contact'].includes(s.key) && !s.complete).flatMap((s) => s.missing)
+      const need = current.key === 'company' ? ['company'] : current.key === 'contacts' ? ['contact'] : []
+      const missing = (data.completion?.sections || []).filter((s) => need.includes(s.key) && !s.complete).flatMap((s) => s.missing)
       if (missing.length) return toast(`Still needed: ${missing.join(', ')}`, 'error')
-      setupNext.go()
+      return setupNext.go()
     }
+    if (step < STEPS.length - 1) goTo(STEPS[step + 1].key, { force: true })
   }
 
   const isLast = step === STEPS.length - 1
   const thisDirty = stepDirty(current.key)
 
   return (
-    <div ref={topRef} className="scroll-mt-24 space-y-6">
+    <div className="space-y-6">
       {current.key === 'company' && (
       <Card title={tx('Company information')} subtitle={tx('Your legal company name and main business location.')}>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <Field label={tx('Company name (English)')} required locked={isLocked('companyName')}>
             <Input value={v.companyName} onChange={(e) => set('companyName', e.target.value)} disabled={isLocked('companyName')} maxLength={200} />
           </Field>
-          <Field label={tx('Company name (Chinese)')} locked={isLocked('companyNameChinese')} hint={tx('As shown on your business licence, if applicable')}>
+          <Field label={tx('Company name (Chinese)')} required locked={isLocked('companyNameChinese')} hint={tx('As shown on your business licence')}>
             <Input value={v.companyNameChinese} onChange={(e) => set('companyNameChinese', e.target.value)} disabled={isLocked('companyNameChinese')} placeholder="例如：浙江某某机械有限公司" />
           </Field>
           <Field label={tx('Business type')} required locked={isLocked('supplierType')}>
@@ -229,7 +238,7 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
               <Input value={v.supplierTypeOther} onChange={(e) => set('supplierTypeOther', e.target.value)} disabled={isLocked('supplierType')} maxLength={100} placeholder={tx('Tell us what kind of business you are')} />
             </Field>
           )}
-          <Field label={tx('Unified Social Credit Code')} locked={bizLocked('unifiedSocialCreditCode')} hint={tx('18-character code on Chinese business licences (统一社会信用代码)')}>
+          <Field label={tx('Unified Social Credit Code')} required locked={bizLocked('unifiedSocialCreditCode')} hint={tx('18-character code on Chinese business licences (统一社会信用代码)')}>
             <Input
               value={v.unifiedSocialCreditCode}
               onChange={(e) => set('unifiedSocialCreditCode', e.target.value.toUpperCase().replace(/\s/g, ''))}
@@ -238,7 +247,7 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
               className="font-mono"
             />
           </Field>
-          <Field label={tx('Company registration number')} locked={bizLocked('registrationNumber')} hint={tx('Business licence or company registration number')}>
+          <Field label={tx('Company registration number')} required locked={bizLocked('registrationNumber')} hint={tx('Business licence or company registration number')}>
             <Input value={v.registrationNumber} onChange={(e) => set('registrationNumber', e.target.value)} disabled={bizLocked('registrationNumber')} maxLength={60} />
           </Field>
           <Field label={tx('Business licence')}>
@@ -261,14 +270,6 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
           <Field label={tx('Markets you export to')} className="sm:col-span-2 lg:col-span-3" hint={tx('Pick from the popular list, or type any country or region and click Add. You can add as many as you need.')}>
             <TagInput value={v.exportMarkets} onChange={(val) => set('exportMarkets', val)} suggestions={MARKET_SUGGESTIONS} placeholder={tx('Type a country or region, e.g. India')} />
           </Field>
-          <Field label={tx('Company certifications')} className="sm:col-span-2 lg:col-span-3" hint={tx('List them here, then upload the certificate files below.')}>
-            <TagInput value={v.certifications} onChange={(val) => set('certifications', val)} suggestions={CERTIFICATION_SUGGESTIONS} placeholder={tx('e.g. ISO 9001')} />
-          </Field>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <p className="mb-1.5 text-sm font-medium text-gray-700">{tx('Company certificates & licences')}</p>
-            <p className="mb-3 text-xs text-gray-500">{tx('ISO certificates, factory audit reports and export licences. Product certificates go in each product.')}</p>
-            <DocumentUploader types={['iso_certificate', 'factory_audit', 'export_licence']} text={{ namePlaceholder: 'e.g. ISO 9001:2015 certificate' }} />
-          </div>
           <Field label={tx('Country')} required>
             <Select value={v.country} onChange={(e) => form.setValues((s) => ({ ...s, country: e.target.value, province: '' }))} options={countryOptions()} />
           </Field>
@@ -295,9 +296,15 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
       </Card>
       )}
 
+      {current.key === 'certificates' && (
+      <Card title={tx('Company certificates')} subtitle={tx('Certifications your company holds. Buyers trust suppliers who show them.')}>
+        <CompanyCertifications value={v.certifications} onChange={(val) => set('certifications', val)} disabled={bizLocked('certifications')} />
+      </Card>
+      )}
+
       {current.key === 'contacts' && (
       <Card
-        title={tx('Contact person')}
+        title={tx('Contact / authorized person')}
         subtitle={tx('Who our sourcing team should talk to. The primary contact receives all requests.')}
         actions={<Button variant="secondary" size="sm" icon="plus" onClick={() => set('contacts', [...v.contacts, { ...blankContact(), isPrimary: !v.contacts.length }])}>{tx('Add contact')}</Button>}
       >
@@ -339,8 +346,11 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
                     )
                   })()}
                 </Field>
-                <Field label={tx('Visiting card')} className="sm:col-span-2">
+                <Field label={tx('Visiting card')}>
                   <VisitingCardField value={c.visitingCard} onChange={(card) => updateList('contacts', i, { visitingCard: card })} />
+                </Field>
+                <Field label={tx('Authorization letter')} tip={{ title: 'Authorization letter', text: 'A letter on company letterhead, signed and stamped, confirming this person may act and sign on behalf of the company.' }}>
+                  <VisitingCardField value={c.authorizationLetter} text={LETTER_TEXT} onChange={(file) => updateList('contacts', i, { authorizationLetter: file })} />
                 </Field>
               </div>
             </div>
@@ -394,7 +404,7 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
 
       <div className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="flex items-center gap-3">
-          {step > 0 && <Button variant="secondary" onClick={() => goStep(step - 1)} disabled={saving}>← {tx('Back')}</Button>}
+          {step > 0 && <Button variant="secondary" onClick={goBack} disabled={saving}>← {tx('Back')}</Button>}
           <p className="flex items-center gap-2 text-sm text-gray-500">
             {thisDirty ? (
               <><span className="h-2 w-2 rounded-full bg-amber-500" />{tx('Unsaved changes')}</>
@@ -405,12 +415,12 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, re
         </div>
         <div className="flex gap-2">
           {thisDirty && <Button variant="ghost" onClick={form.reset} disabled={saving}>{tx('Discard')}</Button>}
-          {!isLast ? (
-            <Button loading={saving} onClick={() => goStep(step + 1)} className="sm:min-w-[170px]">{tx('Save & next')} →</Button>
-          ) : setupNext ? (
-            <Button loading={saving} onClick={finish} className="sm:min-w-[170px]">{tx('Save & next: {{section}}', { section: tx(setupNext.label) })} →</Button>
+          {setupNext ? (
+            <Button loading={saving} onClick={goNext} className="sm:min-w-[170px]">{tx('Save & next: {{section}}', { section: tx(setupNext.label) })} →</Button>
+          ) : !isLast ? (
+            <Button loading={saving} onClick={goNext} className="sm:min-w-[170px]">{tx('Save & next: {{section}}', { section: tx(NEXT_PAGE[current.key]) })} →</Button>
           ) : (
-            <Button icon="check" loading={saving} onClick={finish} disabled={!thisDirty}>{thisDirty ? tx('Save changes') : tx('All changes saved')}</Button>
+            <Button icon="check" loading={saving} onClick={() => saveStep()} disabled={!thisDirty}>{thisDirty ? tx('Save changes') : tx('All changes saved')}</Button>
           )}
         </div>
       </div>

@@ -43,19 +43,29 @@ const PAYMENT_SUGGESTIONS = ['30% deposit, 70% before shipment', '30% deposit, 7
 // The page is filled in one part at a time; each part saves only its own fields
 const STEPS = [
   { key: 'make', title: 'What you make', fields: { capabilities: ['categories', 'mainProducts'] } },
-  { key: 'production', title: 'Production capacity', fields: { capabilities: ['oem', 'odm', 'privateLabel', 'customizationNotes', 'targetMarkets'] } },
+  { key: 'production', title: 'Product capabilities', fields: { capabilities: ['oem', 'odm', 'privateLabel', 'customizationNotes', 'targetMarkets'] } },
+  // Capabilities page: what you make and product capabilities together
+  {
+    key: 'capabilities',
+    title: 'Capabilities',
+    fields: { capabilities: ['categories', 'mainProducts', 'oem', 'odm', 'privateLabel', 'customizationNotes', 'targetMarkets'] }
+  },
   {
     key: 'commercial',
     title: 'Commercial terms',
     fields: { commercial: ['currency', 'priceNotes', 'paymentTerms', 'leadTimeDays', 'incoterms', 'quotationValidityDays', 'portsOfLoading', 'shippingNotes'] }
   }
 ]
+// Which steps each sidebar section shows
+const PARTS = { capabilities: ['capabilities'], terms: ['commercial'] }
 const pickStep = (values, step) =>
   Object.fromEntries(Object.entries(step.fields).map(([g, keys]) => [g, Object.fromEntries(keys.map((k) => [k, values[g][k]]))]))
 const days = (x) => (x === '' ? '' : Number(x))
 const badDays = (x) => x !== '' && (Number.isNaN(x) || x < 0)
 
-const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange, setupNext }) => {
+// part: capabilities (what you make, product capabilities) or terms (commercial terms)
+const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange, setupNext, goTo, part = 'capabilities' }) => {
+  const steps = STEPS.filter((s) => (PARTS[part] || PARTS.capabilities).includes(s.key))
   const form = useForm(fromSupplier(profile.supplier))
   const { values: v, setIn } = form
   const cap = v.capabilities
@@ -63,13 +73,13 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange, setupNex
   const [saving, setSaving] = useState(false)
   const [step, setStep] = useState(0)
   const topRef = useRef(null)
-  const current = STEPS[step]
+  const current = steps[step]
   const stepDirty = (s) => JSON.stringify(pickStep(v, s)) !== JSON.stringify(pickStep(form.saved, s))
 
   useEffect(() => onDirtyChange(form.dirty), [form.dirty, onDirtyChange])
 
   const validate = (s) => {
-    if (s.key === 'make') {
+    if (s.key === 'make' || s.key === 'capabilities') {
       if (!cap.categories.length) return 'Please add at least one product category'
       if (!cap.mainProducts.length) return 'Please add at least one main product'
     }
@@ -131,30 +141,32 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange, setupNex
   }
 
   const finish = async () => {
-    if (setupNext) {
+    if (setupNext || (part === 'capabilities' && goTo)) {
       const error = validate(current)
       if (error) return toast(error, 'error')
     }
     const data = await saveStep()
     if (!data) return
-    if (setupNext) {
-      // Check only what this page asks for, so a server with older completion rules cannot block setup
+    // Check only what this page asks for, so a server with older completion rules cannot block setup
+    if (setupNext && part === 'capabilities') {
       const caps = data.supplier?.capabilities || {}
       if (!caps.categories?.length || !caps.mainProducts?.length) {
         setStep(0)
         return toast(!caps.categories?.length ? 'Please add at least one product category' : 'Please add at least one main product', 'error')
       }
-      setupNext.go()
     }
+    if (setupNext) return setupNext.go()
+    // Outside setup, Capabilities leads on to Agreement terms
+    if (part === 'capabilities' && goTo) goTo('terms', { force: true })
   }
 
-  const isLast = step === STEPS.length - 1
+  const isLast = step === steps.length - 1
   const thisDirty = stepDirty(current)
 
   return (
     <div ref={topRef} className="scroll-mt-24 space-y-6">
-      {current.key === 'make' && (
-      <Card title={tx('What you make')} subtitle={tx('Product categories and main products are used to match you with sourcing requests.')}>
+      {(current.key === 'make' || current.key === 'production' || current.key === 'capabilities') && (
+      <Card title={tx('Capabilities')} subtitle={tx('What you make and what you can customise. Used to match you with sourcing requests.')}>
         <div className="space-y-5">
           <Field label={tx('Product categories')} required>
             <TagInput value={cap.categories} onChange={(val) => setIn('capabilities', 'categories', val)} suggestions={CATEGORY_SUGGESTIONS} placeholder={tx('e.g. Packaging Machinery')} />
@@ -162,28 +174,26 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange, setupNex
           <Field label={tx('Main products')} required hint={tx('Press Enter after each product')}>
             <TagInput value={cap.mainProducts} onChange={(val) => setIn('capabilities', 'mainProducts', val)} placeholder={tx('e.g. Automatic filling machine')} />
           </Field>
+          <div className="border-t border-gray-100 pt-5">
+            <p className="mb-3 text-sm font-medium text-gray-700">{tx('Services you offer')}</p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Toggle checked={cap.oem} onChange={(val) => setIn('capabilities', 'oem', val)} label="OEM" hint={tx('Build to the buyer\'s design')} />
+              <Toggle checked={cap.odm} onChange={(val) => setIn('capabilities', 'odm', val)} label="ODM" hint={tx('Your design, buyer\'s brand')} />
+              <Toggle checked={cap.privateLabel} onChange={(val) => setIn('capabilities', 'privateLabel', val)} label={tx('Private label')} hint={tx('Custom logo and packaging')} />
+            </div>
+          </div>
+          <Field label={tx('Customization notes')}>
+            <Textarea value={cap.customizationNotes} onChange={(e) => setIn('capabilities', 'customizationNotes', e.target.value)} placeholder={tx('Voltage, colours, packaging, branding options...')} />
+          </Field>
+          <Field label={tx('Target markets')}>
+            <TagInput value={cap.targetMarkets} onChange={(val) => setIn('capabilities', 'targetMarkets', val)} suggestions={MARKET_SUGGESTIONS} placeholder={tx('Where would you like to sell?')} />
+          </Field>
         </div>
-      </Card>
-      )}
-
-      {current.key === 'production' && (
-      <Card title={tx('Production capacity')}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Toggle checked={cap.oem} onChange={(val) => setIn('capabilities', 'oem', val)} label="OEM" hint={tx('Build to the buyer\'s design')} />
-          <Toggle checked={cap.odm} onChange={(val) => setIn('capabilities', 'odm', val)} label="ODM" hint={tx('Your design, buyer\'s brand')} />
-          <Toggle checked={cap.privateLabel} onChange={(val) => setIn('capabilities', 'privateLabel', val)} label={tx('Private label')} hint={tx('Custom logo and packaging')} />
-        </div>
-        <Field label={tx('Customization notes')} className="mt-5">
-          <Textarea value={cap.customizationNotes} onChange={(e) => setIn('capabilities', 'customizationNotes', e.target.value)} placeholder={tx('Voltage, colours, packaging, branding options...')} />
-        </Field>
-        <Field label={tx('Target markets')} className="mt-5">
-          <TagInput value={cap.targetMarkets} onChange={(val) => setIn('capabilities', 'targetMarkets', val)} suggestions={MARKET_SUGGESTIONS} placeholder={tx('Where would you like to sell?')} />
-        </Field>
       </Card>
       )}
 
       {current.key === 'commercial' && (
-      <Card title={tx('Commercial terms')} subtitle={tx('Indicative terms. Every order is confirmed by quotation.')}>
+      <Card title={tx('Commercial terms')} subtitle={tx('The standard terms you offer buyers. Every order is confirmed by quotation.')}>
         <div className="grid gap-5 sm:grid-cols-3">
           <Field label={tx('Quoting currency')}>
             <Select value={com.currency} onChange={(e) => setIn('commercial', 'currency', e.target.value)} options={QUOTING_CURRENCY_OPTIONS} />
@@ -223,16 +233,18 @@ const CapabilitiesSection = ({ profile, onProfileChange, onDirtyChange, setupNex
             {thisDirty ? (
               <><span className="h-2 w-2 rounded-full bg-amber-500" />{tx('Unsaved changes')}</>
             ) : (
-              <span>{tx('Step {{n}} of {{total}}', { n: step + 1, total: STEPS.length })}</span>
+              <span>{steps.length > 1 ? tx('Step {{n}} of {{total}}', { n: step + 1, total: steps.length }) : ''}</span>
             )}
           </p>
         </div>
         <div className="flex gap-2">
           {thisDirty && <Button variant="ghost" onClick={form.reset} disabled={saving}>{tx('Discard')}</Button>}
           {!isLast ? (
-            <Button loading={saving} onClick={() => goStep(step + 1)} className="sm:min-w-[170px]">{tx('Save & next')} →</Button>
+            <Button loading={saving} onClick={() => goStep(step + 1)} className="sm:min-w-[170px]">{tx('Save & next: {{section}}', { section: tx(steps[step + 1]?.title || '') })} →</Button>
           ) : setupNext ? (
             <Button loading={saving} onClick={finish} className="sm:min-w-[170px]">{tx('Save & next: {{section}}', { section: tx(setupNext.label) })} →</Button>
+          ) : part === 'capabilities' && goTo ? (
+            <Button loading={saving} onClick={finish} className="sm:min-w-[170px]">{tx('Save & next: {{section}}', { section: tx('Agreement terms') })} →</Button>
           ) : (
             <Button icon="check" loading={saving} onClick={finish} disabled={!thisDirty}>{thisDirty ? tx('Save changes') : tx('All changes saved')}</Button>
           )}

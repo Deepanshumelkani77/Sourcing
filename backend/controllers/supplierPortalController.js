@@ -558,6 +558,14 @@ exports.updateProfile = handle(async (req, res) => {
   }
 
   if ("companyName" in data && !String(data.companyName || "").trim()) throw new HttpError(400, "Company name is required");
+  if ("companyNameChinese" in data && !String(data.companyNameChinese || "").trim()) throw new HttpError(400, "Please enter your company name in Chinese");
+  // Only checked when sent, so sections that save other business fields are not blocked
+  const sentBusiness = req.body?.business && typeof req.body.business === "object" ? req.body.business : {};
+  if (supplier.status !== "verified") {
+    if ("unifiedSocialCreditCode" in sentBusiness && !String(data.business?.unifiedSocialCreditCode || "").trim()) throw new HttpError(400, "Please enter your Unified Social Credit Code");
+    if ("unifiedSocialCreditCode" in sentBusiness && String(data.business.unifiedSocialCreditCode).trim().length !== 18) throw new HttpError(400, "Unified Social Credit Code must be 18 characters");
+    if ("registrationNumber" in sentBusiness && !String(data.business?.registrationNumber || "").trim()) throw new HttpError(400, "Please enter your company registration number");
+  }
   // Suppliers quote in Chinese yuan only
   if (data.commercial) data.commercial.currency = "CNY";
   if (data.business && data.business.facilityType === "other" && !String(data.business.facilityTypeOther || "").trim()) {

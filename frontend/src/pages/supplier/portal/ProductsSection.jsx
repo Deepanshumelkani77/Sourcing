@@ -157,7 +157,7 @@ const CERT_TIP = {
   text: 'Proof that this product meets quality and safety standards. Buyers in India often ask for these before ordering, and verified certificates help your product get approved faster.',
   listTitle: 'What you can upload',
   examples: ['Product certificates such as CE, RoHS, FDA, UL or BIS', 'Lab test reports from SGS, TÜV, Intertek or similar', 'Material or safety reports, such as food-grade or MSDS'],
-  avoid: 'Company-level documents like your business licence or ISO 9001. Upload those in Company & contacts.'
+  avoid: 'Company-level documents like your business licence or ISO 9001. Upload your business licence in Company information and ISO certificates in Company certificates.'
 }
 const FIELD_TIPS = {
   features: {

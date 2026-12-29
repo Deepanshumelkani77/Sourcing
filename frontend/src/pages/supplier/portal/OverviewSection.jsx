@@ -4,45 +4,14 @@ import { PORTAL_STATUS, fmtDate } from '../../../utils/supplierOptions'
 import { formatMoney } from '../../../utils/supplierPlans'
 import { Badge, Button, Card, ConfirmDialog, ICONS, Icon, PlanBadge, cx, toast } from './ui'
 import { tx, list, isZh } from '../../../utils/portalText'
+import { buildChecklist } from './profileChecklist'
 
-// Checklist groups in the order of the portal menu, with the page that completes each
-const GROUPS = [
-  { key: 'company', label: 'Company information', section: 'company' },
-  { key: 'contact', label: 'Contact person', section: 'company' },
-  { key: 'business', label: 'Registration & export details', section: 'company' },
-  { key: 'documents', label: 'Business licence', section: 'company' },
-  { key: 'capabilities', label: 'What you make', section: 'capabilities' },
-  { key: 'commercial', label: 'Commercial terms', section: 'capabilities' },
-  { key: 'products', label: 'Product catalogue', section: 'products' }
-]
-// Fields that are no longer in the portal forms are never asked for
-const RETIRED = ['Monthly capacity', 'Year established', 'Number of employees', 'Registered capital', 'Key specifications & materials']
-
-// Rebuild the checklist so it matches the current portal pages
-const tidyCompletion = (completion) => {
-  const byKey = Object.fromEntries(completion.sections.map((s) => [s.key, s]))
-  let done = 0
-  let total = 0
-  const sections = GROUPS.filter((g) => byKey[g.key]).map((g) => {
-    const s = byKey[g.key]
-    const missing = (s.missing || []).filter((m) => !RETIRED.includes(m))
-    const retired = (s.missing || []).length - missing.length
-    const sTotal = Math.max(s.total - retired, 0)
-    const sDone = Math.max(sTotal - missing.length, 0)
-    done += sDone
-    total += sTotal
-    return { ...s, label: g.label, section: g.section, missing, total: sTotal, done: sDone, complete: missing.length === 0 }
-  })
-  return {
-    sections,
-    percent: total ? Math.round((done / total) * 100) : 0,
-    readyForReview: sections.filter((s) => s.required).every((s) => s.complete)
-  }
-}
-
-const OverviewSection = ({ profile, onProfileChange, goTo }) => {
+// canOpen: whether a page is unlocked yet (new suppliers unlock pages one by one)
+const OverviewSection = ({ profile, onProfileChange, goTo, canOpen = () => true }) => {
   const { supplier, counts, subscription: sub } = profile
-  const completion = tidyCompletion(profile.completion)
+  // One checklist row per portal page, in menu order
+  const checklist = buildChecklist(profile)
+  const completion = { sections: checklist.rows, percent: checklist.percent, readyForReview: checklist.readyForReview }
   const status = PORTAL_STATUS[supplier.status] || PORTAL_STATUS.new
   const [confirming, setConfirming] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -213,16 +182,19 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
 
         <div className="space-y-6">
           <Card title={tx('At a glance')} bodyClassName="p-5">
-            <dl className="grid grid-cols-2 gap-4">
-              <button onClick={() => goTo('products')} className="rounded-xl bg-gray-50 p-4 text-left transition hover:bg-gray-100">
-                <dt className="text-xs font-medium text-gray-500">{tx('Products listed')}</dt>
-                <dd className="mt-1 text-2xl font-bold text-gray-900">{counts.products}</dd>
-              </button>
-              <button onClick={() => goTo('company')} className="rounded-xl bg-gray-50 p-4 text-left transition hover:bg-gray-100">
-                <dt className="text-xs font-medium text-gray-500">{tx('Licences & certificates')}</dt>
-                <dd className="mt-1 text-2xl font-bold text-gray-900">{counts.documents}</dd>
-                {counts.pendingDocuments > 0 && <dd className="text-xs text-amber-600">{tx('{{n}} awaiting review', { n: counts.pendingDocuments })}</dd>}
-              </button>
+            <dl className="grid grid-cols-2 gap-3">
+              {[
+                { label: 'Products listed', value: counts.products, to: 'products' },
+                { label: 'Certifications', value: (supplier.business?.certifications || []).length, to: 'certificates', note: counts.pendingDocuments > 0 ? tx('{{n}} files awaiting review', { n: counts.pendingDocuments }) : '' },
+                { label: 'Contacts', value: (supplier.contacts || []).length, to: 'contacts' },
+                { label: 'Other locations', value: (supplier.addresses || []).length, to: 'locations' }
+              ].map((t) => (
+                <button key={t.to} onClick={() => goTo(t.to)} className="rounded-xl bg-gray-50 p-3.5 text-left transition hover:bg-gray-100">
+                  <dt className="text-xs font-medium text-gray-500">{tx(t.label)}</dt>
+                  <dd className="mt-1 text-2xl font-bold text-gray-900">{t.value}</dd>
+                  {t.note && <dd className="text-[11px] text-amber-600">{t.note}</dd>}
+                </button>
+              ))}
             </dl>
           </Card>
 
@@ -230,9 +202,11 @@ const OverviewSection = ({ profile, onProfileChange, goTo }) => {
             <div className="space-y-1">
               {[
                 { icon: ICONS.plus, label: 'Add a product', hint: 'List what you can supply', to: 'products' },
-                { icon: ICONS.upload, label: 'Upload licence & certificates', hint: 'Business licence, ISO, audits', to: 'company' },
+                { icon: ICONS.shield, label: 'Add company certificates', hint: 'ISO, factory audits, export licences', to: 'certificates' },
+                { icon: ICONS.contact, label: 'Update contact / authorized person', hint: 'Contacts, visiting cards, authorization letter', to: 'contacts' },
+                { icon: ICONS.file, label: 'Review agreement terms', hint: 'Payment terms, Incoterms, lead time', to: 'terms' },
                 { icon: ICONS.sparkle, label: 'Brand & storefront', hint: 'Logo, banner and brochures', to: 'brand' }
-              ].map((a) => (
+              ].filter((a) => canOpen(a.to)).map((a) => (
                 <button key={a.to + a.label} onClick={() => goTo(a.to)} className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-gray-50">
                   <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-red-50 text-[#F41703]">
                     <Icon d={a.icon} className="h-4 w-4" />

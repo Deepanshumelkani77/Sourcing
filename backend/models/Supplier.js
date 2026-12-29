@@ -30,6 +30,11 @@ const contactSchema = new Schema(
       type: new Schema({ url: str, publicId: str, format: str, name: str }, { _id: false }),
       default: null,
     },
+    // Letter from the company authorizing this person to act on its behalf
+    authorizationLetter: {
+      type: new Schema({ url: str, publicId: str, format: str, name: str }, { _id: false }),
+      default: null,
+    },
     // Best time to reach this contact, in their own time zone ("HH:MM", IANA zone)
     preferredContactTime: {
       from: { type: String, trim: true, match: [/^$|^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM for the contact time"], default: "" },

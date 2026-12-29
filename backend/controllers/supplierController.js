@@ -78,7 +78,7 @@ const sanitizeSupplierInput = (body = {}) => {
   if (Array.isArray(data.contacts)) {
     data.contacts = data.contacts
       .filter((c) => c && String(c.name || "").trim())
-      .map((c) => ({ ...c, visitingCard: cleanCard(c.visitingCard) }));
+      .map((c) => ({ ...c, visitingCard: cleanCard(c.visitingCard), authorizationLetter: cleanCard(c.authorizationLetter) }));
   }
   if (Array.isArray(data.addresses)) {
     data.addresses = data.addresses

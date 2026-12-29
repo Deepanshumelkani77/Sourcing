@@ -15,11 +15,16 @@ import SubscriptionSection from './portal/SubscriptionSection'
 import BrandSection from './portal/BrandSection'
 import AnalyticsSection from './portal/AnalyticsSection'
 import { tx, msg, Rich, plural, placeText } from '../../utils/portalText'
+import { buildChecklist } from './portal/profileChecklist'
 
 const SECTIONS = [
   { key: 'overview', label: 'Overview', icon: 'home', Component: OverviewSection },
-  { key: 'company', label: 'Company & contacts', icon: 'building', Component: CompanySection },
-  { key: 'capabilities', label: 'Capabilities & terms', icon: 'cog', Component: CapabilitiesSection },
+  { key: 'company', label: 'Company information', icon: 'building', Component: CompanySection },
+  { key: 'certificates', label: 'Company certificates', icon: 'shield', Component: CompanySection },
+  { key: 'contacts', label: 'Contact / authorized person', icon: 'contact', Component: CompanySection },
+  { key: 'locations', label: 'Other locations', icon: 'pin', Component: CompanySection },
+  { key: 'capabilities', label: 'Capabilities', icon: 'cog', Component: CapabilitiesSection },
+  { key: 'terms', label: 'Agreement terms', icon: 'file', Component: CapabilitiesSection },
   { key: 'products', label: 'Product catalogue', icon: 'box', Component: ProductsSection },
   { key: 'brand', label: 'Brand & storefront', icon: 'sparkle', Component: BrandSection },
   { key: 'analytics', label: 'Analytics', icon: 'chart', Component: AnalyticsSection },
@@ -29,13 +34,31 @@ const SECTIONS = [
 
 // New suppliers unlock the portal one section at a time, in this order.
 // Overview is always shown; Plan & billing can always be opened from upgrade links.
-const SETUP_STEPS = ['company', 'capabilities', 'products', 'brand']
+const SETUP_STEPS = ['company', 'certificates', 'contacts', 'locations', 'capabilities', 'terms', 'products', 'brand']
 const SETUP_DONE = SETUP_STEPS.length
 // Sections with their own Back / Save & next bar
-const STEPPED = ['company', 'capabilities']
+const STEPPED = ['company', 'certificates', 'contacts', 'locations', 'capabilities', 'terms']
 const ALWAYS_OPEN = ['overview', 'subscription']
-// v2: the Business registration step was removed, so older saved steps no longer line up
-const setupStorageKey = (id) => `supplier_setup_v2_${id}`
+// v5: Capabilities & terms was split into Capabilities and Agreement terms
+const setupStorageKey = (id) => `supplier_setup_v5_${id}`
+// Progress saved by older versions, moved to today's step numbers.
+// v4 added certificates (after company); v5 added Agreement terms (after capabilities, step 4).
+const afterTerms = (n) => (n >= 5 ? n + 1 : n)
+const LEGACY_KEYS = [
+  ['supplier_setup_v4_', (n) => afterTerms(n)],
+  ['supplier_setup_v3_', (n) => afterTerms(n >= 1 ? n + 1 : 0)],
+  ['supplier_setup_v2_', (n) => afterTerms(n >= 1 ? n + 3 : 0)]
+]
+const legacySetupStep = (id) => {
+  try {
+    for (const [prefix, convert] of LEGACY_KEYS) {
+      const old = localStorage.getItem(prefix + id)
+      if (old === null) continue
+      return String(convert(Number(old) || 0))
+    }
+  } catch { /* private mode */ }
+  return null
+}
 
 // Which step a supplier has reached. Existing suppliers (submitted, or with the
 // required details already filled before this was added) see the full portal.
@@ -44,13 +67,23 @@ const resolveSetupStep = (data) => {
   if (!supplier || supplier.status !== 'new') return SETUP_DONE
   let stored = null
   try { stored = localStorage.getItem(setupStorageKey(supplier._id)) } catch { /* private mode */ }
+  if (stored === null) stored = legacySetupStep(supplier._id)
   if (stored === null && completion?.readyForReview) return SETUP_DONE
-  let step = Math.min(Math.max(Number(stored) || 0, 0), SETUP_DONE)
-  // Progress made on another device still counts
-  const done = (k) => completion?.sections?.some((s) => s.key === k && s.complete)
-  if (done('company') && done('contact')) step = Math.max(step, 1)
-  if (done('capabilities')) step = Math.max(step, 2)
-  if (counts.products > 0) step = Math.max(step, 3)
+  // On this browser the menu grows only with the supplier's own "Save & next" clicks
+  if (stored !== null) return Math.min(Math.max(Number(stored) || 0, 0), SETUP_DONE)
+  // First visit on this browser: work out the step from what was saved on another device.
+  // Details created at sign-up (company name, first contact) do not count, so a new
+  // supplier starts with only Overview and Company information.
+  const s = supplier
+  const biz = s.business || {}
+  const companyDone = !!(s.companyNameChinese?.trim() && biz.unifiedSocialCreditCode?.trim() && biz.registrationNumber?.trim() && s.city?.trim() && s.address?.trim())
+  const capsDone = !!(s.capabilities?.categories?.length && s.capabilities?.mainProducts?.length)
+  let step = companyDone ? 1 : 0
+  if (biz.certifications?.length) step = Math.max(step, 2)
+  if (s.addresses?.length) step = Math.max(step, 4)
+  if (capsDone) step = Math.max(step, 5)
+  if (capsDone && s.commercial?.paymentTerms) step = Math.max(step, 6)
+  if (counts.products > 0) step = Math.max(step, 7)
   return step
 }
 
@@ -125,7 +158,8 @@ const SupplierPortal = () => {
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [dirty])
 
-  const goTo = (key) => {
+  // force: the section has already saved its changes, so skip the unsaved-changes prompt
+  const goTo = (key, { force = false } = {}) => {
     if (key === active.key) return
     if (!isOpen(key)) {
       const label = SECTIONS.find((s) => s.key === SETUP_STEPS[setupStep])?.label
@@ -133,7 +167,7 @@ const SupplierPortal = () => {
       key = SETUP_STEPS[setupStep]
       if (key === active.key) return
     }
-    if (dirty && !window.confirm(tx(UNSAVED_PROMPT))) return
+    if (dirty && !force && !window.confirm(tx(UNSAVED_PROMPT))) return
     setDirty(false)
     const next = new URLSearchParams()
     if (key !== 'overview') next.set('section', key)
@@ -209,6 +243,8 @@ const SupplierPortal = () => {
   }
 
   const { supplier, completion, subscription: sub } = profile
+  // Header bar matches the Overview checklist (one row per portal page)
+  const progress = buildChecklist(profile).percent
   const status = PORTAL_STATUS[supplier.status] || PORTAL_STATUS.new
   const logo = sub.features.companyLogo && supplier.branding?.logo?.url
   const renewalDue = sub.plan !== 'free' && sub.daysLeft !== null && sub.daysLeft <= 7 && !sub.cancelAtPeriodEnd && !sub.scheduledPlan && !sub.pendingInvoice
@@ -255,10 +291,10 @@ const SupplierPortal = () => {
               <div className="w-48">
                 <div className="flex justify-between text-xs font-medium text-gray-500">
                   <span>{tx('Profile completion')}</span>
-                  <span className="font-semibold text-gray-800">{completion.percent}%</span>
+                  <span className="font-semibold text-gray-800">{progress}%</span>
                 </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuenow={completion.percent} aria-valuemin={0} aria-valuemax={100} aria-label={tx('Profile completion')}>
-                  <div className={cx('h-full rounded-full transition-all', completion.percent >= 80 ? 'bg-emerald-500' : 'bg-[#F41703]')} style={{ width: `${completion.percent}%` }} />
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={tx('Profile completion')}>
+                  <div className={cx('h-full rounded-full transition-all', progress >= 80 ? 'bg-emerald-500' : 'bg-[#F41703]')} style={{ width: `${progress}%` }} />
                 </div>
               </div>
               {sub.plan !== 'enterprise' && (
@@ -278,7 +314,8 @@ const SupplierPortal = () => {
               const on = s.key === active.key
               const sectionInfo = completion.sections
               const incomplete =
-                (s.key === 'company' && sectionInfo.some((x) => ['company', 'contact'].includes(x.key) && !x.complete)) ||
+                (s.key === 'company' && sectionInfo.some((x) => x.key === 'company' && !x.complete)) ||
+                (s.key === 'contacts' && sectionInfo.some((x) => x.key === 'contact' && !x.complete)) ||
                 (s.key === 'capabilities' && sectionInfo.some((x) => x.key === 'capabilities' && !x.complete))
               const locked = s.key === 'analytics' && sub.features.analytics === 'none'
               const billingAlert = s.key === 'subscription' && (!!sub.pendingInvoice || renewalDue)
@@ -344,15 +381,17 @@ const SupplierPortal = () => {
             onProfileChange={onProfileChange}
             onDirtyChange={setDirty}
             goTo={goTo}
+            part={active.key}
+            canOpen={isOpen}
             reload={load}
             setupNext={inSetup && STEPPED.includes(active.key) ? { label: SECTIONS.find((s) => s.key === SETUP_STEPS[SETUP_STEPS.indexOf(active.key) + 1]).label, go: goNextStep } : null}
           />
 
-          {/* Company & contacts and Capabilities & terms have their own step buttons, including the setup "Next" */}
+          {/* Company, certificates, contact, locations, capabilities and agreement terms have their own step buttons, including the setup "Next" */}
           {inSetup && SETUP_STEPS.includes(active.key) && !STEPPED.includes(active.key) && (() => {
             const i = SETUP_STEPS.indexOf(active.key)
             const nextLabel = i + 1 < SETUP_DONE ? SECTIONS.find((s) => s.key === SETUP_STEPS[i + 1]).label : null
-            const need = active.key === 'company' ? ['company', 'contact'] : active.key === 'capabilities' ? ['capabilities'] : []
+            const need = active.key === 'capabilities' ? ['capabilities'] : []
             const missing = completion.sections.filter((s) => need.includes(s.key) && !s.complete).flatMap((s) => s.missing)
             const blocked = dirty || missing.length > 0
             const optional = need.length === 0
