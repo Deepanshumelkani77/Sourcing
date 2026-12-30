@@ -270,6 +270,13 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, go
           <Field label={tx('Markets you export to')} className="sm:col-span-2 lg:col-span-3" hint={tx('Pick from the popular list, or type any country or region and click Add. You can add as many as you need.')}>
             <TagInput value={v.exportMarkets} onChange={(val) => set('exportMarkets', val)} suggestions={MARKET_SUGGESTIONS} placeholder={tx('Type a country or region, e.g. India')} />
           </Field>
+          <Field label={tx('Company registered address')} required className="sm:col-span-2 lg:col-span-3">
+            <Input value={v.address} onChange={(e) => set('address', e.target.value)} placeholder={tx('Type the address, or search / click on the map below')} />
+            <div className="mt-2">
+              <AddressMapPicker inline latitude={v.latitude} longitude={v.longitude} country={v.country} onPick={pickMain}
+                onClear={() => form.setValues((s) => ({ ...s, latitude: null, longitude: null }))} />
+            </div>
+          </Field>
           <Field label={tx('Country')} required>
             <Select value={v.country} onChange={(e) => form.setValues((s) => ({ ...s, country: e.target.value, province: '' }))} options={countryOptions()} />
           </Field>
@@ -278,13 +285,6 @@ const CompanySection = ({ profile, onProfileChange, onDirtyChange, setupNext, go
           </Field>
           <Field label={tx('City')} required>
             <Input value={v.city} onChange={(e) => set('city', e.target.value)} placeholder={tx('e.g. Ningbo')} />
-          </Field>
-          <Field label={tx('Company registered address')} required className="sm:col-span-2 lg:col-span-3">
-            <Input value={v.address} onChange={(e) => set('address', e.target.value)} placeholder={tx('Type the address, or search / click on the map below')} />
-            <div className="mt-2">
-              <AddressMapPicker inline latitude={v.latitude} longitude={v.longitude} country={v.country} onPick={pickMain}
-                onClear={() => form.setValues((s) => ({ ...s, latitude: null, longitude: null }))} />
-            </div>
           </Field>
         </div>
         {locked && (

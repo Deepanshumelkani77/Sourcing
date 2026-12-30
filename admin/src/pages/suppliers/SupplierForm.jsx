@@ -556,6 +556,13 @@ const SupplierForm = () => {
                   <Field label="Markets they export to" className="sm:col-span-2 lg:col-span-3" hint="Pick from the popular list, or type any country or region and click Add.">
                     <TagInput value={biz.exportMarkets} onChange={(v) => setGroup('business', 'exportMarkets', v)} suggestions={MARKET_SUGGESTIONS} chips placeholder="Add a country or region" />
                   </Field>
+                  <Field label="Company registered address" className="sm:col-span-2 lg:col-span-3">
+                    <Input value={form.address} onChange={(e) => set('address', e.target.value)} placeholder="Type the address, or search / click on the map below" />
+                    <div className="mt-2">
+                      <AddressMapPicker inline latitude={form.latitude} longitude={form.longitude} country={form.country} onPick={pickMain}
+                        onClear={() => setForm((f) => ({ ...f, latitude: null, longitude: null }))} />
+                    </div>
+                  </Field>
                   <Field label="Country">
                     <Input value={form.country} list="sf-countries" onChange={(e) => setForm((f) => ({ ...f, country: e.target.value, province: f.country === e.target.value ? f.province : '' }))} />
                   </Field>
@@ -564,13 +571,6 @@ const SupplierForm = () => {
                   </Field>
                   <Field label="City">
                     <Input value={form.city} onChange={(e) => set('city', e.target.value)} placeholder="e.g. Ningbo" />
-                  </Field>
-                  <Field label="Company registered address" className="sm:col-span-2 lg:col-span-3">
-                    <Input value={form.address} onChange={(e) => set('address', e.target.value)} placeholder="Type the address, or search / click on the map below" />
-                    <div className="mt-2">
-                      <AddressMapPicker inline latitude={form.latitude} longitude={form.longitude} country={form.country} onPick={pickMain}
-                        onClear={() => setForm((f) => ({ ...f, latitude: null, longitude: null }))} />
-                    </div>
                   </Field>
                 </div>
                 <datalist id="sf-countries">{COUNTRY_SUGGESTIONS.map((c) => <option key={c} value={c} />)}</datalist>
