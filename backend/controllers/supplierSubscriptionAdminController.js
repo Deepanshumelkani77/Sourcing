@@ -8,6 +8,7 @@ const { publicPlans, resolveSubscription, getPlan, PLAN_KEYS, CURRENCY } = requi
 const subscriptions = require("../services/supplierSubscriptionService");
 const payments = require("../services/supplierPaymentGateway");
 const offers = require("../services/supplierOfferService");
+const paymentCurrency = require("../services/paymentCurrency");
 
 const USER_FIELDS = "firstName lastName email";
 const adminLabel = (u) => (u ? `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.email : "Admin");
@@ -149,6 +150,22 @@ exports.updateOffer = handle(async (req, res) => {
   const { enabled, endsOn } = req.body || {};
   const data = await offers.updateSettings({ enabled, endsOn }, req);
   res.json({ success: true, message: enabled ? "The offer is now on" : "The offer is now off", data });
+});
+
+// Exchange rate used to charge CNY invoices in INR through Razorpay
+exports.getPaymentSettings = handle(async (req, res) => {
+  res.json({ success: true, data: await paymentCurrency.adminView() });
+});
+
+exports.updatePaymentSettings = handle(async (req, res) => {
+  const before = await paymentCurrency.adminView();
+  const data = await paymentCurrency.updateSettings({ cnyToInr: req.body?.cnyToInr }, adminLabel(req.user));
+  await logAudit(req, {
+    action: "payment_rate_updated",
+    entityType: "settings",
+    summary: `Online payment rate changed from ${before.rate || "off"} to ${data.rate || "off"} (1 CNY = INR)`,
+  });
+  res.json({ success: true, message: data.rate ? `Online payments are now charged in INR at 1 CNY = ₹${data.rate}` : "Online payments are now charged in CNY (cards only)", data });
 });
 
 // All subscription invoices across suppliers, for the billing list

@@ -43,7 +43,11 @@ const invoiceSchema = new Schema(
     gateway: {
       provider: str,
       orderId: str,
-      orderAmount: { type: Number, min: 0 }, // in the smallest unit (paise)
+      orderAmount: { type: Number, min: 0 }, // in the smallest unit (paise / fen)
+      // What Razorpay charged: CNY invoices are charged in INR at the admin exchange rate
+      chargeCurrency: str,
+      chargeAmount: { type: Number, min: 0 }, // major units (rupees)
+      exchangeRate: { type: Number, min: 0 }, // 1 CNY = exchangeRate INR (0 = no conversion)
       orderCreatedAt: Date,
       paymentId: str,
       method: str, // card, upi, netbanking, wallet, emi...
@@ -62,6 +66,7 @@ const invoiceSchema = new Schema(
             paymentId: str,
             status: { type: String, enum: ["created", "authorized", "captured", "failed", "refund_required"], default: "created" },
             amount: Number, // paise
+            currency: str, // charged currency (INR, or the invoice currency)
             method: str,
             errorCode: str,
             errorDescription: str,
@@ -78,6 +83,7 @@ const invoiceSchema = new Schema(
       reason: { type: String, enum: ["", "paid_after_cancel", "duplicate_payment"], default: "" },
       paymentId: str,
       amount: Number, // rupees
+      currency: str,
       at: Date,
       resolvedAt: Date,
       resolvedByName: str,

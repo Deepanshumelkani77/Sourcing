@@ -24,6 +24,7 @@ const SupplierSubscriptionInvoice = require("../models/SupplierSubscriptionInvoi
 const { HttpError, logAudit } = require("../utils/supplierHelpers");
 const { markInvoicePaid } = require("./supplierSubscriptionService");
 const { CURRENCY } = require("../utils/supplierPlans");
+const { chargeFor } = require("./paymentCurrency");
 
 const PROVIDER = "razorpay";
 const ORDER_REUSE_MS = 30 * 60 * 1000; // an unpaid order is reused for 30 minutes
@@ -110,6 +111,13 @@ const orderAmount = (invoice, orderId) => {
   return created?.amount;
 };
 
+// Currency the order was created in (INR when converted; older orders used the invoice currency)
+const orderCurrency = (invoice, orderId) => {
+  if (invoice.gateway?.orderId === orderId && invoice.gateway.chargeCurrency) return invoice.gateway.chargeCurrency;
+  const created = (invoice.paymentAttempts || []).find((a) => a.orderId === orderId && a.status === "created");
+  return created?.currency || invoice.currency || CURRENCY;
+};
+
 const findInvoiceByOrder = (orderId) =>
   orderId
     ? SupplierSubscriptionInvoice.findOne({ $or: [{ "gateway.orderId": orderId }, { "paymentAttempts.orderId": orderId }] })
@@ -167,7 +175,7 @@ const settlePayment = async (invoiceDoc, payment, { source = "checkout", req } =
   if (!ordersOf(invoice).includes(payment.order_id)) throw new HttpError(400, "This payment does not belong to this invoice");
 
   const expected = orderAmount(invoice, payment.order_id);
-  if (String(payment.currency || "").toUpperCase() !== String(invoice.currency || CURRENCY).toUpperCase() || (expected && payment.amount !== expected)) {
+  if (String(payment.currency || "").toUpperCase() !== String(orderCurrency(invoice, payment.order_id)).toUpperCase() || (expected && payment.amount !== expected)) {
     recordAttempt(invoice, { orderId: payment.order_id, paymentId: payment.id, status: "failed", amount: payment.amount, method: payment.method || "", errorCode: "AMOUNT_MISMATCH", errorDescription: "Paid amount or currency does not match the invoice", source });
     await invoice.save();
     await logAudit(req, { supplier: invoice.supplier, action: "subscription_payment_mismatch", entityId: invoice.supplier, summary: `Razorpay payment ${payment.id} for invoice ${invoice.invoiceNumber} has a different amount or currency (${payment.currency} ${payment.amount / 100}). Check it in the Razorpay dashboard.`, actorName: ACTOR });
@@ -200,6 +208,9 @@ const settlePayment = async (invoiceDoc, payment, { source = "checkout", req } =
     provider: PROVIDER,
     orderId: payment.order_id,
     orderAmount: payment.amount,
+    chargeCurrency: String(payment.currency || "").toUpperCase(),
+    chargeAmount: payment.amount / 100,
+    exchangeRate: invoice.gateway?.orderId === payment.order_id ? invoice.gateway.exchangeRate || 0 : 0,
     orderCreatedAt: invoice.gateway?.orderCreatedAt,
     paymentId: payment.id,
     method: payment.method || "",
@@ -236,7 +247,7 @@ const settlePayment = async (invoiceDoc, payment, { source = "checkout", req } =
     return { state: "pending", invoice }; // another payment is being applied right now
   }
 
-  recordAttempt(invoice, { orderId: payment.order_id, paymentId: payment.id, status: "captured", amount: payment.amount, method: payment.method || "", source });
+  recordAttempt(invoice, { orderId: payment.order_id, paymentId: payment.id, status: "captured", amount: payment.amount, currency: payment.currency || "", method: payment.method || "", source });
   try {
     await markInvoicePaid(invoice, { method: "online_gateway", reference: payment.id, gateway, req, actorName: ACTOR });
   } catch (error) {
@@ -250,16 +261,16 @@ const settlePayment = async (invoiceDoc, payment, { source = "checkout", req } =
 // Money arrived for an invoice that can't take it: keep a record and alert the team
 const flagForRefund = async (invoice, payment, reason, source, req) => {
   if (invoice.attention?.paymentId === payment.id) return { state: "refund_required", invoice };
-  recordAttempt(invoice, { orderId: payment.order_id, paymentId: payment.id, status: "refund_required", amount: payment.amount, method: payment.method || "", source });
+  recordAttempt(invoice, { orderId: payment.order_id, paymentId: payment.id, status: "refund_required", amount: payment.amount, currency: payment.currency || "", method: payment.method || "", source });
   if (!invoice.attention?.reason || invoice.attention.resolvedAt) {
-    invoice.attention = { reason, paymentId: payment.id, amount: payment.amount / 100, at: new Date() };
+    invoice.attention = { reason, paymentId: payment.id, amount: payment.amount / 100, currency: payment.currency || "", at: new Date() };
   }
   await invoice.save();
   await logAudit(req, {
     supplier: invoice.supplier,
     action: "subscription_payment_needs_refund",
     entityId: invoice.supplier,
-    summary: `Razorpay payment ${payment.id} (${invoice.currency} ${(payment.amount / 100).toLocaleString("en-US")}) received for ${reason === "duplicate_payment" ? "an invoice that was already paid" : "a cancelled invoice"} ${invoice.invoiceNumber}. Refund it or activate the plan manually.`,
+    summary: `Razorpay payment ${payment.id} (${payment.currency || invoice.currency} ${(payment.amount / 100).toLocaleString("en-US")}) received for ${reason === "duplicate_payment" ? "an invoice that was already paid" : "a cancelled invoice"} ${invoice.invoiceNumber}. Refund it or activate the plan manually.`,
     actorName: ACTOR,
   });
   return { state: "refund_required", invoice };
@@ -298,11 +309,14 @@ const reconcileInvoice = async (invoice, { req } = {}) => {
 const createCheckout = async (invoice, supplier, account) => {
   if (!paymentsEnabled()) return null;
   if (invoice.status !== "pending") throw new HttpError(400, "This invoice is not awaiting payment");
-  const amount = toPaise(invoice.amount);
-  if (amount < 100) throw new HttpError(400, "This invoice has nothing to pay online. Our team will activate your plan.");
+  if (toPaise(invoice.amount) < 100) throw new HttpError(400, "This invoice has nothing to pay online. Our team will activate your plan.");
+  // CNY invoices are charged in INR (admin exchange rate) so UPI and net banking are offered
+  const charge = await chargeFor(invoice);
+  const amount = toPaise(charge.amount);
 
   const g = invoice.gateway || {};
-  const fresh = g.provider === PROVIDER && g.orderId && g.orderAmount === amount && g.orderCreatedAt && Date.now() - new Date(g.orderCreatedAt).getTime() < ORDER_REUSE_MS;
+  const sameCurrency = String(g.chargeCurrency || invoice.currency || CURRENCY).toUpperCase() === charge.currency;
+  const fresh = g.provider === PROVIDER && g.orderId && g.orderAmount === amount && sameCurrency && g.orderCreatedAt && Date.now() - new Date(g.orderCreatedAt).getTime() < ORDER_REUSE_MS;
   let orderId = fresh ? g.orderId : null;
 
   if (orderId) {
@@ -319,7 +333,7 @@ const createCheckout = async (invoice, supplier, account) => {
     try {
       order = await razorpay().orders.create({
         amount,
-        currency: invoice.currency || CURRENCY,
+        currency: charge.currency,
         receipt: String(invoice.invoiceNumber).slice(0, 40),
         notes: {
           invoiceId: String(invoice._id),
@@ -327,14 +341,16 @@ const createCheckout = async (invoice, supplier, account) => {
           supplierId: String(supplier._id),
           supplierCode: supplier.supplierCode || "",
           plan: invoice.plan || invoice.product || "",
+          invoiceAmount: `${invoice.currency || CURRENCY} ${invoice.amount}`,
+          exchangeRate: charge.rate ? String(charge.rate) : "",
         },
       });
     } catch (error) {
       throw gatewayError(error, "We couldn't start the payment. Please try again in a moment.");
     }
     orderId = order.id;
-    invoice.gateway = { provider: PROVIDER, orderId, orderAmount: amount, orderCreatedAt: new Date() };
-    recordAttempt(invoice, { orderId, status: "created", amount, source: "checkout" });
+    invoice.gateway = { provider: PROVIDER, orderId, orderAmount: amount, chargeCurrency: charge.currency, chargeAmount: charge.amount, exchangeRate: charge.rate, orderCreatedAt: new Date() };
+    recordAttempt(invoice, { orderId, status: "created", amount, currency: charge.currency, source: "checkout" });
     await invoice.save();
   }
 
@@ -345,7 +361,12 @@ const createCheckout = async (invoice, supplier, account) => {
     key: config().keyId,
     orderId,
     amount,
-    currency: invoice.currency || CURRENCY,
+    currency: charge.currency,
+    // What the supplier sees: the CNY price and the converted charge
+    invoiceAmount: invoice.amount,
+    invoiceCurrency: invoice.currency || CURRENCY,
+    chargeAmount: charge.amount,
+    exchangeRate: charge.rate,
     name: "IndoChinaBridge",
     description: `${invoice.planName} · ${invoice.invoiceNumber}`,
     invoiceId: String(invoice._id),

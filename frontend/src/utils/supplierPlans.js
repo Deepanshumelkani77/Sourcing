@@ -12,6 +12,18 @@ export const formatMoney = (amount, currency = 'CNY') => {
   }
 }
 
+// Online payments: CNY prices are charged in INR (admin rate) so UPI and net banking work.
+// Returns the formatted INR charge for a CNY amount, or '' when payments are charged as priced.
+export const chargeText = (amount, currency, paymentCharge) => {
+  if (!paymentCharge || paymentCharge.currency !== 'INR' || !(paymentCharge.rate > 0) || currency === 'INR') return ''
+  const inr = Math.round(Number(amount || 0) * paymentCharge.rate * 100) / 100
+  try {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(inr)
+  } catch {
+    return `INR ${inr}`
+  }
+}
+
 export const INVOICE_STATUS = {
   pending: { label: 'Awaiting payment', badge: 'bg-amber-50 text-amber-700 ring-amber-200' },
   paid: { label: 'Paid', badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },

@@ -11,7 +11,7 @@ import {
   updateWarehouseTracking,
   verifySupplierPayment
 } from '../../../services/supplierPortalApi'
-import { formatMoney } from '../../../utils/supplierPlans'
+import { formatMoney, chargeText } from '../../../utils/supplierPlans'
 import { openRazorpayCheckout } from '../../../utils/razorpay'
 import { Badge, Button, Card, EmptyState, ErrorBanner, Field, ICONS, Icon, Input, Modal, Select, Spinner, Textarea, cx, toast } from './ui'
 import { tx } from '../../../utils/portalText'
@@ -148,6 +148,11 @@ const Offer = ({ info, onSubscribe, busy }) => {
             <span className="text-gray-600">{tx('Total')}</span>
             <span className="text-lg font-bold text-gray-900">{formatMoney(total, info.currency)}</span>
           </div>
+          {chargeText(total, info.currency, info.paymentCharge) && (
+            <p className="mt-1 text-right text-xs text-gray-500">
+              {tx('Charged {{inr}} in Indian rupees · UPI, net banking, cards and wallets', { inr: chargeText(total, info.currency, info.paymentCharge) })}
+            </p>
+          )}
           <Button className="mt-4 w-full" icon="warehouse" loading={busy} onClick={() => onSubscribe(months)}>{tx('Subscribe & pay')}</Button>
           <p className="mt-3 text-center text-xs text-gray-400">{tx('Works with any plan. The warehouse address is shared once your payment is confirmed.')}</p>
         </div>

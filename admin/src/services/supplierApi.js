@@ -104,6 +104,8 @@ export const resolveSubscriptionPayment = (id, invoiceId, body) => post(`${BASE}
 export const listSubscriptionInvoices = (params) => get(`${BASE}/subscription-invoices`, clean(params))
 export const getSubscriptionOffer = () => get(`${BASE}/subscription-offer`)
 export const updateSubscriptionOffer = (body) => put(`${BASE}/subscription-offer`, body)
+export const getPaymentSettings = () => get(`${BASE}/payment-settings`)
+export const updatePaymentSettings = (body) => put(`${BASE}/payment-settings`, body)
 
 /* ---------- warehouse add-on ---------- */
 export const getWarehouseSettings = () => get(`${BASE}/warehouse-settings`)

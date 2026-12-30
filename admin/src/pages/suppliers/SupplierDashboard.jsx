@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthProvider'
 import { can } from '../../utils/permissions'
 import { apiError, getSupplierDashboard } from '../../services/supplierApi'
 import OfferCard from './OfferCard'
+import PaymentRateCard from './PaymentRateCard'
 import {
   SUPPLIER_STATUS,
   SUPPLIER_STATUS_ORDER,
@@ -284,6 +285,7 @@ const SupplierDashboard = () => {
       )}
 
       <OfferCard canManage={perms.approve} />
+      <PaymentRateCard canManage={perms.approve} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Verification pipeline */}

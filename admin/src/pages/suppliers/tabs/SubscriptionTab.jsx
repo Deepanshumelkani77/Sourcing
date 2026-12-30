@@ -70,7 +70,7 @@ const ResolvePaymentModal = ({ invoice, gatewayEnabled, busy, onSubmit, onClose 
       {att && (
         <div className="space-y-4 text-sm">
           <p className="text-gray-700">
-            The supplier {ATTENTION_REASON[att.reason] || 'made a payment that could not be applied'}: <b>{fmtINR(att.amount, invoice.currency)}</b>,
+            The supplier {ATTENTION_REASON[att.reason] || 'made a payment that could not be applied'}: <b>{fmtINR(att.amount, att.currency || invoice.currency)}</b>,
             Razorpay payment{' '}
             <a href={razorpayUrl(att.paymentId)} target="_blank" rel="noopener noreferrer" className="font-mono text-blue-600 hover:underline">{att.paymentId}</a>.
           </p>
@@ -307,7 +307,7 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
           <div className="text-sm text-red-800">
             <p className="font-semibold">Payment needs a refund or manual activation</p>
             <p className="mt-0.5">
-              {fmtINR(i.attention.amount, i.currency)} for <span className="font-mono">{i.invoiceNumber}</span> ({i.planName}) was {ATTENTION_REASON[i.attention.reason] || 'received but not applied'} · {fmtDate(i.attention.at)}
+              {fmtINR(i.attention.amount, i.attention.currency || i.currency)} for <span className="font-mono">{i.invoiceNumber}</span> ({i.planName}) was {ATTENTION_REASON[i.attention.reason] || 'received but not applied'} · {fmtDate(i.attention.at)}
             </p>
           </div>
           {canManage && <Button size="sm" variant="danger" onClick={() => setResolving(i)}>Resolve</Button>}
@@ -454,6 +454,9 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
                       <td className="whitespace-nowrap px-4 py-3">
                         <p className="font-semibold text-gray-900">{fmtINR(i.amount, i.currency)}</p>
                         {i.credit > 0 && <p className="text-xs text-gray-500">list {fmtINR(i.listPrice, i.currency)}</p>}
+                        {i.status === 'paid' && i.gateway?.chargeCurrency && i.gateway.chargeCurrency !== i.currency && (
+                          <p className="text-xs text-gray-500" title={i.gateway.exchangeRate ? `1 ${i.currency} = ${i.gateway.exchangeRate} ${i.gateway.chargeCurrency}` : ''}>charged {fmtINR(i.gateway.chargeAmount, i.gateway.chargeCurrency)}</p>
+                        )}
                       </td>
                       <td className="px-4 py-3"><Badge className={st.badge}>{st.label}</Badge></td>
                       <td className="px-4 py-3 text-gray-600">

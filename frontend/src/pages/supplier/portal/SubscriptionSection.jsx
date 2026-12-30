@@ -12,7 +12,7 @@ import {
 } from '../../../services/supplierPortalApi'
 import { PAYMENT_METHOD_LABEL, openRazorpayCheckout } from '../../../utils/razorpay'
 import { fmtDate } from '../../../utils/supplierOptions'
-import { INVOICE_KIND, INVOICE_STATUS, PAYMENT_METHOD, formatMoney } from '../../../utils/supplierPlans'
+import { INVOICE_KIND, INVOICE_STATUS, PAYMENT_METHOD, chargeText, formatMoney } from '../../../utils/supplierPlans'
 import PlanTable from '../../../components/supplier/PlanTable'
 import OfferBanner, { freeMonthsText } from '../../../components/supplier/OfferBanner'
 import { Badge, Button, Card, ConfirmDialog, ErrorBanner, ICONS, Icon, Modal, PlanBadge, Spinner, UsageMeter, cx, toast } from './ui'
@@ -184,7 +184,7 @@ const SubscriptionSection = ({ reload }) => {
   if (loading) return <div className="flex h-64 items-center justify-center"><Spinner /></div>
   if (!info) return <ErrorBanner message={error || tx('Could not load your subscription')} onRetry={load} />
 
-  const { subscription: sub, plans, invoices, usage, support, accountManager, nextReviewAt, paymentsEnabled, paymentMode } = info
+  const { subscription: sub, plans, invoices, usage, support, accountManager, nextReviewAt, paymentsEnabled, paymentMode, paymentCharge } = info
   const pending = sub.pendingInvoice
   const pendingDetail = pending ? invoices.find((i) => i._id === pending._id) || pending : null
   const paid = sub.plan !== 'free'
@@ -357,7 +357,9 @@ const SubscriptionSection = ({ reload }) => {
                 {paymentsEnabled && (
                   <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
                     <Icon d={ICONS.lock} className="h-3.5 w-3.5" strokeWidth={2.2} />
-                    {tx('Secured by Razorpay · pay in CNY with international credit or debit cards')}
+                    {chargeText(pending.amount, pending.currency, paymentCharge)
+                      ? <Rich text="Secured by Razorpay · charged <b>{{inr}}</b> in Indian rupees · UPI, net banking, cards and wallets" vars={{ inr: chargeText(pending.amount, pending.currency, paymentCharge) }} />
+                      : tx('Secured by Razorpay · pay in CNY with international credit or debit cards')}
                     {paymentMode === 'test' && <Badge className="bg-amber-100 text-amber-800 ring-amber-300">{tx('Test mode')}</Badge>}
                   </p>
                 )}
@@ -485,7 +487,9 @@ const SubscriptionSection = ({ reload }) => {
             {paymentsEnabled && ONLINE_ACTIONS.includes(quote.action) && quote.amount > 0 && (
               <p className="flex items-center gap-1.5 text-xs text-gray-500">
                 <Icon d={ICONS.lock} className="h-3.5 w-3.5" strokeWidth={2.2} />
-                {tx('You\'ll pay securely in Chinese yuan (CNY) with Razorpay, using an international credit or debit card. Your plan activates as soon as the payment succeeds.')}
+                {chargeText(quote.amount, quote.currency, paymentCharge)
+                  ? tx('You\'ll pay {{inr}} (Indian rupees, at 1 CNY = ₹{{rate}}) securely with Razorpay, by UPI, net banking, card or wallet. Your plan activates as soon as the payment succeeds.', { inr: chargeText(quote.amount, quote.currency, paymentCharge), rate: paymentCharge.rate })
+                  : tx('You\'ll pay securely in Chinese yuan (CNY) with Razorpay, using an international credit or debit card. Your plan activates as soon as the payment succeeds.')}
               </p>
             )}
             {pending && ['subscribe', 'upgrade', 'renewal', 'downgrade', 'downgrade_free'].includes(quote.action) && (

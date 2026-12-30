@@ -40,6 +40,7 @@ exports.razorpayWebhook = async (req, res) => {
         paymentId: payment.id,
         status: "failed",
         amount: payment.amount,
+        currency: payment.currency || "",
         method: payment.method || "",
         errorCode: payment.error_code || "",
         errorDescription: payment.error_description || "",

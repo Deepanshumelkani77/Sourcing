@@ -30,6 +30,7 @@ const {
 const subscriptions = require("../services/supplierSubscriptionService");
 const payments = require("../services/supplierPaymentGateway");
 const offers = require("../services/supplierOfferService");
+const paymentCurrency = require("../services/paymentCurrency");
 const { helpers } = require("./supplierPortalController");
 
 const {
@@ -58,7 +59,7 @@ const actor = (req) => ({ req, name: actorName(req.supplierAccount), via: "suppl
 
 // Public: the plan table on the website
 exports.listPlans = handle(async (req, res) => {
-  res.json({ success: true, data: publicPlans(), offer: await offers.activeOffer(), paymentsEnabled: payments.paymentsEnabled() });
+  res.json({ success: true, data: publicPlans(), offer: await offers.activeOffer(), paymentsEnabled: payments.paymentsEnabled(), paymentCharge: await paymentCurrency.publicInfo() });
 });
 
 // Latest failed online attempt on a pending invoice, so the supplier knows why
@@ -85,7 +86,7 @@ const invoiceView = (i) => ({
   dueDate: i.dueDate,
   paidAt: i.paidAt,
   paymentMethod: i.paymentMethod,
-  onlinePayment: i.status === "paid" && i.gateway?.paymentId ? { provider: i.gateway.provider, paymentId: i.gateway.paymentId, method: i.gateway.method } : null,
+  onlinePayment: i.status === "paid" && i.gateway?.paymentId ? { provider: i.gateway.provider, paymentId: i.gateway.paymentId, method: i.gateway.method, chargeCurrency: i.gateway.chargeCurrency || "", chargeAmount: i.gateway.chargeAmount || 0, exchangeRate: i.gateway.exchangeRate || 0 } : null,
   lastPaymentError: lastPaymentError(i),
   periodStart: i.periodStart,
   periodEnd: i.periodEnd,
@@ -131,6 +132,7 @@ exports.getSubscription = handle(async (req, res) => {
       renewalWindowDays: RENEWAL_WINDOW_DAYS,
       paymentsEnabled: payments.paymentsEnabled(),
       paymentMode: payments.paymentsEnabled() ? payments.mode() : null,
+      paymentCharge: await paymentCurrency.publicInfo(),
     },
   });
 });

@@ -61,7 +61,7 @@ exports.portalOverview = handle(async (req, res) => {
     warehouse.supplierView(req.supplier),
     WarehouseShipment.find({ supplier: req.supplier._id }).sort({ createdAt: -1 }).limit(100).lean(),
   ]);
-  res.json({ success: true, data: { ...info, shipments: shipments.map((s) => shipmentView(s)) } });
+  res.json({ success: true, data: { ...info, paymentCharge: await require("../services/paymentCurrency").publicInfo(), shipments: shipments.map((s) => shipmentView(s)) } });
 });
 
 exports.portalSubscribe = handle(async (req, res) => {

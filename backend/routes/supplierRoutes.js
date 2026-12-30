@@ -68,6 +68,8 @@ router.get("/samples", can("view"), records.listAllSamples);
 router.get("/subscription-invoices", can("view"), billing.listInvoices);
 router.get("/subscription-offer", can("view"), billing.getOffer);
 router.put("/subscription-offer", can("approve"), billing.updateOffer);
+router.get("/payment-settings", can("view"), billing.getPaymentSettings);
+router.put("/payment-settings", can("approve"), billing.updatePaymentSettings);
 router.get("/warehouse-settings", can("view"), warehouseCtl.adminGetSettings);
 router.put("/warehouse-settings", can("approve"), warehouseCtl.adminUpdateSettings);
 router.get("/warehouse-shipments", can("view"), warehouseCtl.adminListShipments);
