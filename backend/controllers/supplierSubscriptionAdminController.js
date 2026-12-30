@@ -158,7 +158,8 @@ exports.listInvoices = handle(async (req, res) => {
   const limit = Math.min(parseInt(req.query.limit, 10) || 25, 100);
   const filter = {};
   if (["pending", "paid", "cancelled"].includes(status)) filter.status = status;
-  if (PLAN_KEYS.includes(plan)) filter.plan = plan;
+  if (plan === "warehouse") filter.product = "warehouse";
+  else if (PLAN_KEYS.includes(plan)) filter.plan = plan;
   if (search && String(search).trim()) {
     const rx = { $regex: escapeRegex(String(search).trim()), $options: "i" };
     const ids = await Supplier.distinct("_id", { $or: [{ companyName: rx }, { supplierCode: rx }] });

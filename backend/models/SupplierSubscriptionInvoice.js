@@ -15,7 +15,9 @@ const invoiceSchema = new Schema(
   {
     invoiceNumber: { type: String, unique: true, index: true },
     supplier: { type: Schema.Types.ObjectId, ref: "Supplier", required: true, index: true },
-    plan: { type: String, enum: PLAN_KEYS, required: true },
+    // What is being paid for: a subscription plan or the warehouse add-on
+    product: { type: String, enum: ["plan", "warehouse"], default: "plan", index: true },
+    plan: { type: String, enum: PLAN_KEYS, required: function () { return this.product !== "warehouse"; } },
     planName: str,
     kind: { type: String, enum: INVOICE_KINDS, default: "subscribe" },
     months: { type: Number, min: 1, max: 36, default: 1 },

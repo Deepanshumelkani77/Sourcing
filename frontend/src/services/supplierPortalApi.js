@@ -81,6 +81,13 @@ export const checkoutSupplierInvoice = (id) => data(api.post(`/subscription/invo
 export const verifySupplierPayment = (id, body) => data(api.post(`/subscription/invoices/${id}/verify-payment`, body))
 export const getSupplierPaymentStatus = (id) => data(api.get(`/subscription/invoices/${id}/payment-status`))
 
+/* ---------- warehouse add-on ---------- */
+export const getSupplierWarehouse = () => data(api.get('/warehouse'))
+export const subscribeSupplierWarehouse = (months) => data(api.post('/warehouse/subscribe', { months }))
+export const createWarehouseShipment = (body) => data(api.post('/warehouse/shipments', body))
+export const updateWarehouseTracking = (id, body) => data(api.put(`/warehouse/shipments/${id}/tracking`, body))
+export const cancelWarehouseShipment = (id) => data(api.post(`/warehouse/shipments/${id}/cancel`))
+
 /* ---------- brand presentation ---------- */
 const imageForm = (file) => {
   const fd = new FormData()

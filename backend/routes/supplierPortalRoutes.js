@@ -3,6 +3,7 @@ const multer = require("multer");
 const portal = require("../controllers/supplierPortalController");
 const plans = require("../controllers/supplierPortalPlanController");
 const paymentWebhook = require("../controllers/supplierPaymentWebhookController");
+const warehouseCtl = require("../controllers/warehouseController");
 const { ALLOWED_DOCUMENT_TYPES } = require("../controllers/supplierRecordsController");
 const { protectSupplier, rateLimit } = require("../middleware/supplierAuthMiddleware");
 const { cardUpload } = require("../utils/contactCard");
@@ -100,6 +101,12 @@ router.post("/branding/:kind", uploadImage, plans.uploadBrandingImage);
 router.delete("/branding/:kind", plans.deleteBrandingImage);
 
 router.get("/analytics", plans.getAnalytics);
+
+router.get("/warehouse", warehouseCtl.portalOverview);
+router.post("/warehouse/subscribe", paymentLimiter, warehouseCtl.portalSubscribe);
+router.post("/warehouse/shipments", warehouseCtl.portalCreateShipment);
+router.put("/warehouse/shipments/:shipmentId/tracking", warehouseCtl.portalUpdateTracking);
+router.post("/warehouse/shipments/:shipmentId/cancel", warehouseCtl.portalCancelShipment);
 
 router.get("/documents", portal.listDocuments);
 router.post("/documents", uploadSingle, portal.uploadDocument);

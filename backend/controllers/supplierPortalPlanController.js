@@ -72,6 +72,7 @@ const invoiceView = (i) => ({
   _id: i._id,
   invoiceNumber: i.invoiceNumber,
   plan: i.plan,
+  product: i.product || "plan",
   planName: i.planName,
   kind: i.kind,
   months: i.months,
@@ -190,6 +191,11 @@ const PAYMENT_MESSAGES = {
   refund_required: "We received your payment, but this invoice was no longer open. Our team will refund or apply it and contact you.",
 };
 
+const paymentMessage = (invoice, state) =>
+  invoice?.product === "warehouse" && ["paid", "already_paid"].includes(state)
+    ? "Payment successful. Your warehouse service is now active."
+    : PAYMENT_MESSAGES[state] || "";
+
 // Result of Razorpay Checkout: verify the signature, then confirm the payment with Razorpay
 exports.verifyPayment = handle(async (req, res) => {
   const invoice = await loadOwnInvoice(req);
@@ -206,7 +212,7 @@ exports.verifyPayment = handle(async (req, res) => {
   if (payment.order_id !== orderId) throw new HttpError(400, "This payment does not match the order");
   const result = await payments.settlePayment(invoice, payment, { source: "checkout", req });
   const supplier = await Supplier.findById(req.supplier._id);
-  res.json({ success: ["paid", "already_paid", "pending"].includes(result.state), message: PAYMENT_MESSAGES[result.state], data: { state: result.state, subscription: await subscriptionSummary(supplier) } });
+  res.json({ success: ["paid", "already_paid", "pending"].includes(result.state), message: paymentMessage(invoice, result.state), data: { state: result.state, subscription: await subscriptionSummary(supplier) } });
 });
 
 // Polled by the website after checkout: picks up payments confirmed by webhook or still settling
@@ -218,7 +224,7 @@ exports.paymentStatus = handle(async (req, res) => {
     invoice = result.invoice;
     state = result.state === "already_paid" ? "paid" : result.state;
   }
-  res.json({ success: true, data: { state, invoiceStatus: invoice.status, message: PAYMENT_MESSAGES[state] || "", lastPaymentError: lastPaymentError(invoice) } });
+  res.json({ success: true, data: { state, invoiceStatus: invoice.status, message: paymentMessage(invoice, state), lastPaymentError: lastPaymentError(invoice) } });
 });
 
 /* ------------------------------------------------------------------ */

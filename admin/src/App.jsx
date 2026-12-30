@@ -30,6 +30,7 @@ import SupplierDirectory from './pages/suppliers/SupplierDirectory'
 import SupplierForm from './pages/suppliers/SupplierForm'
 import SupplierProfile from './pages/suppliers/SupplierProfile'
 import SupplierQuotations from './pages/suppliers/SupplierQuotations'
+import SupplierWarehouse from './pages/suppliers/SupplierWarehouse'
 import { can } from './utils/permissions'
 
 // Protected Route Component
@@ -108,6 +109,7 @@ const App = () => {
                 <Route path="/suppliers/directory" element={<RequirePermission module="suppliers"><SupplierDirectory /></RequirePermission>} />
                 <Route path="/suppliers/new" element={<RequirePermission module="suppliers" action="create"><SupplierForm /></RequirePermission>} />
                 <Route path="/suppliers/quotations" element={<RequirePermission module="suppliers"><SupplierQuotations /></RequirePermission>} />
+                <Route path="/suppliers/warehouse" element={<RequirePermission module="suppliers"><SupplierWarehouse /></RequirePermission>} />
                 <Route path="/suppliers/:id" element={<RequirePermission module="suppliers"><SupplierProfile /></RequirePermission>} />
                 <Route path="/suppliers/:id/edit" element={<RequirePermission module="suppliers" action="edit"><SupplierForm /></RequirePermission>} />
                 <Route path="*" element={<Navigate to="/" replace />} />

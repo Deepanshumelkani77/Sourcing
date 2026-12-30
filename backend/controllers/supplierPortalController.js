@@ -521,6 +521,14 @@ const GROUPS = ["business", "capabilities", "commercial"];
 const LOCKED_WHEN_VERIFIED = ["companyName", "companyNameChinese", "supplierType", "supplierTypeOther"];
 const LOCKED_BUSINESS_WHEN_VERIFIED = ["registeredNameEnglish", "registeredNameChinese", "unifiedSocialCreditCode", "registrationNumber"];
 
+// Light warehouse add-on state for the portal menu
+const warehouseSummary = async (supplier) => {
+  const warehouse = require("../services/warehouseService");
+  const settings = await warehouse.getSettings();
+  const state = warehouse.warehouseState(supplier);
+  return { available: warehouse.isAvailable(settings), active: state.active, status: state.status, currentPeriodEnd: state.currentPeriodEnd };
+};
+
 exports.getProfile = handle(async (req, res) => {
   const supplier = req.supplier;
   const [completion, products, documents, pendingDocuments] = await Promise.all([
@@ -537,6 +545,7 @@ exports.getProfile = handle(async (req, res) => {
       completion,
       counts: { products, documents, pendingDocuments },
       subscription: await subscriptionSummary(supplier),
+      warehouse: await warehouseSummary(supplier),
       locked: supplier.status === "verified" ? { fields: LOCKED_WHEN_VERIFIED, business: LOCKED_BUSINESS_WHEN_VERIFIED } : null,
     },
   });

@@ -216,6 +216,15 @@ const supplierSchema = new Schema(
 
     // ---------- Subscription plan (see utils/supplierPlans.js) ----------
     // A paid plan runs until currentPeriodEnd; after that the supplier is on Free.
+    // Warehouse add-on: samples stored at our India warehouse (services/warehouseService.js)
+    warehouse: {
+      status: { type: String, enum: ["none", "active", "expired", "cancelled"], default: "none" },
+      startedAt: Date,
+      currentPeriodStart: Date,
+      currentPeriodEnd: { type: Date, index: true },
+      pendingInvoice: { type: Schema.Types.ObjectId, ref: "SupplierSubscriptionInvoice" },
+      lastPaymentAt: Date,
+    },
     subscription: {
       plan: { type: String, enum: PLAN_KEYS, default: "free", index: true },
       status: { type: String, enum: ["active", "expired", "cancelled"], default: "active" },

@@ -14,6 +14,7 @@ import AccountSection from './portal/AccountSection'
 import SubscriptionSection from './portal/SubscriptionSection'
 import BrandSection from './portal/BrandSection'
 import AnalyticsSection from './portal/AnalyticsSection'
+import WarehouseSection from './portal/WarehouseSection'
 import { tx, msg, Rich, plural, placeText } from '../../utils/portalText'
 import { buildChecklist } from './portal/profileChecklist'
 
@@ -27,6 +28,7 @@ const SECTIONS = [
   { key: 'terms', label: 'Agreement terms', icon: 'file', Component: CapabilitiesSection },
   { key: 'products', label: 'Product catalogue', icon: 'box', Component: ProductsSection },
   { key: 'brand', label: 'Brand & storefront', icon: 'sparkle', Component: BrandSection },
+  { key: 'warehouse', label: 'Warehouse & samples', icon: 'warehouse', Component: WarehouseSection },
   { key: 'analytics', label: 'Analytics', icon: 'chart', Component: AnalyticsSection },
   { key: 'subscription', label: 'Plan & billing', icon: 'star', Component: SubscriptionSection },
   { key: 'account', label: 'Account settings', icon: 'user', Component: AccountSection }
@@ -243,6 +245,8 @@ const SupplierPortal = () => {
   }
 
   const { supplier, completion, subscription: sub } = profile
+  // Warehouse add-on: listed once the team switches it on, or while a supplier still has it
+  const warehouseShown = !!(profile.warehouse?.available || profile.warehouse?.active)
   // Header bar matches the Overview checklist (one row per portal page)
   const progress = buildChecklist(profile).percent
   const status = PORTAL_STATUS[supplier.status] || PORTAL_STATUS.new
@@ -260,15 +264,18 @@ const SupplierPortal = () => {
           <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
             <div className="flex min-w-0 items-center gap-4">
               <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#F41703] to-[#b51002] text-xl font-bold text-white shadow-lg shadow-red-100">
-                {logo ? <img src={logo} alt="" className="h-full w-full bg-white object-cover" /> : (supplier.companyName || '?').charAt(0).toUpperCase()}
+                {logo ? <img src={logo} alt="" className="h-full w-full bg-white object-contain p-1" /> : (supplier.companyName || '?').charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="truncate text-xl font-bold text-gray-900 sm:text-2xl">{supplier.companyName}</h1>
-                  <Badge className={status.badge}>
-                    <span className={cx('h-1.5 w-1.5 rounded-full', status.dot)} />
-                    {tx(status.label)}
-                  </Badge>
+                  {/* A verified supplier with the paid badge shows the shield badge only, not the same words twice */}
+                  {!(sub.verifiedBadge && supplier.status === 'verified') && (
+                    <Badge className={status.badge}>
+                      <span className={cx('h-1.5 w-1.5 rounded-full', status.dot)} />
+                      {tx(status.label)}
+                    </Badge>
+                  )}
                   {sub.verifiedBadge && (
                     <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">
                       <Icon d={ICONS.shield} className="h-3 w-3" strokeWidth={2.2} /> {' '}{tx('Verified supplier')}
@@ -310,7 +317,7 @@ const SupplierPortal = () => {
         {/* Navigation */}
         <nav aria-label={tx('Supplier portal')} className="lg:sticky lg:top-24 lg:self-start">
           <ul className="flex gap-1 overflow-x-auto rounded-2xl border border-gray-200 bg-white p-2 shadow-sm lg:flex-col [scrollbar-width:none]">
-            {SECTIONS.filter((s) => isOpen(s.key) && (s.key !== 'subscription' || !inSetup || active.key === 'subscription')).map((s) => {
+            {SECTIONS.filter((s) => isOpen(s.key) && (s.key !== 'subscription' || !inSetup || active.key === 'subscription') && (s.key !== 'warehouse' || warehouseShown)).map((s) => {
               const on = s.key === active.key
               const sectionInfo = completion.sections
               const incomplete =

@@ -5,6 +5,7 @@ const { requirePermission } = require("../middleware/permissionMiddleware");
 const core = require("../controllers/supplierController");
 const records = require("../controllers/supplierRecordsController");
 const billing = require("../controllers/supplierSubscriptionAdminController");
+const warehouseCtl = require("../controllers/warehouseController");
 const reviews = require("../controllers/supplierProductReviewController");
 
 const router = express.Router();
@@ -67,6 +68,10 @@ router.get("/samples", can("view"), records.listAllSamples);
 router.get("/subscription-invoices", can("view"), billing.listInvoices);
 router.get("/subscription-offer", can("view"), billing.getOffer);
 router.put("/subscription-offer", can("approve"), billing.updateOffer);
+router.get("/warehouse-settings", can("view"), warehouseCtl.adminGetSettings);
+router.put("/warehouse-settings", can("approve"), warehouseCtl.adminUpdateSettings);
+router.get("/warehouse-shipments", can("view"), warehouseCtl.adminListShipments);
+router.put("/warehouse-shipments/:shipmentId", can("edit"), warehouseCtl.adminUpdateShipment);
 router.get("/product-reviews", can("view"), reviews.listReviewQueue);
 router.get("/lookup/catalogue-categories", can("view"), reviews.catalogueCategories);
 

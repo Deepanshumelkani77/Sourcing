@@ -35,7 +35,8 @@ const activeOffer = async (now = new Date()) => {
 };
 
 const hasPurchased = async (supplierId, exceptInvoiceId) => {
-  const filter = { supplier: supplierId, status: "paid", amount: { $gt: 0 } };
+  // Only plan purchases count; the warehouse add-on doesn't use up the offer
+  const filter = { supplier: supplierId, status: "paid", amount: { $gt: 0 }, product: { $ne: "warehouse" } };
   if (exceptInvoiceId) filter._id = { $ne: exceptInvoiceId };
   return !!(await SupplierSubscriptionInvoice.exists(filter));
 };
@@ -48,7 +49,7 @@ const offerForSupplier = async (supplierId) => {
 
 // Free months a pending invoice brings once it is paid
 const bonusMonthsForInvoice = async (invoice) => {
-  if (!(invoice.amount > 0)) return 0;
+  if (!(invoice.amount > 0) || invoice.product === "warehouse") return 0;
   if (await hasPurchased(invoice.supplier, invoice._id)) return 0;
   if (invoice.bonusMonths > 0) return invoice.bonusMonths;
   return (await activeOffer())?.freeMonths || 0;

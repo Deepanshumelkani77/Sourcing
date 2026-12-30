@@ -326,7 +326,7 @@ const createCheckout = async (invoice, supplier, account) => {
           invoiceNumber: invoice.invoiceNumber,
           supplierId: String(supplier._id),
           supplierCode: supplier.supplierCode || "",
-          plan: invoice.plan,
+          plan: invoice.plan || invoice.product || "",
         },
       });
     } catch (error) {

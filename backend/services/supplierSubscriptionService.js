@@ -135,7 +135,8 @@ const cancelInvoiceDoc = async (invoice, { reason, byName }) => {
 };
 
 const cancelPendingInvoices = async (supplierId, { reason, byName }) => {
-  const pending = await SupplierSubscriptionInvoice.find({ supplier: supplierId, status: "pending" });
+  // Plan invoices only: an unpaid warehouse add-on invoice stays open
+  const pending = await SupplierSubscriptionInvoice.find({ supplier: supplierId, status: "pending", product: { $ne: "warehouse" } });
   for (const inv of pending) await cancelInvoiceDoc(inv, { reason, byName });
   return pending.length;
 };
@@ -288,6 +289,32 @@ const markInvoicePaid = async (invoice, { method, reference = "", paidAt, record
   if (!supplier) throw new HttpError(404, "Supplier not found");
 
   const when = paidAt ? new Date(paidAt) : new Date();
+
+  // Warehouse add-on: extends the add-on, never touches the plan or the offer
+  if (invoice.product === "warehouse") {
+    const warehouse = require("./warehouseService");
+    const { start, end } = warehouse.applyPaidWarehouse(supplier, invoice, when > new Date() ? new Date() : when);
+    invoice.bonusMonths = 0;
+    invoice.status = "paid";
+    invoice.paidAt = when;
+    invoice.paymentMethod = method || (gateway ? "online_gateway" : "other");
+    invoice.paymentReference = reference;
+    if (gateway) invoice.gateway = gateway;
+    if (recordedBy) invoice.recordedBy = recordedBy;
+    invoice.periodStart = start;
+    invoice.periodEnd = end;
+    await invoice.save();
+    await supplier.save();
+    await logAudit(req, {
+      supplier: supplier._id,
+      action: "warehouse_activated",
+      entityId: supplier._id,
+      summary: `Warehouse service active until ${fmtDate(end)} · invoice ${invoice.invoiceNumber} paid`,
+      actorName,
+    });
+    return invoice;
+  }
+
   const before = resolveSubscription(supplier);
   invoice.bonusMonths = applyOffer ? await offers.bonusMonthsForInvoice(invoice) : 0;
   const { start, end } = applyPaidPlan(supplier, invoice, when > new Date() ? new Date() : when);
@@ -321,6 +348,10 @@ const cancelInvoice = async (invoice, { reason, byName, req, actorName }) => {
   await Supplier.updateOne(
     { _id: invoice.supplier, "subscription.pendingInvoice": invoice._id },
     { $unset: { "subscription.pendingInvoice": 1 } }
+  );
+  await Supplier.updateOne(
+    { _id: invoice.supplier, "warehouse.pendingInvoice": invoice._id },
+    { $unset: { "warehouse.pendingInvoice": 1 } }
   );
   await logAudit(req, {
     supplier: invoice.supplier,

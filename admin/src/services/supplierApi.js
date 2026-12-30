@@ -105,6 +105,12 @@ export const listSubscriptionInvoices = (params) => get(`${BASE}/subscription-in
 export const getSubscriptionOffer = () => get(`${BASE}/subscription-offer`)
 export const updateSubscriptionOffer = (body) => put(`${BASE}/subscription-offer`, body)
 
+/* ---------- warehouse add-on ---------- */
+export const getWarehouseSettings = () => get(`${BASE}/warehouse-settings`)
+export const updateWarehouseSettings = (body) => put(`${BASE}/warehouse-settings`, body)
+export const listWarehouseShipments = (params) => get(`${BASE}/warehouse-shipments`, clean(params))
+export const updateWarehouseShipment = (id, body) => put(`${BASE}/warehouse-shipments/${id}`, body)
+
 /* ---------- verification of supplier-added products ---------- */
 export const getCatalogueCategories = () => get(`${BASE}/lookup/catalogue-categories`)
 export const verifySupplierProduct = (id, recordId, body) => post(`${BASE}/${id}/products/${recordId}/verify`, body)
