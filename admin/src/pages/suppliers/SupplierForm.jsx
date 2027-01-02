@@ -24,7 +24,6 @@ import SupplierProductForm from '../../components/suppliers/SupplierProductForm'
 import PortSelect from '../../components/suppliers/PortSelect'
 import BulkProductUpload from '../../components/suppliers/BulkProductUpload'
 import { adminProductColumns } from '../../utils/productImportColumns'
-import { cleanPackaging, emptyPackaging, fromPackaging } from '../../utils/packaging'
 import AddressMapPicker from '../../components/suppliers/AddressMapPicker'
 import PhoneInput, { isValidPhone } from '../../components/suppliers/PhoneInput'
 import ContactTimeField from '../../components/suppliers/ContactTimeField'
@@ -61,7 +60,7 @@ const PAYMENT_SUGGESTIONS = ['30% deposit, 70% before shipment', '30% deposit, 7
 const MARKET_SUGGESTIONS = ['India', 'Middle East', 'Africa', 'Southeast Asia', 'Europe', 'North America', 'South America', 'Australia', 'Russia & CIS']
 
 const emptyContactTime = () => ({ from: '', to: '', timeZone: 'Asia/Shanghai' })
-const emptyContact = () => ({ name: '', nameChinese: '', visitingCard: null, authorizationLetter: null, designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false, notes: '', preferredContactTime: emptyContactTime() })
+const emptyContact = () => ({ name: '', nameChinese: '', visitingCard: null, authorizationLetter: null, designation: '', phone: '', whatsapp: '', email: '', wechatId: '', isPrimary: false, preferredContactTime: emptyContactTime() })
 const emptyAddress = () => ({ type: 'factory', typeOther: '', label: '', address: '', city: '', province: '', country: 'China', postalCode: '', latitude: null, longitude: null, isPrimary: false })
 
 // Fields filled from the map: only the ones the lookup found, so nothing typed is blanked
@@ -90,15 +89,10 @@ const EMPTY = {
   contacts: [{ ...emptyContact(), isPrimary: true }],
   addresses: [],
   business: {
-    registeredNameEnglish: '',
-    registeredNameChinese: '',
     unifiedSocialCreditCode: '',
     registrationNumber: '',
-    registeredCapital: '',
-    yearEstablished: '',
     facilityType: '',
     facilityTypeOther: '',
-    employeeCount: '',
     exportExperienceYears: '',
     exportMarkets: [],
     certifications: []
@@ -106,10 +100,6 @@ const EMPTY = {
   capabilities: {
     categories: [],
     mainProducts: [],
-    specifications: '',
-    moqNotes: '',
-    monthlyCapacity: '',
-    packaging: emptyPackaging(),
     oem: false,
     odm: false,
     privateLabel: false,
@@ -141,7 +131,7 @@ const fromSupplier = (s) => {
     contacts: (s.contacts || []).map((c) => ({ ...emptyContact(), ...c, preferredContactTime: { ...emptyContactTime(), ...(c.preferredContactTime || {}) } })),
     addresses: (s.addresses || []).map((a) => ({ ...emptyAddress(), ...a })),
     business: strip(s.business, EMPTY.business),
-    capabilities: { ...strip(s.capabilities, EMPTY.capabilities), packaging: fromPackaging(s.capabilities?.packaging) },
+    capabilities: strip(s.capabilities, EMPTY.capabilities),
     commercial: { ...strip(s.commercial, EMPTY.commercial), currency: QUOTING_CURRENCY },
     assignedTo: s.assignedTo?._id || s.assignedTo || ''
   }
@@ -367,7 +357,6 @@ const SupplierForm = () => {
       supplierTypeOther: form.supplierType === 'other' ? form.supplierTypeOther.trim() : '',
       website: form.website.trim(),
       business: { ...form.business, unifiedSocialCreditCode: form.business.unifiedSocialCreditCode.trim().toUpperCase() },
-      capabilities: { ...form.capabilities, packaging: cleanPackaging(form.capabilities.packaging) },
       contacts: form.contacts.filter((c) => c.name.trim()),
       addresses: form.addresses.filter((a) => a.address.trim() || a.city.trim()),
       assignedTo: form.assignedTo || null

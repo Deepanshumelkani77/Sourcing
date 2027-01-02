@@ -34,7 +34,8 @@ export const INVOICE_KIND = {
   subscribe: 'New plan',
   upgrade: 'Upgrade',
   renewal: 'Renewal',
-  admin: 'Set by IndoChinaBridge'
+  admin: 'Set by IndoChinaBridge',
+  setup: 'Platform setup fee'
 }
 
 export const PAYMENT_METHOD = {
@@ -65,6 +66,9 @@ export const FREE_SUBSCRIPTION = {
   pendingInvoice: null,
   offer: null,
   verifiedBadge: false,
+  commissionPercent: 10,
+  setup: { fee: 499, covered: 0, due: 499, paidAt: null, live: false },
+  publishLimit: 0,
   limits: { products: 1, imagesPerProduct: 0, featuredProducts: 0, brochures: 0, highlights: 0 },
   features: {
     companyLogo: false, productImages: false, productSpecifications: true, verificationBadge: false,

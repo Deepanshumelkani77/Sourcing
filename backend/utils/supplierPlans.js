@@ -4,7 +4,10 @@
 
 // Plans are priced and charged in Chinese yuan (Razorpay needs international payments with CNY enabled)
 const CURRENCY = "CNY";
-const BILLING_PERIOD_MONTHS = 1;
+// Plans are bought for 3, 6 or 12 months at a time, paid upfront
+const BILLING_PERIODS = [3, 6, 12];
+const BILLING_PERIOD_MONTHS = BILLING_PERIODS[0];
+const normalizeMonths = (m) => (BILLING_PERIODS.includes(Number(m)) ? Number(m) : BILLING_PERIOD_MONTHS);
 // Suppliers can renew a paid plan this many days before it ends
 const RENEWAL_WINDOW_DAYS = 15;
 // Pending invoices are due this many days after they are raised
@@ -29,14 +32,14 @@ const PLANS = {
     shortName: "Free",
     rank: 0,
     price: 0,
-    audience: "For suppliers who want a basic presence",
+    setupFee: 499,
+    commissionPercent: 10,
+    audience: "Trying the platform",
     benefits: [
-      "Create a company profile",
-      "Add unlimited products, 1 published on the website",
-      "Basic company information",
-      "Standard product display",
-      "Limited supplier dashboard access",
-      "No featured placement",
+      "1 product live on the website",
+      "Company profile and product specifications",
+      "Lowest search and category ranking",
+      "Help centre support",
     ],
     limits: { products: 1, imagesPerProduct: 0, featuredProducts: 0, brochures: 0, highlights: 0 },
     features: {
@@ -63,18 +66,20 @@ const PLANS = {
     name: "Basic Plan",
     shortName: "Basic",
     rank: 1,
-    price: 425,
-    audience: "For small and growing suppliers",
+    price: 499,
+    setupFee: 499,
+    commissionPercent: 8,
+    audience: "Small and growing suppliers",
     benefits: [
-      "Up to 5 products published on the website",
-      "Company profile with logo and contact details",
-      "Product images and key specifications",
-      "Standard catalogue presentation",
-      "Basic profile and product analytics",
-      "Supplier verification badge after successful review",
+      "Up to 10 products live on the website",
+      "3 photos per product",
+      "Company logo and product specifications",
+      "Verified supplier badge after ICB review",
+      "Normal search and category ranking",
+      "Basic analytics",
       "Email support",
     ],
-    limits: { products: 5, imagesPerProduct: 3, featuredProducts: 0, brochures: 0, highlights: 0 },
+    limits: { products: 10, imagesPerProduct: 3, featuredProducts: 0, brochures: 0, highlights: 0 },
     features: {
       companyLogo: true,
       productImages: true,
@@ -99,20 +104,21 @@ const PLANS = {
     name: "Professional Plan",
     shortName: "Professional",
     rank: 2,
-    price: 850,
-    audience: "Recommended for established suppliers",
+    price: 999,
+    setupFee: 749,
+    commissionPercent: 6,
+    audience: "Established suppliers",
     recommended: true,
     benefits: [
-      "Up to 15 products published on the website",
-      "Enhanced company profile and brand presentation",
-      "Featured product placement opportunities",
-      "Priority placement in relevant categories/search results",
-      "Advanced product and profile analytics",
-      "Product brochures and promotional media",
-      "Category visibility insights, where available",
+      "Up to 25 products live on the website",
+      "6 photos per product",
+      "3 featured products and 5 brochures / catalogues",
+      "Brand presentation (banner + story) and promotional media",
+      "Priority search and category ranking",
+      "Advanced analytics + category insights",
       "Priority support",
     ],
-    limits: { products: 15, imagesPerProduct: 6, featuredProducts: 3, brochures: 5, highlights: 0 },
+    limits: { products: 25, imagesPerProduct: 6, featuredProducts: 3, brochures: 5, highlights: 0 },
     features: {
       companyLogo: true,
       productImages: true,
@@ -137,18 +143,20 @@ const PLANS = {
     name: "Enterprise Plan",
     shortName: "Enterprise",
     rank: 3,
-    price: 1700,
-    audience: "For large manufacturers and established businesses",
+    price: 1749,
+    setupFee: 999,
+    commissionPercent: 4,
+    audience: "Large manufacturers",
     benefits: [
-      "Up to 50 products published on the website",
-      "Premium customized company storefront",
-      "Higher-priority placement in relevant platform sections",
-      "Enhanced brand and product promotion opportunities",
-      "Advanced catalogue and performance analytics",
-      "Bulk product upload assistance",
-      "Dedicated account manager",
-      "Priority onboarding and support",
-      "Periodic account performance review",
+      "Up to 50 products live on the website",
+      "10 photos per product",
+      "10 featured products and 20 brochures / catalogues",
+      "Custom storefront with 6 highlights",
+      "Highest search and category ranking",
+      "Full performance analytics",
+      "Bulk product upload help",
+      "Dedicated account manager and priority onboarding",
+      "Performance review every 3 months",
     ],
     limits: { products: 50, imagesPerProduct: 10, featuredProducts: 10, brochures: 20, highlights: 6 },
     features: {
@@ -182,6 +190,12 @@ const analyticsAtLeast = (plan, level) =>
   ANALYTICS_LEVELS.indexOf(plan.features.analytics) >= ANALYTICS_LEVELS.indexOf(level);
 
 const DAY = 24 * 60 * 60 * 1000;
+
+// One-time platform setup fee. It is paid once for life; until it is paid the
+// supplier and their products are not shown on the website. Moving to a plan
+// with a higher fee costs only the difference.
+const setupCovered = (supplier) => Math.max(Number(supplier?.platformFee?.covered) || 0, 0);
+const setupDueFor = (supplier, planKey) => Math.max(getPlan(planKey).setupFee - setupCovered(supplier), 0);
 
 const addMonths = (date, months) => {
   const d = new Date(date);
@@ -230,6 +244,16 @@ const resolveSubscription = (supplier, now = new Date()) => {
     lastPaymentAt: s.lastPaymentAt || null,
     limits: plan.limits,
     features: plan.features,
+    commissionPercent: plan.commissionPercent,
+    setup: {
+      fee: plan.setupFee,
+      covered: setupCovered(supplier),
+      due: setupDueFor(supplier, planKey),
+      paidAt: supplier?.platformFee?.paidAt || null,
+      // The supplier can appear on the website only once the fee is paid
+      live: setupCovered(supplier) > 0 && setupDueFor(supplier, planKey) === 0,
+    },
+    publishLimit: setupCovered(supplier) > 0 && setupDueFor(supplier, planKey) === 0 ? plan.limits.products : 0,
   };
 };
 
@@ -245,6 +269,9 @@ const publicPlans = () =>
       price: p.price,
       currency: CURRENCY,
       billingPeriodMonths: BILLING_PERIOD_MONTHS,
+      billingPeriods: BILLING_PERIODS,
+      setupFee: p.setupFee,
+      commissionPercent: p.commissionPercent,
       audience: p.audience,
       recommended: !!p.recommended,
       benefits: p.benefits,
@@ -256,6 +283,9 @@ const publicPlans = () =>
 module.exports = {
   CURRENCY,
   BILLING_PERIOD_MONTHS,
+  BILLING_PERIODS,
+  normalizeMonths,
+  setupDueFor,
   RENEWAL_WINDOW_DAYS,
   INVOICE_DUE_DAYS,
   PLAN_KEYS,

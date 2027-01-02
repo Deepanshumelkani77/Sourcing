@@ -3,7 +3,8 @@ const Admin = require("../models/Admin");
 
 const protect = async (req, res, next) => {
   try {
-    const adminToken = req.cookies.admin_token;
+    const header = req.headers.authorization || "";
+    const adminToken = req.cookies.admin_token || (header.startsWith("Bearer ") ? header.slice(7).trim() : "");
 
     if (!adminToken) {
       return res.status(401).json({

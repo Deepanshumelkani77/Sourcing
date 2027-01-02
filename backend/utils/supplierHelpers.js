@@ -81,7 +81,7 @@ const comparable = (v) => {
 };
 
 // Field-level diff between two plain objects, one nesting level deep
-// (e.g. "business.yearEstablished"), limited to `fields`.
+// (e.g. "business.registrationNumber"), limited to `fields`.
 const diffChanges = (before = {}, after = {}, fields = []) => {
   const changes = [];
   fields.forEach((field) => {

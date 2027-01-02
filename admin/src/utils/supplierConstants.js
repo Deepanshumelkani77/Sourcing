@@ -289,7 +289,7 @@ export const INVOICE_STATUS = {
   cancelled: { label: 'Cancelled', badge: 'bg-gray-100 text-gray-500' }
 }
 
-export const INVOICE_KIND = { subscribe: 'New plan', upgrade: 'Upgrade', renewal: 'Renewal', admin: 'Set by team' }
+export const INVOICE_KIND = { subscribe: 'New plan', upgrade: 'Upgrade', renewal: 'Renewal', admin: 'Set by team', setup: 'Setup fee' }
 
 export const PAYMENT_METHODS = {
   bank_transfer: 'Bank transfer',

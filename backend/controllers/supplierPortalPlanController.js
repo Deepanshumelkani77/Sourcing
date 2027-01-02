@@ -81,6 +81,7 @@ const invoiceView = (i) => ({
   currency: i.currency,
   listPrice: i.listPrice,
   credit: i.credit,
+  setupFee: i.setupFee || 0,
   amount: i.amount,
   status: i.status,
   dueDate: i.dueDate,
@@ -138,13 +139,13 @@ exports.getSubscription = handle(async (req, res) => {
 });
 
 exports.quotePlan = handle(async (req, res) => {
-  const quote = subscriptions.quotePlanChange(req.supplier, String(req.query.plan || ""), { offer: await offers.offerForSupplier(req.supplier._id) });
+  const quote = subscriptions.quotePlanChange(req.supplier, String(req.query.plan || ""), { offer: await offers.offerForSupplier(req.supplier._id), months: req.query.months });
   res.json({ success: true, data: quote });
 });
 
 exports.changePlan = handle(async (req, res) => {
   const planKey = String(req.body.plan || "");
-  const result = await subscriptions.requestPlanChange(req.supplier, planKey, actor(req));
+  const result = await subscriptions.requestPlanChange(req.supplier, planKey, actor(req), { months: req.body.months });
   res.json({
     success: true,
     message: result.message,
@@ -196,7 +197,9 @@ const PAYMENT_MESSAGES = {
 const paymentMessage = (invoice, state) =>
   invoice?.product === "warehouse" && ["paid", "already_paid"].includes(state)
     ? "Payment successful. Your warehouse service is now active."
-    : PAYMENT_MESSAGES[state] || "";
+    : invoice?.product === "setup" && ["paid", "already_paid"].includes(state)
+      ? "Payment successful. Your setup fee is paid and your products can now go live."
+      : PAYMENT_MESSAGES[state] || "";
 
 // Result of Razorpay Checkout: verify the signature, then confirm the payment with Razorpay
 exports.verifyPayment = handle(async (req, res) => {
@@ -478,7 +481,7 @@ exports.getAnalytics = handle(async (req, res) => {
     catalogue: {
       total: products.length,
       listed: own.length,
-      limit: Math.min(sub.limits.products, MAX_PRODUCTS),
+      limit: Math.min(sub.publishLimit, MAX_PRODUCTS),
       withImages: products.filter((p) => (p.images || []).length).length,
       withSpecifications: products.filter((p) => String(p.specifications || "").trim()).length,
       withPrice: products.filter((p) => p.indicativePrice !== null && p.indicativePrice !== undefined).length,

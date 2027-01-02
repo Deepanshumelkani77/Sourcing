@@ -1,6 +1,5 @@
 import React from 'react'
 import { Card, InfoGrid, Badge, Icon, ProgressRow, EmptyState } from '../../../components/suppliers/ui'
-import { packagingSummary } from '../../../utils/packaging'
 import {
   supplierTypeLabel,
   formatContactTime,
@@ -72,7 +71,6 @@ const ContactCard = ({ c }) => (
           </p>
         )
       })()}
-      {c.notes && <p className="pt-1 text-xs text-gray-500">{c.notes}</p>}
     </div>
   </div>
 )
@@ -148,9 +146,6 @@ const OverviewTab = ({ supplier: s }) => {
             items={[
               { label: 'Categories', value: cap.categories },
               { label: 'Main products', value: cap.mainProducts },
-              { label: 'Monthly capacity', value: cap.monthlyCapacity },
-              { label: 'Shipping package', value: packagingSummary(cap.packaging) },
-              { label: 'MOQ notes', value: cap.moqNotes },
               {
                 label: 'Customization',
                 value: (
@@ -162,7 +157,6 @@ const OverviewTab = ({ supplier: s }) => {
                 )
               },
               { label: 'Target markets', value: cap.targetMarkets },
-              { label: 'Specifications', value: cap.specifications, full: true },
               { label: 'Customization notes', value: cap.customizationNotes, full: true }
             ]}
           />

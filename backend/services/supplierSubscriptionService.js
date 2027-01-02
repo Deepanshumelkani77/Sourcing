@@ -15,6 +15,11 @@
 // - Paid → lower paid plan or Free: takes effect when the current period ends.
 //   A lower paid plan is invoiced at that point.
 // - One pending invoice at a time; a new request replaces the previous one.
+// - Plans are bought for 3, 6 or 12 months upfront (BILLING_PERIODS).
+// - One-time platform setup fee (every plan, Free included): added to the first
+//   invoice, or paid on its own on the Free plan. Paid once for life; moving to
+//   a plan with a higher fee costs only the difference. Until it is paid the
+//   supplier's products are not published on the website.
 
 const Supplier = require("../models/Supplier");
 const SupplierSubscriptionInvoice = require("../models/SupplierSubscriptionInvoice");
@@ -23,6 +28,8 @@ const offers = require("./supplierOfferService");
 const {
   CURRENCY,
   BILLING_PERIOD_MONTHS,
+  normalizeMonths,
+  setupDueFor,
   INVOICE_DUE_DAYS,
   RENEWAL_WINDOW_DAYS,
   PLANS,
@@ -61,17 +68,32 @@ const unusedCredit = (sub, now = new Date()) => {
  * `offer` is the running offer if this supplier can use it (offerForSupplier).
  * Returns { action, plan, amount, credit, listPrice, bonusMonths, startsAt, message }.
  */
-const quotePlanChange = (supplier, planKey, { offer = null, now = new Date() } = {}) => {
+const quotePlanChange = (supplier, planKey, { offer = null, now = new Date(), months } = {}) => {
   const target = PLANS[planKey];
   if (!target) throw new HttpError(400, "Please choose a valid plan");
   const sub = resolveSubscription(supplier, now);
-  const base = { plan: target.key, planName: target.name, currency: CURRENCY, listPrice: target.price, credit: 0, amount: 0, bonusMonths: 0 };
+  const m = normalizeMonths(months);
+  const periodText = `${m} months`;
+  const setupFee = setupDueFor(supplier, target.key);
+  const setupText = setupFee ? ` Includes the one-time platform setup fee of ${CURRENCY} ${setupFee.toLocaleString("en-US")}.` : "";
+  const base = { plan: target.key, planName: target.name, currency: CURRENCY, months: m, listPrice: target.price * m, credit: 0, setupFee: 0, amount: 0, bonusMonths: 0 };
   const bonusFor = (amount) => (amount > 0 && offer ? offer.freeMonths : 0);
   const bonusText = (months) => (months ? ` The ${months === 1 ? "month" : `${months} months`} after that ${months === 1 ? "is" : "are"} free.` : "");
 
   // Already on this plan
   if (target.key === sub.plan) {
-    if (target.key === "free") throw new HttpError(400, "You are already on the Free plan");
+    if (target.key === "free") {
+      if (!setupFee) throw new HttpError(400, "You are already on the Free plan");
+      return {
+        ...base,
+        action: "setup",
+        months: 0,
+        listPrice: 0,
+        setupFee,
+        amount: setupFee,
+        message: `Pay the one-time platform setup fee of ${CURRENCY} ${setupFee.toLocaleString("en-US")} to go live on the website. It is paid once, for life.`,
+      };
+    }
     if (sub.cancelAtPeriodEnd || sub.scheduledPlan) {
       return { ...base, action: "resume", message: `Keep your ${target.name}. It will continue after ${fmtDate(sub.currentPeriodEnd)} once renewed.` };
     }
@@ -80,15 +102,16 @@ const quotePlanChange = (supplier, planKey, { offer = null, now = new Date() } =
       throw new HttpError(400, `Your ${target.name} is active until ${fmtDate(sub.currentPeriodEnd)}. You can renew it from ${fmtDate(opens)}.`);
     }
     const startsAt = new Date(sub.currentPeriodEnd);
-    const amount = target.price * BILLING_PERIOD_MONTHS;
-    const bonusMonths = bonusFor(amount);
+    const price = target.price * m;
+    const bonusMonths = bonusFor(price);
     return {
       ...base,
       action: "renewal",
-      amount,
+      setupFee,
+      amount: price + setupFee,
       bonusMonths,
       startsAt,
-      message: `Renew your ${target.name} for another month, from ${fmtDate(startsAt)} to ${fmtDate(addMonths(startsAt, BILLING_PERIOD_MONTHS))}.${bonusText(bonusMonths)}`,
+      message: `Renew your ${target.name} for ${periodText}, from ${fmtDate(startsAt)} to ${fmtDate(addMonths(startsAt, m))}.${bonusText(bonusMonths)}${setupText}`,
     };
   }
 
@@ -100,14 +123,14 @@ const quotePlanChange = (supplier, planKey, { offer = null, now = new Date() } =
     return {
       ...base,
       action: "downgrade",
-      amount: target.price * BILLING_PERIOD_MONTHS,
+      amount: target.price * m,
       startsAt: sub.currentPeriodEnd,
       message: `Your ${sub.planName} stays active until ${fmtDate(sub.currentPeriodEnd)}. You'll then be invoiced for the ${target.name}, which starts once it is paid.`,
     };
   }
 
   // Moving up: starts as soon as the invoice is paid
-  const listPrice = target.price * BILLING_PERIOD_MONTHS;
+  const listPrice = target.price * m;
   const credit = Math.min(unusedCredit(sub, now), listPrice);
   const bonusMonths = bonusFor(listPrice - credit);
   return {
@@ -115,14 +138,16 @@ const quotePlanChange = (supplier, planKey, { offer = null, now = new Date() } =
     action: sub.plan === "free" ? "subscribe" : "upgrade",
     listPrice,
     credit,
-    amount: listPrice - credit,
+    setupFee,
+    amount: listPrice - credit + setupFee,
     bonusMonths,
     startsAt: null,
     message:
       (sub.plan === "free"
-        ? `Your ${target.name} starts as soon as your payment is confirmed and runs for one month.`
-        : `Your ${target.name} starts as soon as your payment is confirmed, with a new one-month billing period. The unused paid time on your ${sub.planName} is credited.${sub.bonusEnd ? ` Your free month on the ${sub.planName} ends when you upgrade.` : ""}`) +
-      bonusText(bonusMonths),
+        ? `Your ${target.name} starts as soon as your payment is confirmed and runs for ${periodText}.`
+        : `Your ${target.name} starts as soon as your payment is confirmed, with a new ${periodText} billing period. The unused paid time on your ${sub.planName} is credited.${sub.bonusEnd ? ` Your free month on the ${sub.planName} ends when you upgrade.` : ""}`) +
+      bonusText(bonusMonths) +
+      setupText,
   };
 };
 
@@ -141,11 +166,13 @@ const cancelPendingInvoices = async (supplierId, { reason, byName }) => {
   return pending.length;
 };
 
-const createInvoice = async (supplier, { plan, kind, listPrice, credit = 0, amount, bonusMonths = 0, via, byName, months = BILLING_PERIOD_MONTHS, notes = "" }) => {
+const createInvoice = async (supplier, { plan, kind, listPrice, credit = 0, setupFee = 0, amount, bonusMonths = 0, via, byName, months = BILLING_PERIOD_MONTHS, notes = "", product = "plan" }) => {
   const invoice = await SupplierSubscriptionInvoice.create({
     supplier: supplier._id,
+    product,
+    setupFee,
     plan: plan.key,
-    planName: plan.name,
+    planName: product === "setup" ? "Platform setup fee" : plan.name,
     kind,
     months,
     bonusMonths,
@@ -168,8 +195,8 @@ const createInvoice = async (supplier, { plan, kind, listPrice, credit = 0, amou
  * Applies a supplier's plan choice. `actor` = { req, name, via } for the audit trail.
  * Returns { action, invoice?, message }.
  */
-const requestPlanChange = async (supplier, planKey, actor) => {
-  const quote = quotePlanChange(supplier, planKey, { offer: await offers.offerForSupplier(supplier._id) });
+const requestPlanChange = async (supplier, planKey, actor, { months } = {}) => {
+  const quote = quotePlanChange(supplier, planKey, { offer: await offers.offerForSupplier(supplier._id), months });
   const target = getPlan(planKey);
   const sub = resolveSubscription(supplier);
   const audit = (action, summary, changes = []) =>
@@ -194,13 +221,17 @@ const requestPlanChange = async (supplier, planKey, actor) => {
     return { action: quote.action, message: quote.message };
   }
 
-  // subscribe / upgrade / renewal → invoice
+  // setup / subscribe / upgrade / renewal → invoice
   await cancelPendingInvoices(supplier._id, { reason: "Replaced by a new plan request", byName: actor.name });
+  const setupOnly = quote.action === "setup";
   const invoice = await createInvoice(supplier, {
     plan: target,
+    product: setupOnly ? "setup" : "plan",
     kind: quote.action,
-    listPrice: quote.listPrice || quote.amount,
+    months: quote.months,
+    listPrice: setupOnly ? 0 : quote.listPrice,
     credit: quote.credit,
+    setupFee: quote.setupFee || 0,
     amount: quote.amount,
     bonusMonths: quote.bonusMonths,
     via: actor.via,
@@ -208,13 +239,16 @@ const requestPlanChange = async (supplier, planKey, actor) => {
   });
   await audit(
     "subscription_requested",
-    `${quote.action === "renewal" ? "Renewal" : "Plan"} requested: ${target.name} · invoice ${invoice.invoiceNumber} (${CURRENCY} ${invoice.amount.toLocaleString("en-US")}${invoice.bonusMonths ? `, ${invoice.bonusMonths} month free` : ""})`
+    setupOnly
+      ? `Platform setup fee requested · invoice ${invoice.invoiceNumber} (${CURRENCY} ${invoice.amount.toLocaleString("en-US")})`
+      : `${quote.action === "renewal" ? "Renewal" : "Plan"} requested: ${target.name}, ${quote.months} months · invoice ${invoice.invoiceNumber} (${CURRENCY} ${invoice.amount.toLocaleString("en-US")}${invoice.setupFee ? `, incl. setup fee ${invoice.setupFee}` : ""}${invoice.bonusMonths ? `, ${invoice.bonusMonths} month free` : ""})`
   );
   return {
     action: quote.action,
     invoice,
-    message:
-      invoice.amount === 0
+    message: setupOnly
+      ? `Invoice ${invoice.invoiceNumber} has been raised. Your products can go live once the setup fee is paid.`
+      : invoice.amount === 0
         ? "Request received. Our team will activate your plan shortly."
         : `Invoice ${invoice.invoiceNumber} has been raised. Your ${target.name} starts once payment is confirmed.`,
   };
@@ -315,7 +349,43 @@ const markInvoicePaid = async (invoice, { method, reference = "", paidAt, record
     return invoice;
   }
 
+  // The platform setup fee (on its own or inside a plan invoice) is recorded for life
+  const coverSetup = () => {
+    const fee = getPlan(invoice.plan).setupFee;
+    if (!supplier.platformFee) supplier.platformFee = {};
+    if ((supplier.platformFee.covered || 0) < fee) {
+      supplier.platformFee.covered = fee;
+      supplier.platformFee.paidAt = when;
+      supplier.platformFee.invoice = invoice._id;
+    }
+  };
+
+  if (invoice.product === "setup") {
+    coverSetup();
+    invoice.bonusMonths = 0;
+    invoice.status = "paid";
+    invoice.paidAt = when;
+    invoice.paymentMethod = method || (gateway ? "online_gateway" : "other");
+    invoice.paymentReference = reference;
+    if (gateway) invoice.gateway = gateway;
+    if (recordedBy) invoice.recordedBy = recordedBy;
+    await invoice.save();
+    if (supplier.subscription?.pendingInvoice && String(supplier.subscription.pendingInvoice) === String(invoice._id)) {
+      supplier.subscription.pendingInvoice = undefined;
+    }
+    await supplier.save();
+    await logAudit(req, {
+      supplier: supplier._id,
+      action: "platform_fee_paid",
+      entityId: supplier._id,
+      summary: `Platform setup fee paid (${invoice.currency} ${invoice.amount.toLocaleString("en-US")}) · invoice ${invoice.invoiceNumber}. The supplier can now go live on the website.`,
+      actorName,
+    });
+    return invoice;
+  }
+
   const before = resolveSubscription(supplier);
+  coverSetup();
   invoice.bonusMonths = applyOffer ? await offers.bonusMonthsForInvoice(invoice) : 0;
   const { start, end } = applyPaidPlan(supplier, invoice, when > new Date() ? new Date() : when);
 
@@ -401,9 +471,10 @@ const adminSetPlan = async (supplier, { plan: planKey, months, amount, paymentMe
     return null;
   }
 
-  const m = Math.min(Math.max(parseInt(months, 10) || 1, 1), 36);
+  const m = Math.min(Math.max(parseInt(months, 10) || BILLING_PERIOD_MONTHS, 1), 36);
   const listPrice = plan.price * m;
-  const charged = amount === undefined || amount === null || amount === "" ? listPrice : Math.max(Number(amount) || 0, 0);
+  const setupFee = setupDueFor(supplier, plan.key);
+  const charged = amount === undefined || amount === null || amount === "" ? listPrice + setupFee : Math.max(Number(amount) || 0, 0);
   const invoice = await SupplierSubscriptionInvoice.create({
     supplier: supplier._id,
     plan: plan.key,
@@ -412,7 +483,8 @@ const adminSetPlan = async (supplier, { plan: planKey, months, amount, paymentMe
     months: m,
     currency: CURRENCY,
     listPrice,
-    credit: Math.max(listPrice - charged, 0),
+    setupFee,
+    credit: Math.max(listPrice + setupFee - charged, 0),
     amount: charged,
     status: "pending",
     requestedVia: "admin",
@@ -424,6 +496,46 @@ const adminSetPlan = async (supplier, { plan: planKey, months, amount, paymentMe
     reference: paymentReference,
     recordedBy: req.user?._id,
     applyOffer: applyOffer === true,
+    req,
+  });
+  return invoice;
+};
+
+/**
+ * Admin records the platform setup fee as paid (offline payment or waived),
+ * without changing the plan.
+ */
+const adminRecordSetupFee = async (supplier, { amount, paymentMethod, paymentReference, note }, req) => {
+  const sub = resolveSubscription(supplier);
+  const due = setupDueFor(supplier, sub.plan);
+  if (!due) throw new HttpError(400, "The platform setup fee is already paid");
+  const byName = req.user ? `${req.user.firstName || ""} ${req.user.lastName || ""}`.trim() || req.user.email : "Admin";
+  const charged = amount === undefined || amount === null || amount === "" ? due : Math.max(Number(amount) || 0, 0);
+  // A pending setup-only invoice is replaced; a pending plan invoice stays open
+  const pendingSetup = await SupplierSubscriptionInvoice.find({ supplier: supplier._id, status: "pending", product: "setup" });
+  for (const inv of pendingSetup) await cancelInvoiceDoc(inv, { reason: "Recorded by the team", byName });
+  const invoice = await SupplierSubscriptionInvoice.create({
+    supplier: supplier._id,
+    product: "setup",
+    plan: sub.plan,
+    planName: "Platform setup fee",
+    kind: "setup",
+    months: 0,
+    currency: CURRENCY,
+    listPrice: 0,
+    setupFee: due,
+    credit: Math.max(due - charged, 0),
+    amount: charged,
+    status: "pending",
+    requestedVia: "admin",
+    requestedByName: byName,
+    notes: note || "",
+  });
+  await markInvoicePaid(invoice, {
+    method: paymentMethod || (charged === 0 ? "waived" : "bank_transfer"),
+    reference: paymentReference,
+    recordedBy: req.user?._id,
+    applyOffer: false,
     req,
   });
   return invoice;
@@ -471,7 +583,8 @@ const expireDueSubscriptions = async (now = new Date()) => {
         plan,
         kind: "subscribe",
         listPrice: plan.price * BILLING_PERIOD_MONTHS,
-        amount: plan.price * BILLING_PERIOD_MONTHS,
+        setupFee: setupDueFor(supplier, plan.key),
+        amount: plan.price * BILLING_PERIOD_MONTHS + setupDueFor(supplier, plan.key),
         via: "system",
         byName: "System",
         notes: `Scheduled change from the ${getPlan(ended).name}`,
@@ -505,6 +618,7 @@ module.exports = {
   markInvoicePaid,
   cancelInvoice,
   adminSetPlan,
+  adminRecordSetupFee,
   expireDueSubscriptions,
   startSubscriptionScheduler,
   unusedCredit,

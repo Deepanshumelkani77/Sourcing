@@ -2,7 +2,7 @@ const API_URL = "https://courtly-papayawhip-coyote-22.hostingersite.com";
 
 // Get auth token from localStorage
 const getAuthHeader = () => {
-  const token = localStorage.getItem('admin_token');
+  const token = sessionStorage.getItem('admin_token');
   if (token) {
     return { 'Authorization': `Bearer ${token}` };
   }

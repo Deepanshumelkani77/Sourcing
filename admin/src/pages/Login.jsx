@@ -1,14 +1,16 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthProvider'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { LOGOUT_REASONS, useAuth } from '../context/AuthProvider'
 
 const Login = () => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const { login } = useAuth()
+  const { login, signOutReason } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const notice = !error && LOGOUT_REASONS[location.state?.reason || signOutReason]
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -18,7 +20,7 @@ const Login = () => {
     const result = await login(email, password)
 
     if (result.success) {
-      navigate('/')
+      navigate('/', { replace: true })
     } else {
       setError(result.message)
     }
@@ -34,6 +36,12 @@ const Login = () => {
           <h1 className="text-3xl font-bold text-gray-900">Admin Panel</h1>
           <p className="text-sm text-gray-500 mt-1">IndoChinaBridge</p>
         </div>
+
+        {notice && (
+          <div className="mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-sm" role="status">
+            {notice}
+          </div>
+        )}
 
         {/* Error Message */}
         {error && (
@@ -51,6 +59,7 @@ const Login = () => {
             <input
               id="email"
               type="email"
+              autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -66,6 +75,7 @@ const Login = () => {
             <input
               id="password"
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

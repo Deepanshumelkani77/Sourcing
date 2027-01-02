@@ -1012,7 +1012,12 @@
       "recommended": "Recommended",
       "perMonth": "/ month",
       "benefits": "Included benefits",
-      "payGet": "Pay {{price}}, get {{months}} months"
+      "payGet": "Pay {{price}}, get {{months}} months",
+      "setupFee": "One-time setup fee",
+      "commission": "Transaction commission",
+      "commissionValue": "{{n}}% of CIF",
+      "billed": "Billed for",
+      "billedValue": "{{periods}} months"
     },
     "faq": {
       "title": "Frequently asked questions",

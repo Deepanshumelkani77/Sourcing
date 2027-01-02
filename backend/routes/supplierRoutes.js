@@ -94,6 +94,7 @@ router.patch("/:id/portal-access", can("approve"), core.setPortalAccess);
 /* ----- Subscription plan & invoices (changes need "approve") ----- */
 router.get("/:id/subscription", can("view"), billing.getSubscription);
 router.post("/:id/subscription", can("approve"), billing.setPlan);
+router.post("/:id/subscription/setup-fee", can("approve"), billing.recordSetupFee);
 router.post("/:id/subscription/invoices/:invoiceId/pay", can("approve"), billing.markInvoicePaid);
 router.post("/:id/subscription/invoices/:invoiceId/cancel", can("approve"), billing.cancelInvoice);
 router.post("/:id/subscription/invoices/:invoiceId/sync-payment", can("view"), billing.syncPayment);

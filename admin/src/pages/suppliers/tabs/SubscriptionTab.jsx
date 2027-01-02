@@ -4,6 +4,7 @@ import {
   cancelSubscriptionInvoice,
   getSupplierSubscription,
   markSubscriptionInvoicePaid,
+  recordSupplierSetupFee,
   resolveSubscriptionPayment,
   setSupplierPlan,
   syncSubscriptionPayment
@@ -168,15 +169,64 @@ const PaymentModal = ({ invoice, busy, onSubmit, onClose }) => {
   )
 }
 
-/* ---------------- change plan ---------------- */
-const ChangePlanModal = ({ open, plans, current, offer, busy, onSubmit, onClose }) => {
-  const [v, setV] = useState({ plan: 'basic', months: 1, amount: '', paymentMethod: 'bank_transfer', paymentReference: '', note: '', applyOffer: true })
+/* ---------------- platform setup fee ---------------- */
+const SetupFeeModal = ({ open, due, currency, busy, onSubmit, onClose }) => {
+  const [v, setV] = useState({ amount: '', paymentMethod: 'bank_transfer', paymentReference: '', note: '' })
   useEffect(() => {
-    if (open) setV({ plan: current === 'enterprise' ? 'enterprise' : 'professional', months: 1, amount: '', paymentMethod: 'bank_transfer', paymentReference: '', note: '', applyOffer: true })
+    if (open) setV({ amount: '', paymentMethod: 'bank_transfer', paymentReference: '', note: '' })
+  }, [open])
+  const charged = v.amount === '' ? due : Number(v.amount)
+  return (
+    <Modal
+      open={open}
+      title="Record setup fee"
+      subtitle="One-time platform fee, paid once for life. The supplier's products can be published once it is recorded."
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button
+            variant="success"
+            icon="check"
+            loading={busy}
+            onClick={() => onSubmit({ amount: v.amount === '' ? undefined : Number(v.amount), paymentMethod: charged === 0 ? 'waived' : v.paymentMethod, paymentReference: v.paymentReference, note: v.note })}
+          >
+            Record {fmtINR(charged, currency)}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={`Amount received (${currency} ¥)`} hint={`Setup fee due ${fmtINR(due, currency)}. Enter 0 to waive it.`}>
+          <Input type="number" min={0} value={v.amount} placeholder={String(due)} onChange={(e) => setV({ ...v, amount: e.target.value })} />
+        </Field>
+        <Field label="Payment method">
+          <Select value={charged === 0 ? 'waived' : v.paymentMethod} disabled={charged === 0} onChange={(e) => setV({ ...v, paymentMethod: e.target.value })} options={METHOD_OPTIONS} />
+        </Field>
+        <Field label="Payment reference" className="sm:col-span-2">
+          <Input value={v.paymentReference} onChange={(e) => setV({ ...v, paymentReference: e.target.value })} placeholder="UTR / transaction ID" />
+        </Field>
+        <Field label="Note" className="sm:col-span-2">
+          <Textarea rows={2} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} placeholder="Optional" />
+        </Field>
+      </div>
+    </Modal>
+  )
+}
+
+/* ---------------- change plan ---------------- */
+const PLAN_PERIODS = [3, 6, 12]
+const ChangePlanModal = ({ open, plans, current, offer, setupCovered = 0, busy, onSubmit, onClose }) => {
+  const [v, setV] = useState({ plan: 'basic', months: 3, amount: '', paymentMethod: 'bank_transfer', paymentReference: '', note: '', applyOffer: true })
+  useEffect(() => {
+    if (open) setV({ plan: current === 'enterprise' ? 'enterprise' : 'professional', months: 3, amount: '', paymentMethod: 'bank_transfer', paymentReference: '', note: '', applyOffer: true })
   }, [open, current])
 
   const plan = plans.find((p) => p.key === v.plan)
-  const listPrice = plan ? plan.price * (Number(v.months) || 1) : 0
+  const planPrice = plan ? plan.price * (Number(v.months) || 3) : 0
+  // The one-time setup fee still owed for this plan (only the difference if a lower one was paid)
+  const setupDue = plan ? Math.max((plan.setupFee || 0) - setupCovered, 0) : 0
+  const listPrice = planPrice + setupDue
   const free = v.plan === 'free'
   const charged = v.amount === '' ? listPrice : Number(v.amount)
 
@@ -197,7 +247,7 @@ const ChangePlanModal = ({ open, plans, current, offer, busy, onSubmit, onClose 
               onSubmit(
                 free
                   ? { plan: 'free', note: v.note }
-                  : { plan: v.plan, months: Number(v.months) || 1, amount: v.amount === '' ? undefined : Number(v.amount), paymentMethod: charged === 0 ? 'waived' : v.paymentMethod, paymentReference: v.paymentReference, note: v.note, applyOffer: !!offer && charged > 0 && v.applyOffer }
+                  : { plan: v.plan, months: Number(v.months) || 3, amount: v.amount === '' ? undefined : Number(v.amount), paymentMethod: charged === 0 ? 'waived' : v.paymentMethod, paymentReference: v.paymentReference, note: v.note, applyOffer: !!offer && charged > 0 && v.applyOffer }
               )
             }
           >
@@ -212,12 +262,12 @@ const ChangePlanModal = ({ open, plans, current, offer, busy, onSubmit, onClose 
         </Field>
         {!free && (
           <Field label="Duration (months)" required>
-            <Select value={v.months} onChange={(e) => setV({ ...v, months: e.target.value, amount: '' })} options={[1, 2, 3, 6, 12].map((m) => ({ value: m, label: `${m} month${m > 1 ? 's' : ''}` }))} />
+            <Select value={v.months} onChange={(e) => setV({ ...v, months: e.target.value, amount: '' })} options={PLAN_PERIODS.map((m) => ({ value: m, label: `${m} months` }))} />
           </Field>
         )}
         {!free && (
           <>
-            <Field label="Amount charged (CNY ¥)" hint={`List price ${fmtINR(listPrice)}. Enter 0 for a complimentary plan.`}>
+            <Field label="Amount charged (CNY ¥)" hint={setupDue > 0 ? `Plan ${fmtINR(planPrice)} + one-time setup fee ${fmtINR(setupDue)} = ${fmtINR(listPrice)}. Enter 0 for a complimentary plan.` : `List price ${fmtINR(listPrice)}. Enter 0 for a complimentary plan.`}>
               <Input type="number" min={0} value={v.amount} placeholder={String(listPrice)} onChange={(e) => setV({ ...v, amount: e.target.value })} />
             </Field>
             <Field label="Payment method">
@@ -244,7 +294,7 @@ const ChangePlanModal = ({ open, plans, current, offer, busy, onSubmit, onClose 
         <p className={cx('rounded-lg px-3 py-2 text-xs sm:col-span-2', free ? 'bg-red-50 text-red-700' : 'bg-indigo-50 text-indigo-800')}>
           {free
             ? 'The supplier loses paid features immediately and any pending invoice is cancelled. Existing products stay listed.'
-            : 'A paid invoice is recorded and the plan starts today. Any pending invoice is cancelled.'}
+            : `A paid invoice is recorded and the plan starts today. Any pending invoice is cancelled.${setupDue > 0 ? ' The setup fee is marked as paid.' : ''}`}
         </p>
       </div>
     </Modal>
@@ -260,6 +310,7 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
   const [cancelling, setCancelling] = useState(null)
   const [changing, setChanging] = useState(false)
   const [resolving, setResolving] = useState(null)
+  const [recordingSetup, setRecordingSetup] = useState(false)
 
   const canManage = perms.approve && !readOnly
 
@@ -299,6 +350,7 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
   const attention = invoices.filter((i) => i.attention?.reason && !i.attention.resolvedAt)
   const hasOnline = (i) => !!i.gateway?.orderId || (i.paymentAttempts || []).length > 0
   const paid = sub.plan !== 'free'
+  const setup = sub.setup || { live: true, due: 0, covered: 0 }
 
   return (
     <div className="space-y-6">
@@ -314,6 +366,20 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
         </div>
       ))}
 
+      <div className={cx('flex flex-col gap-3 rounded-xl border p-4 md:flex-row md:items-center md:justify-between', setup.live ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50')}>
+        <div className={cx('text-sm', setup.live ? 'text-emerald-800' : 'text-amber-900')}>
+          <p className="font-semibold">{setup.live ? 'Platform setup fee paid · supplier can be live on the website' : `Platform setup fee due: ${fmtINR(setup.due, sub.currency)}`}</p>
+          <p className="mt-0.5">
+            {setup.live
+              ? `One-time, lifetime fee${setup.paidAt ? ` · paid ${fmtDate(setup.paidAt)}` : ''} · ${fmtINR(setup.covered, sub.currency)} covered.`
+              : "None of this supplier's products can be published on the website until it is paid. The supplier can pay online from their portal, or record an offline payment here."}
+          </p>
+        </div>
+        {canManage && !setup.live && !paid && (
+          <Button size="sm" variant="success" icon="check" className="flex-shrink-0" onClick={() => setRecordingSetup(true)}>Record setup fee</Button>
+        )}
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-3">
         <Card
           className="lg:col-span-2"
@@ -325,7 +391,7 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
             <span className="text-lg font-bold text-gray-900">{fmtINR(sub.price, sub.currency)}<span className="text-sm font-normal text-gray-500"> / month</span></span>
             {sub.status !== 'active' && <Badge className="bg-gray-100 text-gray-600">{sub.lastPaidPlanName} {sub.status}</Badge>}
           </div>
-          <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-3">
+          <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-gray-400">Billing period</dt>
               <dd className="mt-1 text-gray-900">{paid ? `${fmtDate(sub.currentPeriodStart)} – ${fmtDate(sub.currentPeriodEnd)}` : '—'}</dd>
@@ -339,6 +405,10 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-gray-400">Placement priority</dt>
               <dd className="mt-1 text-gray-900">{sub.features.placementPriority} / 3</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-gray-400">Transaction commission</dt>
+              <dd className="mt-1 text-gray-900">{sub.commissionPercent != null ? `${sub.commissionPercent}% of CIF` : '—'}</dd>
             </div>
           </dl>
           {paid && (sub.cancelAtPeriodEnd || sub.scheduledPlan) && (
@@ -392,7 +462,8 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
             </p>
             <p className="mt-0.5 text-sm text-gray-700">
               {fmtINR(pending.amount, pending.currency)}
-              {pending.credit > 0 && ` (after ${fmtINR(pending.credit, pending.currency)} credit)`} · requested {fmtDate(pending.createdAt)}
+              {pending.credit > 0 && ` (after ${fmtINR(pending.credit, pending.currency)} credit)`}
+              {pending.product !== 'setup' && pending.setupFee > 0 && ` · incl. ${fmtINR(pending.setupFee, pending.currency)} setup fee`} · requested {fmtDate(pending.createdAt)}
               {pending.requestedByName ? ` by ${pending.requestedByName}` : ''} · due {fmtDate(pending.dueDate)}
             </p>
             {pending.bonusMonths > 0 && <p className="mt-0.5 text-sm font-medium text-emerald-700">First-purchase offer: + {freeMonths(pending.bonusMonths)} once paid</p>}
@@ -448,7 +519,8 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
                         <p className="font-mono font-medium text-gray-900">{i.invoiceNumber}</p>
                         <p className="text-xs text-gray-500">{fmtDate(i.createdAt)} · {INVOICE_KIND[i.kind] || i.kind}{i.requestedByName ? ` · ${i.requestedByName}` : ''}</p>
                       </td>
-                      <td className="px-4 py-3 text-gray-700">{i.planName}{i.months > 1 ? ` · ${i.months} months` : ''}
+                      <td className="px-4 py-3 text-gray-700">{i.planName}{i.product !== 'setup' && i.months > 1 ? ` · ${i.months} months` : ''}
+                        {i.product !== 'setup' && i.setupFee > 0 && <p className="text-xs text-gray-500">incl. {fmtINR(i.setupFee, i.currency)} setup fee</p>}
                         {i.bonusMonths > 0 && i.status !== 'cancelled' && <p className="text-xs font-medium text-emerald-700">+ {freeMonths(i.bonusMonths)}</p>}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
@@ -527,9 +599,18 @@ const SubscriptionTab = ({ supplier, perms, readOnly, onChanged }) => {
         plans={plans}
         current={sub.plan}
         offer={offer}
+        setupCovered={setup.covered || 0}
         busy={busy}
         onClose={() => setChanging(false)}
         onSubmit={(body) => run(() => setSupplierPlan(supplier._id, body), () => setChanging(false))}
+      />
+      <SetupFeeModal
+        open={recordingSetup}
+        due={setup.due}
+        currency={sub.currency}
+        busy={busy}
+        onClose={() => setRecordingSetup(false)}
+        onSubmit={(body) => run(() => recordSupplierSetupFee(supplier._id, body), () => setRecordingSetup(false))}
       />
     </div>
   )

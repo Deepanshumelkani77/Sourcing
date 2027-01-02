@@ -22,6 +22,7 @@ import BulkProductUpload from './BulkProductUpload'
 import ProductCertificates from './ProductCertificates'
 import { makeColumns } from '../../../utils/productImport'
 import { ALL_PORTS } from '../../../utils/portsOfLoading'
+import { formatMoney } from '../../../utils/supplierPlans'
 
 const fmtPrice = (p) =>
   p.indicativePrice === null || p.indicativePrice === undefined
@@ -561,7 +562,9 @@ const ProductsSection = ({ profile, reload, goTo }) => {
   const maxSaved = usage?.maxProducts || 200
   const atLimit = usage ? usage.listed >= maxSaved : false
   const published = usage ? usage.published ?? items.filter((p) => p.listing?.live).length : 0
-  const publishFull = usage ? published >= usage.limit : false
+  // No products are published until the one-time platform setup fee is paid
+  const setupDue = usage?.setupDue > 0
+  const publishFull = usage ? !setupDue && published >= usage.limit : false
   const waitingCount = publishFull ? items.filter((p) => p.editable && !p.listing?.live && p.verification?.status !== 'rejected').length : 0
   const isEnterprise = profile.subscription.plan === 'enterprise'
   const featuredFull = usage ? usage.featured >= usage.featuredLimit : true
@@ -655,11 +658,22 @@ const ProductsSection = ({ profile, reload, goTo }) => {
             <UsageMeter
               label={tx('Published on website')}
               used={published}
-              limit={usage.limit}
-              hint={tx('Your {{plan}} publishes up to {{n}} product{{s}}', { plan: tx(profile.subscription.planName || 'plan'), n: usage.limit, s: plural(usage.limit) })}
+              limit={setupDue ? usage.planLimit : usage.limit}
+              hint={setupDue
+                ? tx('Goes live once the setup fee is paid')
+                : tx('Your {{plan}} publishes up to {{n}} product{{s}}', { plan: tx(profile.subscription.planName || 'plan'), n: usage.limit, s: plural(usage.limit) })}
             />
             {usage.featuredLimit > 0 && <UsageMeter label={tx('Featured products')} used={usage.featured} limit={usage.featuredLimit} />}
           </div>
+          {setupDue ? (
+            <div className="mt-5 flex flex-col gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+              <p className="flex items-start gap-2">
+                <Icon d={ICONS.lock} className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                <span>{tx('Your products are saved but not on the website yet. Pay the one-time platform setup fee of {{amount}} and they go live after our team verifies them.', { amount: formatMoney(usage.setupDue, profile.subscription.currency) })}</span>
+              </p>
+              <Button size="sm" icon="card" onClick={upgrade} className="sm:flex-shrink-0">{tx('Pay setup fee')}</Button>
+            </div>
+          ) : (
           <div className={cx('mt-5 flex flex-col gap-3 rounded-xl px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between', publishFull ? 'bg-indigo-50 text-indigo-900' : 'bg-gray-50 text-gray-600')}>
             <p className="flex items-start gap-2">
               <Icon d={ICONS.info} className="mt-0.5 h-4 w-4 flex-shrink-0" />
@@ -676,6 +690,7 @@ const ProductsSection = ({ profile, reload, goTo }) => {
             </p>
             {!isEnterprise && <Button size="sm" icon="star" variant={publishFull ? 'primary' : 'secondary'} onClick={upgrade} className="sm:flex-shrink-0">{tx('Publish more products')}</Button>}
           </div>
+          )}
         </Card>
       )}
 

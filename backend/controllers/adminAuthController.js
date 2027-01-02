@@ -6,7 +6,7 @@ const createToken = (userId) => {
     { userId },
     process.env.JWT_SECRET,
     {
-      expiresIn: "7d",
+      expiresIn: "12h", // one working day; the admin panel also signs out on tab close and after inactivity
     }
   );
 };
@@ -17,7 +17,7 @@ const setAdminCookie = (res, token) => {
     secure: process.env.NODE_ENV === "production",
     sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     path: "/",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    // No maxAge: a session cookie, removed when the browser is closed
   });
 };
 

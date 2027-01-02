@@ -231,11 +231,17 @@ const OverviewSection = ({ profile, onProfileChange, goTo, canOpen = () => true 
                 ? tx('Add unlimited products, {{n}} published on the website. Upgrade to publish more, with product images, your logo and analytics.', { n: sub.limits.products })
                 : tx('Active until {{date}}. Up to {{n}} products published on the website.', { date: fmtDate(sub.currentPeriodEnd), n: sub.limits.products })}
             </p>
+            {sub.setup && !sub.setup.live && (
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+                <p className="font-semibold">{tx('Not on the website yet')}</p>
+                <p className="mt-0.5">{tx('Pay the one-time platform setup fee of {{amount}} to go live. It is paid once, for life.', { amount: formatMoney(sub.setup.due, sub.currency) })}</p>
+              </div>
+            )}
             {sub.verifiedBadge === false && supplier.status === 'verified' && (
               <p className="mt-2 text-xs text-gray-500">{tx('Your company is verified. Upgrade to Basic or above to show the verification badge to buyers.')}</p>
             )}
             <Button className="mt-4 w-full" variant={sub.plan === 'enterprise' ? 'secondary' : 'primary'} icon={sub.plan === 'enterprise' ? undefined : 'star'} onClick={() => goTo('subscription')}>
-              {sub.plan === 'enterprise' ? tx('Manage plan') : sub.plan === 'free' ? tx('View plans') : tx('Upgrade or manage plan')}
+              {sub.setup && !sub.setup.live && sub.plan === 'free' ? tx('Pay setup fee') : sub.plan === 'enterprise' ? tx('Manage plan') : sub.plan === 'free' ? tx('View plans') : tx('Upgrade or manage plan')}
             </Button>
           </Card>
 

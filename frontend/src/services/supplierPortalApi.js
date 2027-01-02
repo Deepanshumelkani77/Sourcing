@@ -73,8 +73,8 @@ export const deleteSupplierDocument = (id) => data(api.delete(`/documents/${id}`
 /* ---------- plans & subscription ---------- */
 export const getSupplierPlans = () => data(api.get('/plans'))
 export const getSupplierSubscription = () => data(api.get('/subscription'))
-export const quoteSupplierPlan = (plan) => data(api.get('/subscription/quote', { params: { plan } }))
-export const changeSupplierPlan = (plan) => data(api.post('/subscription/change', { plan }))
+export const quoteSupplierPlan = (plan, months) => data(api.get('/subscription/quote', { params: { plan, months } }))
+export const changeSupplierPlan = (plan, months) => data(api.post('/subscription/change', { plan, months }))
 export const resumeSupplierPlan = () => data(api.post('/subscription/resume'))
 export const cancelSupplierInvoice = (id) => data(api.post(`/subscription/invoices/${id}/cancel`))
 export const checkoutSupplierInvoice = (id) => data(api.post(`/subscription/invoices/${id}/checkout`))

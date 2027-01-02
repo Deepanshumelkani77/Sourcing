@@ -118,6 +118,12 @@ exports.verifyProduct = handle(async (req, res) => {
     // The supplier's plan limits how many of their products are live on the website
     if (status === "active") {
       const sub = resolveSubscription(supplier);
+      if (!sub.setup.live) {
+        throw new HttpError(
+          400,
+          `${supplier.companyName} hasn't paid the one-time platform setup fee (${sub.currency} ${sub.setup.due.toLocaleString("en-US")}), so their products can't be published yet. Save this listing as a draft, or record the setup fee in the supplier's Subscription tab.`
+        );
+      }
       const published = await countPublished(supplier._id);
       if (published >= sub.limits.products) {
         throw new HttpError(

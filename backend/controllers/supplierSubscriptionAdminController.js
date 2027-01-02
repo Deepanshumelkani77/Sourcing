@@ -70,6 +70,18 @@ exports.setPlan = handle(async (req, res) => {
   res.json({ success: true, message: plan === "free" ? "Supplier moved to the Free plan" : `${getPlan(plan).name} activated`, data: await subscriptionDetail(fresh) });
 });
 
+// Record the one-time platform setup fee as paid (offline payment or waived)
+exports.recordSetupFee = handle(async (req, res) => {
+  const supplier = await loadSupplier(req.params.id);
+  const { amount, paymentMethod, paymentReference, note } = req.body || {};
+  if (paymentMethod && !SupplierSubscriptionInvoice.PAYMENT_METHODS.includes(paymentMethod)) {
+    throw new HttpError(400, "Please choose a valid payment method");
+  }
+  const invoice = await subscriptions.adminRecordSetupFee(supplier, { amount, paymentMethod, paymentReference: String(paymentReference || "").trim(), note: String(note || "").trim() }, req);
+  const fresh = await Supplier.findById(supplier._id);
+  res.json({ success: true, message: `Setup fee recorded · invoice ${invoice.invoiceNumber}`, data: await subscriptionDetail(fresh) });
+});
+
 exports.markInvoicePaid = handle(async (req, res) => {
   const invoice = await loadInvoice(req);
   const { paymentMethod, paymentReference, paidAt } = req.body || {};
@@ -175,7 +187,7 @@ exports.listInvoices = handle(async (req, res) => {
   const limit = Math.min(parseInt(req.query.limit, 10) || 25, 100);
   const filter = {};
   if (["pending", "paid", "cancelled"].includes(status)) filter.status = status;
-  if (plan === "warehouse") filter.product = "warehouse";
+  if (plan === "warehouse" || plan === "setup") filter.product = plan;
   else if (PLAN_KEYS.includes(plan)) filter.plan = plan;
   if (search && String(search).trim()) {
     const rx = { $regex: escapeRegex(String(search).trim()), $options: "i" };

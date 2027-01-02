@@ -3,7 +3,6 @@ import { apiError, updateSupplierProfile } from '../../../services/supplierPorta
 import { CATEGORY_SUGGESTIONS, INCOTERMS, MARKET_SUGGESTIONS, QUOTING_CURRENCY, QUOTING_CURRENCY_OPTIONS } from '../../../utils/supplierOptions'
 import { Button, Card, ChipSelect, Field, Input, Select, TagInput, Textarea, Toggle, toast, useForm } from './ui'
 import PortSelect from './PortSelect'
-import { fromPackaging } from '../../../utils/packaging'
 import { tx, isZh } from '../../../utils/portalText'
 
 const numOrEmpty = (n) => (n === null || n === undefined ? '' : String(n))
@@ -15,10 +14,6 @@ const fromSupplier = (s) => {
     capabilities: {
       categories: c.categories || [],
       mainProducts: c.mainProducts || [],
-      specifications: c.specifications || '',
-      moqNotes: c.moqNotes || '',
-      monthlyCapacity: c.monthlyCapacity || '',
-      packaging: fromPackaging(c.packaging),
       oem: !!c.oem,
       odm: !!c.odm,
       privateLabel: !!c.privateLabel,

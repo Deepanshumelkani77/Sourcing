@@ -6,7 +6,7 @@ const { Schema } = mongoose;
 const str = { type: String, trim: true, default: "" };
 
 const PAYMENT_METHODS = ["bank_transfer", "upi", "card", "cheque", "cash", "online_gateway", "waived", "other"];
-const INVOICE_KINDS = ["subscribe", "upgrade", "renewal", "admin"];
+const INVOICE_KINDS = ["subscribe", "upgrade", "renewal", "admin", "setup"];
 
 // One invoice per plan purchase or renewal. A paid invoice is what activates
 // or extends a supplier's plan, whether it is settled offline and recorded by
@@ -16,11 +16,12 @@ const invoiceSchema = new Schema(
     invoiceNumber: { type: String, unique: true, index: true },
     supplier: { type: Schema.Types.ObjectId, ref: "Supplier", required: true, index: true },
     // What is being paid for: a subscription plan or the warehouse add-on
-    product: { type: String, enum: ["plan", "warehouse"], default: "plan", index: true },
+    // setup = the one-time platform setup fee on its own (plan invoices can also carry it in setupFee)
+    product: { type: String, enum: ["plan", "warehouse", "setup"], default: "plan", index: true },
     plan: { type: String, enum: PLAN_KEYS, required: function () { return this.product !== "warehouse"; } },
     planName: str,
     kind: { type: String, enum: INVOICE_KINDS, default: "subscribe" },
-    months: { type: Number, min: 1, max: 36, default: 1 },
+    months: { type: Number, min: 0, max: 36, default: 3 },
     // Free months added after the paid ones (first-purchase offer)
     bonusMonths: { type: Number, min: 0, max: 12, default: 0 },
 
@@ -28,6 +29,8 @@ const invoiceSchema = new Schema(
     listPrice: { type: Number, min: 0, default: 0 },
     // Unused value of the current plan, credited on upgrades
     credit: { type: Number, min: 0, default: 0 },
+    // One-time platform setup fee included in amount (0 when already paid)
+    setupFee: { type: Number, min: 0, default: 0 },
     amount: { type: Number, min: 0, required: true },
 
     status: { type: String, enum: ["pending", "paid", "cancelled"], default: "pending", index: true },

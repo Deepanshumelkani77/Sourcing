@@ -117,7 +117,7 @@ const subscriptionSummary = async (supplier) => {
   const sub = resolveSubscription(supplier);
   const pending = supplier.subscription?.pendingInvoice
     ? await SupplierSubscriptionInvoice.findOne({ _id: supplier.subscription.pendingInvoice, status: "pending" })
-        .select("supplier invoiceNumber plan planName amount credit bonusMonths currency dueDate createdAt kind")
+        .select("supplier invoiceNumber product plan planName months amount credit setupFee bonusMonths currency dueDate createdAt kind")
         .lean()
     : null;
   if (pending) pending.bonusMonths = await offers.bonusMonthsForInvoice(pending);
@@ -519,7 +519,7 @@ const GROUPS = ["business", "capabilities", "commercial"];
 
 // Once verified, the identity details the team checked can only be changed by the team
 const LOCKED_WHEN_VERIFIED = ["companyName", "companyNameChinese", "supplierType", "supplierTypeOther"];
-const LOCKED_BUSINESS_WHEN_VERIFIED = ["registeredNameEnglish", "registeredNameChinese", "unifiedSocialCreditCode", "registrationNumber"];
+const LOCKED_BUSINESS_WHEN_VERIFIED = ["unifiedSocialCreditCode", "registrationNumber"];
 
 // Light warehouse add-on state for the portal menu
 const warehouseSummary = async (supplier) => {
@@ -735,7 +735,9 @@ const productUsage = async (supplier, sub = resolveSubscription(supplier)) => {
     listed,
     published,
     maxProducts: MAX_PRODUCTS,
-    limit: Math.min(sub.limits.products, MAX_PRODUCTS),
+    limit: Math.min(sub.publishLimit, MAX_PRODUCTS),
+    planLimit: Math.min(sub.limits.products, MAX_PRODUCTS),
+    setupDue: sub.setup.due,
     featured: sub.features.featuredPlacement ? featured : 0,
     featuredLimit: sub.limits.featuredProducts,
     imagesPerProduct: sub.limits.imagesPerProduct,
@@ -806,8 +808,10 @@ exports.createProduct = handle(async (req, res) => {
     actorName: actorName(req.supplierAccount),
   });
   const published = await countPublished(req.supplier._id);
-  const limit = Math.min(sub.limits.products, MAX_PRODUCTS);
-  const message = published >= limit
+  const limit = Math.min(sub.publishLimit, MAX_PRODUCTS);
+  const message = !sub.setup.live
+    ? `Product saved. Pay the one-time platform setup fee (${sub.currency} ${sub.setup.due.toLocaleString("en-US")}) so your products can go live on the website.`
+    : published >= limit
     ? `Product saved. Your ${sub.planName} publishes ${limit} product${limit === 1 ? "" : "s"} on the website. Upgrade to publish this one too.`
     : "Product added. Our team will review it before it appears on the website.";
   res.status(201).json({ success: true, message, data: productView(doc, sub) });

@@ -96,6 +96,8 @@ export const listAllSamples = (params) => get(`${BASE}/samples`, clean(params))
 /* ---------- subscription plans & invoices ---------- */
 export const getSupplierSubscription = (id) => get(`${BASE}/${id}/subscription`)
 export const setSupplierPlan = (id, body) => post(`${BASE}/${id}/subscription`, body)
+// One-time platform setup fee paid offline (or waived)
+export const recordSupplierSetupFee = (id, body) => post(`${BASE}/${id}/subscription/setup-fee`, body)
 export const markSubscriptionInvoicePaid = (id, invoiceId, body) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/pay`, body)
 export const cancelSubscriptionInvoice = (id, invoiceId, reason) => post(`${BASE}/${id}/subscription/invoices/${invoiceId}/cancel`, { reason })
 // Razorpay: look up missed payments; refund or resolve a payment flagged for refund

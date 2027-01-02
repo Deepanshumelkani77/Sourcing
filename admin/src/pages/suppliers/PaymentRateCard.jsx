@@ -3,7 +3,7 @@ import { apiError, getPaymentSettings, updatePaymentSettings } from '../../servi
 import { fmtDate, fmtINR } from '../../utils/supplierConstants'
 import { Badge, Button, Card, ErrorBanner, Field, Input, Modal, toast } from '../../components/suppliers/ui'
 
-const EXAMPLES = [425, 850, 1700]
+const EXAMPLES = [499, 999, 1749]
 
 // Exchange rate used to charge CNY plan and warehouse invoices in INR through Razorpay.
 // Razorpay offers UPI, net banking and wallets only for INR payments.

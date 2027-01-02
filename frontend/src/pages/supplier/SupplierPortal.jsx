@@ -5,7 +5,7 @@ import { useSupplierAuth } from '../../context/SupplierAuthProvider'
 import { apiError, getSupplierProfile } from '../../services/supplierPortalApi'
 import { PORTAL_STATUS, supplierTypeLabel } from '../../utils/supplierOptions'
 import { FREE_SUBSCRIPTION, formatMoney } from '../../utils/supplierPlans'
-import { Badge, Button, ErrorBanner, ICONS, Icon, PlanBadge, Spinner, Toaster, cx, toast } from './portal/ui'
+import { Badge, Button, ErrorBanner, ICONS, Icon, Spinner, Toaster, cx, toast } from './portal/ui'
 import OverviewSection from './portal/OverviewSection'
 import CompanySection from './portal/CompanySection'
 import CapabilitiesSection from './portal/CapabilitiesSection'
@@ -15,6 +15,7 @@ import SubscriptionSection from './portal/SubscriptionSection'
 import BrandSection from './portal/BrandSection'
 import AnalyticsSection from './portal/AnalyticsSection'
 import WarehouseSection from './portal/WarehouseSection'
+import SupplierTopBar, { SupplierFooter } from './portal/SupplierTopBar'
 import { tx, msg, Rich, plural, placeText } from '../../utils/portalText'
 import { buildChecklist } from './portal/profileChecklist'
 
@@ -210,18 +211,43 @@ const SupplierPortal = () => {
     navigate('/supplier')
   }
 
+  // Supplier-only layout: its own top bar and footer instead of the website navbar
+  const shell = (content) => {
+    const s = profile?.supplier
+    const logo = profile?.subscription?.features?.companyLogo && s?.branding?.logo?.url
+    const menu = supplierAccount && profile
+      ? [
+          { key: 'overview', label: 'Overview', icon: 'home', onClick: () => goTo('overview') },
+          isOpen('subscription') && { key: 'subscription', label: 'Plan & billing', icon: 'star', onClick: () => goTo('subscription') },
+          isOpen('account') && { key: 'account', label: 'Account settings', icon: 'user', onClick: () => goTo('account') },
+        ].filter(Boolean)
+      : []
+    return (
+      <div className="flex min-h-screen flex-col bg-gray-50">
+        <SupplierTopBar
+          account={supplierAccount}
+          company={s ? { name: s.companyName, code: s.supplierCode, logo } : null}
+          menu={menu}
+          onSignOut={handleSignOut}
+        />
+        <div className="flex-1">{content}</div>
+        <SupplierFooter />
+      </div>
+    )
+  }
+
   /* ---------- states before the portal renders ---------- */
   if (supplierLoading || (supplierAccount && loading)) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center pt-16">
+    return shell(
+      <div className="flex min-h-[60vh] items-center justify-center">
         <Spinner />
       </div>
     )
   }
 
   if (!supplierAccount) {
-    return (
-      <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-4 pb-16 pt-32 text-center">
+    return shell(
+      <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-4 py-16 text-center">
         <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-[#F41703]">
           <Icon d={ICONS.lock} className="h-8 w-8" />
         </span>
@@ -237,8 +263,8 @@ const SupplierPortal = () => {
   }
 
   if (!profile) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 pb-16 pt-32">
+    return shell(
+      <div className="mx-auto max-w-3xl px-4 py-16">
         <ErrorBanner message={error || tx('Could not load your supplier profile')} onRetry={() => { setLoading(true); load() }} />
       </div>
     )
@@ -254,21 +280,22 @@ const SupplierPortal = () => {
   const renewalDue = sub.plan !== 'free' && sub.daysLeft !== null && sub.daysLeft <= 7 && !sub.cancelAtPeriodEnd && !sub.scheduledPlan && !sub.pendingInvoice
   const Section = active.Component
 
-  return (
-    <div className="min-h-screen bg-gray-50 pt-16">
+  return shell(
+    <>
       <Toaster />
 
-      {/* Header */}
-      <div className="border-b border-gray-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#F41703] to-[#b51002] text-xl font-bold text-white shadow-lg shadow-red-100">
+      {/* Company profile card (compact) */}
+      <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8 lg:pt-6">
+        <section className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+          <div aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#F41703] to-orange-400" />
+          <div className="flex flex-col gap-4 px-5 py-4 lg:flex-row lg:items-center lg:gap-6">
+            <div className="flex min-w-0 flex-1 items-center gap-4">
+              <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#F41703] to-[#b51002] text-xl font-bold text-white shadow-md ring-1 ring-gray-100">
                 {logo ? <img src={logo} alt="" className="h-full w-full bg-white object-contain p-1" /> : (supplier.companyName || '?').charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="truncate text-xl font-bold text-gray-900 sm:text-2xl">{supplier.companyName}</h1>
+                  <h1 className="truncate text-lg font-bold tracking-tight text-gray-900 sm:text-xl">{supplier.companyName}</h1>
                   {/* A verified supplier with the paid badge shows the shield badge only, not the same words twice */}
                   {!(sub.verifiedBadge && supplier.status === 'verified') && (
                     <Badge className={status.badge}>
@@ -281,36 +308,38 @@ const SupplierPortal = () => {
                       <Icon d={ICONS.shield} className="h-3 w-3" strokeWidth={2.2} /> {' '}{tx('Verified supplier')}
                     </Badge>
                   )}
-                  <button onClick={() => goTo('subscription')} className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]" title={tx('Plan & billing')}>
-                    <PlanBadge plan={sub.plan} name={sub.planName} />
+                  <button type="button" onClick={() => goTo('subscription')} title={tx('Plan & billing')} className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F41703]">
+                    <Badge className="bg-amber-50 text-amber-800 ring-amber-200 transition hover:bg-amber-100">
+                      <Icon d={sub.plan === 'enterprise' ? ICONS.crown : ICONS.star} className="h-3 w-3" strokeWidth={2.2} />
+                      {tx(sub.planName || 'Free Plan')}
+                    </Badge>
                   </button>
                 </div>
-                <p className="mt-0.5 text-sm text-gray-500">
-                  <span className="font-mono font-medium text-gray-600">{supplier.supplierCode}</span>
-                  {' · '}
-                  {supplierTypeLabel(supplier, tx)}
-                  {supplier.country ? ` · ${placeText(supplier)}` : ''}
+                <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-gray-500">
+                  <span className="font-mono font-medium text-gray-700">{supplier.supplierCode}</span>
+                  <span className="inline-flex items-center gap-1"><Icon d={ICONS.building} className="h-3.5 w-3.5 text-gray-400" />{supplierTypeLabel(supplier, tx)}</span>
+                  {supplier.country && <span className="inline-flex items-center gap-1"><Icon d={ICONS.pin} className="h-3.5 w-3.5 text-gray-400" />{placeText(supplier)}</span>}
+                  <button type="button" onClick={() => goTo('products')} className="inline-flex items-center gap-1 hover:text-[#F41703]"><Icon d={ICONS.box} className="h-3.5 w-3.5 text-gray-400" />{tx('{{n}} products', { n: profile.counts?.products ?? 0 })}</button>
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="w-48">
-                <div className="flex justify-between text-xs font-medium text-gray-500">
-                  <span>{tx('Profile completion')}</span>
-                  <span className="font-semibold text-gray-800">{progress}%</span>
+            <div className="flex items-center gap-4 border-t border-gray-100 pt-3 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+              <div className="min-w-0 flex-1 lg:w-52 lg:flex-none">
+                <div className="flex items-baseline justify-between text-xs">
+                  <span className="font-medium text-gray-500">{progress >= 100 ? tx('Profile complete') : tx('Profile completion')}</span>
+                  <span className={cx('text-sm font-bold', progress >= 80 ? 'text-emerald-600' : 'text-[#F41703]')}>{progress}%</span>
                 </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={tx('Profile completion')}>
-                  <div className={cx('h-full rounded-full transition-all', progress >= 80 ? 'bg-emerald-500' : 'bg-[#F41703]')} style={{ width: `${progress}%` }} />
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={tx('Profile completion')}>
+                  <div className={cx('h-full rounded-full transition-all duration-700', progress >= 80 ? 'bg-gradient-to-r from-emerald-400 to-emerald-600' : 'bg-gradient-to-r from-[#F41703] to-orange-400')} style={{ width: `${progress}%` }} />
                 </div>
               </div>
               {sub.plan !== 'enterprise' && (
-                <Button size="sm" icon="star" onClick={() => goTo('subscription')} className="hidden sm:inline-flex">{tx('Upgrade')}</Button>
+                <Button size="sm" icon="star" onClick={() => goTo('subscription')} className="flex-shrink-0">{tx('Upgrade')}</Button>
               )}
-              <Button variant="secondary" size="sm" icon="logout" onClick={handleSignOut}>{tx('Sign out')}</Button>
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
       <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[240px_1fr] lg:px-8 lg:py-8">
@@ -421,7 +450,7 @@ const SupplierPortal = () => {
           })()}
         </main>
       </div>
-    </div>
+    </>
   )
 }
 

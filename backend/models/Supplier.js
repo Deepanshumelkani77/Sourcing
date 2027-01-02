@@ -24,7 +24,6 @@ const contactSchema = new Schema(
     email: { type: String, trim: true, lowercase: true, default: "" },
     wechatId: str,
     isPrimary: { type: Boolean, default: false },
-    notes: str,
     // Photo or PDF of the contact's business card
     visitingCard: {
       type: new Schema({ url: str, publicId: str, format: str, name: str }, { _id: false }),
@@ -100,15 +99,10 @@ const supplierSchema = new Schema(
 
     // ---------- Business details ----------
     business: {
-      registeredNameEnglish: str,
-      registeredNameChinese: str,
       unifiedSocialCreditCode: str,
       registrationNumber: str,
-      registeredCapital: str,
-      yearEstablished: { type: Number, min: 1800, max: 2100 },
       facilityType: { type: String, enum: FACILITY_TYPES, default: "" },
       facilityTypeOther: { type: String, trim: true, maxlength: 100, default: "" },
-      employeeCount: str,
       exportExperienceYears: { type: Number, min: 0 },
       exportMarkets: { type: [String], default: [] },
       certifications: { type: [String], default: [] },
@@ -118,22 +112,6 @@ const supplierSchema = new Schema(
     capabilities: {
       categories: { type: [String], default: [] },
       mainProducts: { type: [String], default: [] },
-      specifications: str,
-      moqNotes: str,
-      monthlyCapacity: str,
-      // Standard export package: size, weight and CBM
-      packaging: {
-        packingUnit: { type: String, trim: true, maxlength: 40, default: "Carton" },
-        unitsPerPackage: { type: Number, min: 0, default: null },
-        length: { type: Number, min: 0, default: null },
-        width: { type: Number, min: 0, default: null },
-        height: { type: Number, min: 0, default: null },
-        dimensionUnit: { type: String, enum: ["cm", "mm", "m", "in"], default: "cm" },
-        cbm: { type: Number, min: 0, default: null },
-        grossWeight: { type: Number, min: 0, default: null },
-        netWeight: { type: Number, min: 0, default: null },
-        weightUnit: { type: String, enum: ["kg", "lb"], default: "kg" },
-      },
       oem: { type: Boolean, default: false },
       odm: { type: Boolean, default: false },
       privateLabel: { type: Boolean, default: false },
@@ -243,6 +221,14 @@ const supplierSchema = new Schema(
       lastPaidPlan: { type: String, default: null },
       lastPaymentAt: Date,
       endedAt: Date,
+    },
+
+    // One-time platform setup fee (lifetime). covered = the highest plan setup
+    // fee paid so far; the supplier is shown on the website only once it is paid.
+    platformFee: {
+      covered: { type: Number, min: 0, default: 0 },
+      paidAt: Date,
+      invoice: { type: Schema.Types.ObjectId, ref: "SupplierSubscriptionInvoice" },
     },
 
     // ---------- Brand presentation (plan dependent) ----------

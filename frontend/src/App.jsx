@@ -99,9 +99,18 @@ const App = () => {
             <Route path="/auth/callback" element={<AuthCallback />} />
             <Route path="/supplier" element={<SupplierLanding />} />
             <Route path="/become-a-supplier" element={<SupplierLanding />} />
-            <Route path="/supplier/portal" element={<SupplierPortal />} />
             <Route path="/supplier/reset-password/:token" element={<SupplierResetPassword />} />
           </Route>
+          {/* Supplier portal: its own top bar and footer, no website navbar */}
+          <Route
+            path="/supplier/portal"
+            element={
+              <>
+                <SupplierAuthModal />
+                <SupplierPortal />
+              </>
+            }
+          />
           <Route path="/admin/*" element={<AdminRedirect />} />
           <Route path="/admin" element={<AdminRedirect />} />
         </Routes>

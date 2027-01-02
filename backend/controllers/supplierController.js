@@ -90,7 +90,7 @@ const sanitizeSupplierInput = (body = {}) => {
     if (data[group] && typeof data[group] === "object") {
       Object.keys(data[group]).forEach((k) => {
         if (Array.isArray(data[group][k])) data[group][k] = cleanList(data[group][k]);
-        if (data[group][k] === "" && ["yearEstablished", "exportExperienceYears", "leadTimeDays", "quotationValidityDays"].includes(k)) {
+        if (data[group][k] === "" && ["exportExperienceYears", "leadTimeDays", "quotationValidityDays"].includes(k)) {
           data[group][k] = undefined;
         }
       });

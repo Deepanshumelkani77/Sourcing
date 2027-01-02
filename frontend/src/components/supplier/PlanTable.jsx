@@ -44,9 +44,20 @@ const PlanTable = ({ plans = [], currentPlan, offer, renderAction, subtitle }) =
               {offer && p.price > 0 && (
                 <p className="mt-2 text-sm text-[#1d3b5c]">
                   <span className="mr-1.5 inline-block rounded bg-[#1d3b5c] px-2 py-0.5 text-xs font-semibold text-[#e6cd9c]">+ {t('offer.freeMonths', { count: offer.freeMonths })}</span>
-                  {t('plans.payGet', { price: formatMoney(p.price, p.currency), months: offer.freeMonths + 1 })}
+                  {t('plans.payGet', { price: formatMoney(p.price * (p.billingPeriods?.[0] || 1), p.currency), months: (p.billingPeriods?.[0] || 1) + offer.freeMonths })}
                 </p>
               )}
+              <dl className="mt-3 space-y-1 text-sm">
+                {p.setupFee > 0 && (
+                  <div className="flex justify-between gap-3"><dt className="text-gray-500">{t('plans.setupFee')}</dt><dd className="font-semibold text-[#1d3b5c]">{formatMoney(p.setupFee, p.currency)}</dd></div>
+                )}
+                {p.commissionPercent > 0 && (
+                  <div className="flex justify-between gap-3"><dt className="text-gray-500">{t('plans.commission')}</dt><dd className="font-semibold text-[#1d3b5c]">{t('plans.commissionValue', { n: p.commissionPercent })}</dd></div>
+                )}
+                {p.price > 0 && p.billingPeriods?.length > 0 && (
+                  <div className="flex justify-between gap-3"><dt className="text-gray-500">{t('plans.billed')}</dt><dd className="font-semibold text-[#1d3b5c]">{t('plans.billedValue', { periods: p.billingPeriods.join(' / ') })}</dd></div>
+                )}
+              </dl>
               <p className="mt-3 text-sm italic text-gray-500">{server(p.audience)}</p>
               {renderAction && <div className="mt-auto pt-5">{renderAction(p)}</div>}
             </div>
